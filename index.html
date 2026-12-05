@@ -102,6 +102,10 @@ td{font-size:12px}
   <button id="exportBtn">خروجی CSV</button>
  </div>
  <div class="card">
+  <h3>وضعیت اجرای اسکن</h3>
+  <p class="muted small" id="dashProgress">هنوز اسکن شروع نشده است.</p>
+ </div>
+ <div class="card">
   <h3>آخرین سیگنال‌های جهت‌دار</h3>
   <div class="tablewrap">
    <table>
@@ -223,7 +227,7 @@ const state={
 };
 
 const n=v=>{const x=Number(v);return Number.isFinite(x)?x:NaN};
-const fmt=(v,d=7)=>Number.isFinite(Number(v))?Number(v).toLocaleString('en-US',{maximumFractionDigits:d}):'—';
+const fmt=(v,d=7)=>v===null||v===undefined||v===''?'—':Number.isFinite(Number(v))?Number(v).toLocaleString('en-US',{maximumFractionDigits:d}):'—';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 function setStatus(ok,msg){
@@ -283,6 +287,10 @@ function parseTickers(j){
 
 async function testConnection(){
  const diag=[];
+ const buttons=[$('testBtn'),$('diagBtn')];
+ const oldLabels=buttons.map(b=>b.textContent);
+ buttons.forEach(b=>{b.disabled=true;b.textContent='در حال آزمایش…'});
+ $('dashProgress').textContent='در حال آزمایش Worker، قراردادها، قیمت‌ها و کندل ۵ دقیقه…';
  try{
   const [c,t]=await Promise.all([api('/detail'),api('/ticker')]);
   state.contracts=list(c).filter(isUsdt);
@@ -291,18 +299,34 @@ async function testConnection(){
   $('contractCount').textContent=state.contracts.length;
   $('tickerCount').textContent=state.tickers.length;
   fillSymbols();
-  diag.push('دریافت قراردادها: '+state.contracts.length);
-  diag.push('دریافت قیمت‌ها: '+state.tickers.length);
+  diag.push('دریافت قراردادهای USDT: '+state.contracts.length);
+  diag.push('دریافت قیمت‌های معتبر: '+state.tickers.length);
   if(!state.contracts.length)throw Error('فهرست قراردادها خالی است');
   if(!state.tickers.length)throw Error('قیمت بازار دریافت نشد');
-  setStatus(true,'اتصال Worker و بازار برقرار است');
+  const probe=state.contracts.map(symbolOf).find(s=>s.endsWith('_USDT')&&state.tickerMap.has(s));
+  if(!probe)throw Error('نماد آزمایشی معتبر پیدا نشد');
+  const k=await candles(probe,'Min5',80);
+  const age=Math.max(0,Math.floor(Date.now()/1000)-(k.at(-1).time+TFSEC.Min5));
+  diag.push('آزمایش کندل ۵ دقیقه ('+probe+'): موفق؛ '+k.length+' کندل بسته');
+  diag.push('سن آخرین کندل بسته: '+age+' ثانیه');
+  if(age>900){
+   diag.push('هشدار: آخرین کندل بیش از ۱۵ دقیقه تأخیر دارد؛ پیش از اعتماد به سیگنال‌ها بررسی شود.');
+   setStatus(true,'اتصال برقرار است؛ هشدار تأخیر داده کندل');
+   $('dashProgress').textContent='اتصال برقرار است، اما داده کندل تأخیر دارد ('+age+' ثانیه).';
+  }else{
+   setStatus(true,'اتصال Worker، بازار و کندل برقرار است');
+   $('dashProgress').textContent='آزمایش موفق: قرارداد، قیمت و کندل ۵ دقیقه دریافت شد.';
+  }
   $('diagnosticText').innerHTML=diag.map(esc).join('<br>');
   return true;
  }catch(e){
-  setStatus(false,'خطای اتصال: '+e.message);
+  setStatus(false,'خطای آزمایش داده: '+e.message);
   diag.push('خطا: '+e.message);
   $('diagnosticText').innerHTML=diag.map(esc).join('<br>');
+  $('dashProgress').textContent='آزمایش ناموفق: '+e.message;
   return false;
+ }finally{
+  buttons.forEach((b,i)=>{b.disabled=false;b.textContent=oldLabels[i]});
  }
 }
 
@@ -512,18 +536,20 @@ function aggregate(symbol,price,k4,k1,k15,k5){
   SCALP:engineScalp(k5,k15,k1)
  };
  const active=selectedEngines();
- const engines=active.map(id=>({
-  id,name:ENGINE_NAMES[id],...all[id]
+ // همه شش موتور مستقل محاسبه و نمایش داده می‌شوند؛ فقط موتورهای فعال در توافق رأی می‌دهند.
+ const engines=Object.entries(all).map(([id,e])=>({
+  id,name:ENGINE_NAMES[id],...e,active:active.includes(id)
  }));
- const longs=engines.filter(x=>x.side==='LONG').length;
- const shorts=engines.filter(x=>x.side==='SHORT').length;
- const total=engines.length;
+ const voting=engines.filter(x=>x.active);
+ const longs=voting.filter(x=>x.side==='LONG').length;
+ const shorts=voting.filter(x=>x.side==='SHORT').length;
+ const total=voting.length;
  const required=total===1?1:Math.min(total,Math.max(2,Number($('minAgreement').value)||2));
  let side='WAIT',agree=0;
  if(longs>=required&&longs>shorts){side='LONG';agree=longs}
  else if(shorts>=required&&shorts>longs){side='SHORT';agree=shorts}
- const agreeNames=engines.filter(x=>x.side===side&&side!=='WAIT').map(x=>x.name);
- const conflicts=engines.filter(x=>x.side!=='WAIT'&&x.side!==side).length;
+ const agreeNames=voting.filter(x=>x.side===side&&side!=='WAIT').map(x=>x.name);
+ const conflicts=voting.filter(x=>x.side!=='WAIT'&&x.side!==side).length;
  const a=atr(k5);
  const entry=price||k5.at(-1).close;
  const dist=Math.max(a*1.5,entry*.002);
@@ -557,9 +583,16 @@ function signalRow(s){
 async function scanMarket(){
  if(state.busy)return;
  state.busy=true;
+ state.diagnostics=[];
  $('scanBtn').disabled=true;
  $('scanBtn2').disabled=true;
- $('progress').textContent='در حال دریافت داده‌های بازار…';
+ $('scanBtn').textContent='در حال اسکن…';
+ $('scanBtn2').textContent='در حال اسکن…';
+ const progress=msg=>{
+  $('progress').textContent=msg;
+  $('dashProgress').textContent=msg;
+ };
+ progress('در حال دریافت داده‌های بازار…');
  try{
   if(!state.contracts.length||!state.tickers.length){
    const ok=await testConnection();
@@ -575,7 +608,7 @@ async function scanMarket(){
   const picks=universe.slice(0,limit),out=[];
   for(let i=0;i<picks.length;i++){
    const t=picks[i];
-   $('progress').textContent=`تحلیل ${i+1}/${picks.length}: ${t.symbol}`;
+   progress(`در حال تحلیل ${i+1} از ${picks.length}: ${t.symbol}`);
    try{
     const [k4,k1,k15,k5]=await Promise.all([
      candles(t.symbol,'Hour4',150),
@@ -586,6 +619,7 @@ async function scanMarket(){
     out.push(aggregate(t.symbol,t.last,k4,k1,k15,k5));
    }catch(e){
     state.diagnostics.push(t.symbol+': '+e.message);
+    progress('خطای داده برای '+t.symbol+': '+e.message);
     console.warn(t.symbol,e.message);
    }
    await new Promise(r=>setTimeout(r,150));
@@ -605,14 +639,19 @@ async function scanMarket(){
    '<tr><td colspan="9">سیگنال جهت‌دار با حداقل توافق انتخاب‌شده پیدا نشد.</td></tr>';
   $('signalCount').textContent=confirmed.length;
   $('lastScan').textContent=new Date().toLocaleTimeString('fa-IR');
-  $('progress').textContent=
-   `نمادهای بازار: ${universe.length} | تحلیل موفق: ${out.length} | سیگنال جهت‌دار: ${confirmed.length} | موتورهای فعال: ${active.length}`;
+  const errorCount=picks.length-out.length;
+  const summary=`پایان اسکن | نمادهای بازار: ${universe.length} | درخواست بررسی‌شده: ${picks.length} | تحلیل موفق: ${out.length} | خطای دریافت داده: ${errorCount} | سیگنال جهت‌دار: ${confirmed.length} | موتورهای فعال: ${active.length}`;
+  progress(summary);
+  $('diagnosticText').innerHTML=[summary,...state.diagnostics.slice(-20)].map(esc).join('<br>');
  }catch(e){
-  $('progress').textContent='خطا: '+e.message;
+  progress('خطا: '+e.message);
+  $('diagnosticText').innerHTML=[...state.diagnostics,'خطای کلی اسکن: '+e.message].map(esc).join('<br>');
  }finally{
   state.busy=false;
   $('scanBtn').disabled=false;
   $('scanBtn2').disabled=false;
+  $('scanBtn').textContent='اسکن بازار';
+  $('scanBtn2').textContent='اسکن بازار';
  }
 }
 
@@ -634,6 +673,7 @@ function showDetails(symbol){
  $('engineDetails').innerHTML=s.engines.map(e=>`
  <div class="engine">
   <h4>${esc(e.name)} — <span class="${e.side==='LONG'?'long':e.side==='SHORT'?'short':'wait'}">${e.side}</span></h4>
+  <div class="muted small">${e.active?'فعال در رأی‌گیری':'غیرفعال؛ فقط جهت اطلاع'}</div>
   <div>${esc(e.reason)}</div>
   ${e.volumeRatio?`<div class="muted small">نسبت حجم: ${fmt(e.volumeRatio,2)} برابر</div>`:''}
   ${e.delta!==undefined?`<div class="muted small">شاخص حجم جهت‌دار: ${fmt(e.delta,2)}</div>`:''}
@@ -712,11 +752,11 @@ function calcRisk(){
 
 function exportCSV(){
  if(!state.signals.length){alert('ابتدا اسکن انجام دهید.');return}
- const rows=[['Symbol','Side','Agree','Total','Entry','Stop','TP1','TP2','TP3','Engine','Vote','Reason']];
+ const rows=[['Symbol','Side','Agree','Total','Entry','Stop','TP1','TP2','TP3','Engine','Active','Vote','Reason']];
  state.signals.forEach(s=>{
   s.engines.forEach(e=>rows.push([
    s.symbol,s.side,s.agree,s.total,s.entry,s.stop,s.tp1,s.tp2,s.tp3,
-   e.name,e.side,e.reason
+   e.name,e.active?'YES':'NO',e.side,e.reason
   ]));
  });
  const csv='\uFEFF'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');
