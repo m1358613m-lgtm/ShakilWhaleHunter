@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="fa" dir="rtl">
 <head>
@@ -80,7 +79,7 @@ td{font-size:12px}
 <section id="dashboard" class="page active">
 <div class="notice">
 این برنامه فقط تحلیل و سیگنال ارائه می‌کند و سفارش واقعی ثبت نمی‌کند.
-شش موتور در چهار خانواده مستقل رأی می‌دهند: حجم، ساختار قیمت، روند چندتایم‌فریمی و اجرای ورود.
+شش موتور در چهار خانواده مستقل رأی می‌دهند: حجم، ساختار قیمت، روند چندتایم‌فریمی و مومنتوم کوتاه‌مدت.
 برای سیگنال، حداقل ۳ خانواده از ۴ خانواده، قدرت روند حداقل ۵۵ و تأیید کندل بسته‌شده ۵ دقیقه‌ای لازم است.
 ردپای حجم، هویت نهنگ را اثبات نمی‌کند. سیگنال‌ها تا آزمون تاریخی و آزمایشی از نظر سودآوری تأییدشده نیستند.
 </div>
@@ -121,14 +120,14 @@ td{font-size:12px}
 <label class="engine-pick"><input class="engineToggle" type="checkbox" value="SCALP" checked><span>Precision Scalper</span></label>
 </div>
 <div class="row"><button id="selectAll">انتخاب همه</button><button id="clearAll">پاک‌کردن انتخاب‌ها</button><span class="muted small" id="engineInfo">۶ موتور فعال | ۴ خانواده</span></div>
-<p class="muted small">خانواده حجم = Whale + Order Flow | خانواده ساختار = Liquidity + Smart Money | روند = Trend Hunter | ورود = Precision Scalper</p>
+<p class="muted small">خانواده حجم = Whale + Order Flow | خانواده ساختار = Liquidity + Smart Money | روند = Trend Hunter | مومنتوم کوتاه‌مدت = Precision Scalper</p>
 <p class="muted small">اگر دو موتور یک خانواده خلاف جهت هم رأی دهند، آن خانواده CONFLICT است و رأی جهت‌دار نمی‌دهد.</p>
 <p class="muted small">NO SETUP = شرط کامل نیست | CONFLICT = تعارض جهت | DATA = داده ناکافی</p>
 </div>
 <div class="card"><h3>نتیجه اسکن و رأی مستقل خانواده‌ها</h3>
 <div class="tablewrap"><table>
-<thead><tr><th>نماد</th><th>جهت</th><th>خانواده موافق</th><th>تفکیک خانواده‌ها</th><th>رأی موتور خام</th><th>قیمت</th><th>ورود</th><th>SL</th><th>TP1</th><th>TP2</th><th>TP3</th><th>قدرت روند</th><th>تأیید ورود</th><th>جزئیات</th></tr></thead>
-<tbody id="scanRows"><tr><td colspan="14">برای شروع، اسکن بازار را اجرا کنید.</td></tr></tbody>
+<thead><tr><th>نماد</th><th>جهت</th><th>خانواده موافق</th><th>تفکیک خانواده‌ها</th><th>رأی موتور خام</th><th>قیمت</th><th>ورود</th><th>SL</th><th>TP1</th><th>TP2</th><th>TP3</th><th>قدرت روند</th><th>علت تصمیم / WAIT</th><th>تأیید ورود</th><th>جزئیات</th></tr></thead>
+<tbody id="scanRows"><tr><td colspan="15">برای شروع، اسکن بازار را اجرا کنید.</td></tr></tbody>
 </table></div><p class="muted small" id="progress"></p></div>
 </section>
 
@@ -177,7 +176,7 @@ td{font-size:12px}
 <div class="footer">SHAKIL WHALE HUNTER · BALANCED EDITION · MEXC FUTURES · SIGNAL ONLY</div>
 </main>
 <script>
-'use strict';
+ 'use strict';
 const WORKER_URL='https://shakil.m1358613m.workers.dev/';
 const API='https://contract.mexc.com/api/v1/contract';
 const $=id=>document.getElementById(id);
@@ -188,7 +187,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const TFSEC={Min5:300,Min15:900,Min60:3600,Hour4:14400,Day1:86400};
 const TFNAME={Min5:'۵ دقیقه',Min15:'۱۵ دقیقه',Min60:'۱ ساعت',Hour4:'۴ ساعت',Day1:'روزانه'};
 const ENGINE_NAMES={WHALE:'Whale Tracker',FLOW:'Order Flow',LIQ:'Liquidity Hunter',SMC:'Smart Money / ICT',TREND:'Trend Hunter',SCALP:'Precision Scalper'};
-const FAMILY_NAMES={VOLUME:'حجم',STRUCTURE:'ساختار قیمت',TREND:'روند چندتایم‌فریمی',ENTRY:'اجرای ورود'};
+const FAMILY_NAMES={VOLUME:'حجم',STRUCTURE:'ساختار قیمت',TREND:'روند چندتایم‌فریمی',ENTRY:'مومنتوم کوتاه‌مدت'};
 const ENGINE_FAMILY={WHALE:'VOLUME',FLOW:'VOLUME',LIQ:'STRUCTURE',SMC:'STRUCTURE',TREND:'TREND',SCALP:'ENTRY'};
 const WAIT_LABEL={NO_SETUP:'NO SETUP',CONFLICT:'CONFLICT',DATA:'DATA'};
 function setStatus(ok,msg){$('connDot').classList.toggle('ok',!!ok);$('connText').textContent=msg;$('serviceInfo').textContent=msg}
@@ -217,13 +216,10 @@ function renderCandleDiagnostics(){
  $('candleDiagRows').innerHTML=rows.length?rows.slice().reverse().map(a=>`<tr><td>${esc(a.symbol)}</td><td>${esc(TFNAME[a.interval]||a.interval)}</td><td>${a.ok?'<span class="good">موفق</span>':'<span class="bad">ناموفق</span>'}</td><td>${a.count}</td><td>${dateText(a.lastClosed)}</td><td>${a.age===null?'—':ageText(a.age)}</td><td>${a.stale?'<span class="bad">کهنه</span>':'—'}</td><td>${esc(a.error||'—')}</td></tr>`).join(''):'<tr><td colspan="8">هنوز داده‌ای ثبت نشده است.</td></tr>';
  $('diagCandles').textContent=rows.reduce((s,x)=>s+x.count,0);
 }
-function renderScanDiagnostics(){
- const a=state.scanAudit;if(!a)return;
- $('diagRequested').textContent=a.requested;$('diagSuccess').textContent=a.success;$('diagFailed').textContent=a.failed;
- $('diagScanTime').textContent='زمان: '+new Date(a.finished||a.started).toLocaleString('fa-IR')+' | کندل موفق: '+a.candleSuccess+' | کندل ناموفق: '+a.candleFailed;
-}
+function decisionSummaryText(){const waits=state.signals.filter(x=>x.side==='WAIT');if(!waits.length)return 'WAIT: صفر';const counts=new Map();waits.forEach(x=>{const reason=String(x.decisionReason||'WAIT').replace(/^WAIT — [^:]+:\s*/,'');const key=(WAIT_LABEL[x.waitType]||'WAIT')+' — '+reason;counts.set(key,(counts.get(key)||0)+1)});return 'دلایل WAIT: '+[...counts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,5).map(([k,v])=>v+' نماد: '+k).join(' | ');}
+function renderScanDiagnostics(){const a=state.scanAudit;if(!a)return;$('diagRequested').textContent=a.requested;$('diagSuccess').textContent=a.success;$('diagFailed').textContent=a.failed;$('diagScanTime').textContent='زمان: '+new Date(a.finished||a.started).toLocaleString('fa-IR')+' | کندل موفق: '+a.candleSuccess+' | کندل ناموفق: '+a.candleFailed+' | '+decisionSummaryText();}
 function diagnosticReportText(){
- return ['SHAKIL WHALE HUNTER BALANCED','قراردادها: '+state.contracts.length,'قیمت‌ها: '+state.tickers.length,...state.candleAudit.map(x=>[x.symbol,x.interval,x.ok?'موفق':'ناموفق',x.count,dateText(x.lastClosed),x.age,x.error].join(' | '))].join('\n');
+ return ['SHAKIL WHALE HUNTER BALANCED','قراردادها: '+state.contracts.length,'قیمت‌ها: '+state.tickers.length,decisionSummaryText(),...state.candleAudit.map(x=>[x.symbol,x.interval,x.ok?'موفق':'ناموفق',x.count,dateText(x.lastClosed),x.age,x.error].join(' | '))].join('\n');
 }
 async function copyDiagnosticReport(){
  try{await navigator.clipboard.writeText(diagnosticReportText());alert('گزارش کپی شد')}
@@ -295,42 +291,58 @@ async function candles(symbol,interval,count=180){
  }catch(e){a.error=e.message;throw e}
  finally{state.candleAudit.push(a);renderCandleDiagnostics()}
 }
-function atr(k,p=14){
+ function atr(k,p=14){
  if(k.length<p+1)return 0;
- const a=[];for(let i=1;i<k.length;i++)a.push(Math.max(k[i].high-k[i].low,Math.abs(k[i].high-k[i-1].close),Math.abs(k[i].low-k[i-1].close)));
+ const a=[];
+ for(let i=1;i<k.length;i++)
+  a.push(Math.max(k[i].high-k[i].low,Math.abs(k[i].high-k[i-1].close),Math.abs(k[i].low-k[i-1].close)));
  return a.slice(-p).reduce((s,x)=>s+x,0)/Math.min(p,a.length);
 }
 function ema(v,p){
  const o=[],m=2/(p+1);let z=null;
- for(const x of v){z=z===null?x:x*m+z*(1-m);o.push(z)}return o;
+ for(const x of v){z=z===null?x:x*m+z*(1-m);o.push(z)}
+ return o;
 }
 function mean(a){return a.length?a.reduce((s,x)=>s+x,0)/a.length:0}
 function candleBody(x){return Math.abs(x.close-x.open)}
 function bull(x){return x.close>x.open}
 function bear(x){return x.close<x.open}
 function result(side,reason,extra={}){return {side,reason,...extra}}
+
 function trendMetrics(k){
  const i=k.length-1;
  if(i<40)return {bias:'WAIT',strength:0,reason:'تاریخچه کافی نیست',dataError:true};
  const c=k.map(x=>x.close),e=ema(c,34),a=atr(k,14);
  if(!(a>0))return {bias:'WAIT',strength:0,reason:'ATR نامعتبر',dataError:true};
  const slope=e[i]-e[i-5],momentum=c[i]-c[i-5],distance=c[i]-e[i];
- let bias='WAIT';if(distance>0&&slope>0)bias='LONG';else if(distance<0&&slope<0)bias='SHORT';
+ let bias='WAIT';
+ if(distance>0&&slope>0)bias='LONG';
+ else if(distance<0&&slope<0)bias='SHORT';
  const dScore=Math.min(35,Math.abs(distance)/a/1.5*35);
  const sScore=Math.min(40,Math.abs(slope)/a/.8*40);
  const mScore=Math.min(25,Math.abs(momentum)/a/2*25);
  const strength=bias==='WAIT'?0:Math.round(dScore+sScore+mScore);
- return {bias,strength,ema:e[i],atr:a,slopeAtr:slope/a,distanceAtr:distance/a,momentumAtr:momentum/a,dataError:false,reason:bias==='LONG'?'قیمت بالای EMA34 و شیب مثبت':bias==='SHORT'?'قیمت زیر EMA34 و شیب منفی':'شرایط جهت‌دار EMA کامل نیست'};
+ return {
+  bias,strength,ema:e[i],atr:a,
+  slopeAtr:slope/a,distanceAtr:distance/a,momentumAtr:momentum/a,
+  dataError:false,
+  reason:bias==='LONG'?'قیمت بالای EMA34 و شیب مثبت':
+   bias==='SHORT'?'قیمت زیر EMA34 و شیب منفی':'شرایط جهت‌دار EMA کامل نیست'
+ };
 }
+
 function engineWhale(k){
  const x=k.at(-1),v=k.slice(-31,-1).map(z=>z.vol).filter(v=>v>0);
  if(!v.length||!x.vol)return result('WAIT','داده حجم کافی نیست',{dataError:true});
  const ratio=x.vol/mean(v),range=x.high-x.low;
  if(ratio<2.2)return result('WAIT','حجم غیرعادی دیده نشد',{volumeRatio:ratio});
- if(range&&candleBody(x)/range>.55&&bull(x))return result('LONG','حجم بیش از ۲.۲ برابر و بدنه صعودی',{volumeRatio:ratio});
- if(range&&candleBody(x)/range>.55&&bear(x))return result('SHORT','حجم بیش از ۲.۲ برابر و بدنه نزولی',{volumeRatio:ratio});
+ if(range&&candleBody(x)/range>.55&&bull(x))
+  return result('LONG','حجم بیش از ۲٫۲ برابر و بدنه صعودی',{volumeRatio:ratio});
+ if(range&&candleBody(x)/range>.55&&bear(x))
+  return result('SHORT','حجم بیش از ۲٫۲ برابر و بدنه نزولی',{volumeRatio:ratio});
  return result('WAIT','حجم غیرعادی بدون جهت قاطع',{volumeRatio:ratio});
 }
+
 function engineFlow(k){
  const x=k.at(-1),r=k.slice(-8),a=atr(k);
  if(!x.vol||!a)return result('WAIT','حجم یا ATR نامعتبر',{dataError:true});
@@ -340,45 +352,70 @@ function engineFlow(k){
  if(delta<-.28&&strong&&bear(x))return result('SHORT','غلبه حجم نزولی',{delta});
  return result('WAIT','عدم‌تعادل حجمی کافی نیست',{delta});
 }
+
 function engineLiquidity(k){
  const x=k.at(-1),p=k.slice(-25,-1),a=atr(k);
  if(p.length<15||!a)return result('WAIT','تاریخچه کافی نیست',{dataError:true});
  const hi=Math.max(...p.map(z=>z.high)),lo=Math.min(...p.map(z=>z.low));
- if(x.low<lo-a*.03&&x.close>lo&&bull(x))return result('LONG','شکست کف و بازپس‌گیری نقدینگی');
- if(x.high>hi+a*.03&&x.close<hi&&bear(x))return result('SHORT','شکست سقف و بازپس‌گیری نقدینگی');
+ if(x.low<lo-a*.03&&x.close>lo&&bull(x))
+  return result('LONG','شکست کف و بازپس‌گیری نقدینگی');
+ if(x.high>hi+a*.03&&x.close<hi&&bear(x))
+  return result('SHORT','شکست سقف و بازپس‌گیری نقدینگی');
  return result('WAIT','بازپس‌گیری سطح تأیید نشد');
 }
+
 function engineSMC(k){
  const x=k.at(-1),p=k.at(-2),a=atr(k),prior=k.slice(-30,-3);
  if(!a||prior.length<10)return result('WAIT','داده کافی نیست',{dataError:true});
  const hi=Math.max(...prior.map(z=>z.high)),lo=Math.min(...prior.map(z=>z.low));
  const bf=k.at(-3).high<x.low,sf=k.at(-3).low>x.high,disp=candleBody(x)>a*.75;
- if(x.low<lo&&x.close>lo&&(disp||bf)&&bull(x))return result('LONG','sweep کف و جابه‌جایی صعودی');
- if(x.high>hi&&x.close<hi&&(disp||sf)&&bear(x))return result('SHORT','sweep سقف و جابه‌جایی نزولی');
- if(bf&&disp&&x.close>p.close)return result('LONG','FVG صعودی و displacement');
- if(sf&&disp&&x.close<p.close)return result('SHORT','FVG نزولی و displacement');
+ if(x.low<lo&&x.close>lo&&(disp||bf)&&bull(x))
+  return result('LONG','sweep کف و جابه‌جایی صعودی');
+ if(x.high>hi&&x.close<hi&&(disp||sf)&&bear(x))
+  return result('SHORT','sweep سقف و جابه‌جایی نزولی');
+ if(bf&&disp&&x.close>p.close)
+  return result('LONG','FVG صعودی و displacement');
+ if(sf&&disp&&x.close<p.close)
+  return result('SHORT','FVG نزولی و displacement');
  return result('WAIT','ساختار، sweep و FVG کامل نیست');
 }
+
 function engineTrend(k4,k1,k15){
  const t4=trendMetrics(k4),t1=trendMetrics(k1),t15=trendMetrics(k15),all=[t4,t1,t15];
  const strength=Math.round(t4.strength*.5+t1.strength*.3+t15.strength*.2);
- const extra={bias4h:t4.bias,bias1h:t1.bias,bias15m:t15.bias,strength4h:t4.strength,strength1h:t1.strength,strength15m:t15.strength,overallStrength:strength,trendAligned:false,trend4h:t4,trend1h:t1,trend15m:t15};
- if(all.some(t=>t.dataError))return result('WAIT','داده یا تاریخچه روند ناکافی است',{...extra,dataError:true});
+ const extra={
+  bias4h:t4.bias,bias1h:t1.bias,bias15m:t15.bias,
+  strength4h:t4.strength,strength1h:t1.strength,strength15m:t15.strength,
+  overallStrength:strength,trendAligned:false,
+  trend4h:t4,trend1h:t1,trend15m:t15
+ };
+ if(all.some(t=>t.dataError))
+  return result('WAIT','داده یا تاریخچه روند ناکافی است',{...extra,dataError:true});
  const aligned=t4.bias===t1.bias&&t1.bias===t15.bias&&t4.bias!=='WAIT';
  extra.trendAligned=aligned;
  if(aligned)return result(t4.bias,'هم‌جهتی ۴H، ۱H و ۱۵M؛ قدرت '+strength+'/100',extra);
  const dirs=all.map(t=>t.bias).filter(x=>x!=='WAIT');
- if(dirs.length>=2&&new Set(dirs).size>1)return result('WAIT','تعارض روند بین تایم‌فریم‌ها',extra);
+ if(dirs.length>=2&&new Set(dirs).size>1)
+  return result('WAIT','تعارض روند بین تایم‌فریم‌ها',extra);
  return result('WAIT','روند سه‌تایم‌فریمی هم‌جهت نیست',extra);
 }
+
+/* موتور مومنتوم کوتاه‌مدت؛ مستقل از ماشه نهایی ورود */
 function engineScalp(k5,k15,k1){
- const a=atr(k5),t15=trendMetrics(k15),t1=trendMetrics(k1);
- if(!a||t15.dataError||t1.dataError)return result('WAIT','داده یا ATR اسکالپ ناکافی است',{dataError:true});
- const x=k5.at(-1),e=ema(k5.map(z=>z.close),20),i=k5.length-1,p=k5.slice(-13,-1);
- const hi=Math.max(...p.map(z=>z.high)),lo=Math.min(...p.map(z=>z.low));
- if(t15.bias==='LONG'&&t1.bias==='LONG'&&x.low<=e[i]+a*.2&&x.close>e[i]&&x.close>hi&&bull(x))return result('LONG','پولبک EMA20 و شکست سقف خرد در روند صعودی');
- if(t15.bias==='SHORT'&&t1.bias==='SHORT'&&x.high>=e[i]-a*.2&&x.close<e[i]&&x.close<lo&&bear(x))return result('SHORT','پولبک EMA20 و شکست کف خرد در روند نزولی');
- return result('WAIT','شرایط روند، پولبک و شکست برای اسکالپ کامل نیست');
+ const t15=trendMetrics(k15);
+ if(k5.length<25||t15.dataError)
+  return result('WAIT','داده کافی برای بررسی مومنتوم اسکالپ وجود ندارد',{dataError:true});
+ const x=k5.at(-1),prev=k5.at(-2);
+ const closes=k5.map(z=>z.close);
+ const e9=ema(closes,9),e20=ema(closes,20),i=k5.length-1;
+
+ if(t15.bias==='LONG'&&e9[i]>e20[i]&&x.close>e9[i]&&x.close>prev.close&&bull(x))
+  return result('LONG','هم‌ترازی EMA9 بالای EMA20 و مومنتوم صعودی ۵ دقیقه در جهت ۱۵ دقیقه');
+
+ if(t15.bias==='SHORT'&&e9[i]<e20[i]&&x.close<e9[i]&&x.close<prev.close&&bear(x))
+  return result('SHORT','هم‌ترازی EMA9 زیر EMA20 و مومنتوم نزولی ۵ دقیقه در جهت ۱۵ دقیقه');
+
+ return result('WAIT','هم‌ترازی EMA9/20 و مومنتوم ۵ دقیقه با روند ۱۵ دقیقه کامل نیست');
 }
 
 /* تأیید مستقل ورود: فقط آخرین کندل بسته‌شده ۵ دقیقه‌ای */
@@ -388,21 +425,37 @@ function entryConfirmation(k5,side){
  if(!(a>0))return {ok:false,reason:'ATR پنج‌دقیقه نامعتبر'};
  if(candleBody(x)<a*.25)return {ok:false,reason:'بدنه کندل کمتر از ۰٫۲۵ ATR است'};
  const prev=k5.slice(-13,-1),hi=Math.max(...prev.map(z=>z.high)),lo=Math.min(...prev.map(z=>z.low));
+
  if(side==='LONG'){
   const breakout=x.close>hi&&x.close>e[i]&&bull(x);
   const pullback=x.low<=e[i]+a*.15&&x.close>e[i]&&bull(x)&&x.close>k5.at(-2).high;
-  return {ok:breakout||pullback,reason:breakout?'شکست سقف ۱۲ کندل با کندل صعودی':pullback?'پولبک EMA20 و تأیید صعودی':'شکست/پولبک صعودی تأیید نشد',atr:a,ema20:e[i],high12:hi,low12:lo};
+  return {
+   ok:breakout||pullback,
+   reason:breakout?'شکست سقف ۱۲ کندل با کندل صعودی':
+    pullback?'پولبک EMA20 و تأیید صعودی':'شکست/پولبک صعودی تأیید نشد',
+   atr:a,ema20:e[i],high12:hi,low12:lo
+  };
  }
+
  if(side==='SHORT'){
   const breakout=x.close<lo&&x.close<e[i]&&bear(x);
   const pullback=x.high>=e[i]-a*.15&&x.close<e[i]&&bear(x)&&x.close<k5.at(-2).low;
-  return {ok:breakout||pullback,reason:breakout?'شکست کف ۱۲ کندل با کندل نزولی':pullback?'پولبک EMA20 و تأیید نزولی':'شکست/پولبک نزولی تأیید نشد',atr:a,ema20:e[i],high12:hi,low12:lo};
+  return {
+   ok:breakout||pullback,
+   reason:breakout?'شکست کف ۱۲ کندل با کندل نزولی':
+    pullback?'پولبک EMA20 و تأیید نزولی':'شکست/پولبک نزولی تأیید نشد',
+   atr:a,ema20:e[i],high12:hi,low12:lo
+  };
  }
  return {ok:false,reason:'جهت ورودی مشخص نیست'};
 }
-function selectedEngines(){return [...document.querySelectorAll('.engineToggle:checked')].map(x=>x.value)}
+
+function selectedEngines(){
+ return [...document.querySelectorAll('.engineToggle:checked')].map(x=>x.value);
+}
 function selectedFamilies(){
- const active=selectedEngines();return [...new Set(active.map(id=>ENGINE_FAMILY[id]))];
+ const active=selectedEngines();
+ return [...new Set(active.map(id=>ENGINE_FAMILY[id]))];
 }
 function refreshEngines(){
  const engines=selectedEngines(),families=selectedFamilies(),sel=$('minAgreement');
@@ -420,6 +473,7 @@ function waitTypeFor(e){
  if(/تعارض|متضاد/.test(r))return 'CONFLICT';
  return 'NO_SETUP';
 }
+
 /* ادغام رأی موتورهای هم‌خانواده؛ هر خانواده فقط یک رأی دارد */
 function familyVote(name,items){
  const active=items.filter(x=>x.active);
@@ -431,88 +485,223 @@ function familyVote(name,items){
  const data=active.every(x=>waitTypeFor(x)==='DATA');
  return {name,side:'WAIT',status:data?'DATA':'NO SETUP',items:active,reason:active.map(x=>x.reason).join('؛ ')};
 }
-function aggregate(symbol,price,k4,k1,k15,k5){
+ function aggregate(symbol,price,k4,k1,k15,k5){
  const all={
-  WHALE:engineWhale(k15),FLOW:engineFlow(k5),
-  LIQ:engineLiquidity(k15),SMC:engineSMC(k15),
-  TREND:engineTrend(k4,k1,k15),SCALP:engineScalp(k5,k15,k1)
+  WHALE:engineWhale(k15),
+  FLOW:engineFlow(k5),
+  LIQ:engineLiquidity(k15),
+  SMC:engineSMC(k15),
+  TREND:engineTrend(k4,k1,k15),
+  SCALP:engineScalp(k5,k15,k1)
  };
+
  const active=selectedEngines();
- const engines=Object.entries(all).map(([id,e])=>({id,name:ENGINE_NAMES[id],family:ENGINE_FAMILY[id],...e,active:active.includes(id)}));
- const families=Object.keys(FAMILY_NAMES).map(key=>familyVote(FAMILY_NAMES[key],engines.filter(x=>x.family===key)));
+ const engines=Object.entries(all).map(([id,e])=>({
+  id,name:ENGINE_NAMES[id],family:ENGINE_FAMILY[id],...e,active:active.includes(id)
+ }));
+
+ const families=Object.keys(FAMILY_NAMES).map(key=>
+  familyVote(FAMILY_NAMES[key],engines.filter(x=>x.family===key))
+ );
+
  const enabledFamilies=families.filter(x=>x.side!=='DISABLED');
- const longs=families.filter(x=>x.side==='LONG').length,shorts=families.filter(x=>x.side==='SHORT').length;
+ const longs=families.filter(x=>x.side==='LONG').length;
+ const shorts=families.filter(x=>x.side==='SHORT').length;
  const waits=families.filter(x=>x.side==='WAIT').length;
+
  const required=Math.max(3,Math.min(4,Number($('minAgreement').value)||3));
- const trend=all.TREND,trendStrength=trend.overallStrength||0;
- let side='WAIT',waitType='NO_SETUP',decisionReason='';
- if(enabledFamilies.length<3){waitType='DATA';decisionReason='کمتر از ۳ خانواده مستقل فعال است.'}
- else if(longs&&shorts){waitType='CONFLICT';decisionReason='تعارض بین خانواده‌ها: '+longs+' رأی LONG و '+shorts+' رأی SHORT.'}
- else if(families.some(x=>x.status==='CONFLICT')){waitType='CONFLICT';decisionReason='در یک خانواده، موتورهای هم‌خانواده خلاف جهت رأی داده‌اند.'}
- else if(Math.max(longs,shorts)<required){decisionReason='فقط '+Math.max(longs,shorts)+' خانواده هم‌جهت هستند؛ حداقل '+required+' خانواده لازم است.'}
- else{
-  const candidate=longs>shorts?'LONG':'SHORT';
-  if(!trend.trendAligned||trend.bias4h!==candidate||trend.bias1h!==candidate||trend.bias15m!==candidate){
-   decisionReason='جهت خانواده‌ها با روند هم‌زمان ۴H، ۱H و ۱۵M هم‌جهت نیست.';
-  }else if(trendStrength<55){
-   decisionReason='قدرت روند '+trendStrength+' است؛ حداقل ۵۵ لازم است.';
+ const trend=all.TREND;
+ const trendStrength=trend.overallStrength||0;
+
+ const hasConflict=(longs>0&&shorts>0)||families.some(x=>x.status==='CONFLICT');
+ const agree=Math.max(longs,shorts);
+ const candidate=longs>shorts?'LONG':shorts>longs?'SHORT':'NONE';
+
+ const consensusReady=
+  enabledFamilies.length>=3&&
+  !hasConflict&&
+  agree>=required&&
+  candidate!=='NONE';
+
+ let side='WAIT';
+ let waitType='NO_SETUP';
+ let decisionReason='';
+ let trendReady=false;
+
+ let confirm={
+  ok:false,
+  checked:false,
+  reason:'ورود بررسی نشد؛ توافق خانواده‌ها کافی نیست'
+ };
+
+ if(enabledFamilies.length<3){
+  waitType='DATA';
+  decisionReason='کمتر از ۳ خانواده مستقل فعال است؛ حداقل ۳ خانواده لازم است.';
+ }
+ else if(hasConflict){
+  waitType='CONFLICT';
+  decisionReason=longs&&shorts
+   ?'تعارض بین خانواده‌ها: '+longs+' رأی LONG و '+shorts+' رأی SHORT.'
+   :'در یک خانواده، موتورهای هم‌خانواده خلاف جهت رأی داده‌اند.';
+ }
+ else if(!consensusReady){
+  const dataFamilies=families.filter(x=>x.status==='DATA').length;
+  if(dataFamilies>=2&&agree===0){
+   waitType='DATA';
+   decisionReason='داده کافی برای رأی‌گیری حداقل دو خانواده در دسترس نیست.';
   }else{
-   const confirm=entryConfirmation(k5,candidate);
-   if(!confirm.ok)decisionReason='تأیید ورود ۵ دقیقه‌ای برقرار نیست: '+confirm.reason;
-   else{side=candidate;waitType=null;decisionReason='تأیید '+required+' خانواده مستقل، روند هم‌جهت با قدرت '+trendStrength+' و ورود ۵ دقیقه‌ای معتبر.'}
+   decisionReason='فقط '+agree+' خانواده هم‌جهت هستند؛ حداقل '+required+' خانواده لازم است.';
   }
  }
+ else if(
+  !trend.trendAligned||
+  trend.bias4h!==candidate||
+  trend.bias1h!==candidate||
+  trend.bias15m!==candidate
+ ){
+  decisionReason='توافق خانواده‌ها برقرار است، اما روند ۴H، ۱H و ۱۵M هم‌جهت با '+candidate+' نیست.';
+ }
+ else if(trendStrength<55){
+  decisionReason='توافق خانواده‌ها برقرار است، اما قدرت روند '+trendStrength+' است؛ حداقل ۵۵ لازم است.';
+ }
+ else{
+  trendReady=true;
+  confirm={
+   ...entryConfirmation(k5,candidate),
+   checked:true
+  };
+
+  if(!confirm.ok){
+   decisionReason='توافق و روند تأیید شد؛ شرط نهایی ورود برقرار نیست: '+confirm.reason;
+  }else{
+   side=candidate;
+   waitType=null;
+   decisionReason='تأیید '+required+' خانواده مستقل، روند هم‌جهت با قدرت '+trendStrength+' و ماشه ورود ۵ دقیقه‌ای معتبر.';
+  }
+ }
+
  if(side==='WAIT'){
-  if(enabledFamilies.length<3||engines.some(x=>x.active&&x.dataError&&x.side==='WAIT'))waitType=waitType==='CONFLICT'?'CONFLICT':'DATA';
-  else if(longs&&shorts||families.some(x=>x.status==='CONFLICT'))waitType='CONFLICT';
-  else waitType='NO_SETUP';
+  if(
+   waitType==='NO_SETUP'&&
+   !consensusReady&&
+   engines.some(x=>x.active&&x.dataError&&x.side==='WAIT')
+  ){
+   waitType='DATA';
+  }
   decisionReason='WAIT — '+WAIT_LABEL[waitType]+': '+decisionReason;
  }
- const entry=price||k5.at(-1).close,a=atr(k5,14),dist=Math.max(a*1.5,entry*.002);
- const stop=side==='LONG'?entry-dist:side==='SHORT'?entry+dist:null,risk=side==='WAIT'?0:Math.abs(entry-stop);
- const confirm=side==='WAIT'?entryConfirmation(k5,longs>shorts?'LONG':shorts>longs?'SHORT':'NONE'):entryConfirmation(k5,side);
- const agree=Math.max(longs,shorts),rawLongs=engines.filter(x=>x.active&&x.side==='LONG').length,rawShorts=engines.filter(x=>x.active&&x.side==='SHORT').length;
+
+ const entry=price||k5.at(-1).close;
+ const a=atr(k5,14);
+ const dist=Math.max((a||0)*1.5,entry*.002);
+
+ const stop=side==='LONG'
+  ?entry-dist
+  :side==='SHORT'
+   ?entry+dist
+   :null;
+
+ const risk=side==='WAIT'?0:Math.abs(entry-stop);
+
+ const rawLongs=engines.filter(x=>x.active&&x.side==='LONG').length;
+ const rawShorts=engines.filter(x=>x.active&&x.side==='SHORT').length;
+
  return {
-  symbol,side,waitType,agree,total:enabledFamilies.length,required,longs,shorts,waits,
-  rawLongs,rawShorts,families,engines,decisionReason,entry,stop,
+  symbol,side,waitType,agree,
+  total:enabledFamilies.length,
+  required,longs,shorts,waits,
+  rawLongs,rawShorts,
+  families,engines,decisionReason,
+  entry,stop,
+
   tp1:side==='LONG'?entry+risk:side==='SHORT'?entry-risk:null,
   tp2:side==='LONG'?entry+2*risk:side==='SHORT'?entry-2*risk:null,
   tp3:side==='LONG'?entry+3*risk:side==='SHORT'?entry-3*risk:null,
-  price,trend,trendStrength,confirm,candleTime:k5.at(-1).time,
-  agreeNames:families.filter(x=>x.side===side&&side!=='WAIT').map(x=>x.name)
+
+  price,trend,trendStrength,confirm,
+  candleTime:k5.at(-1).time,
+
+  consensusReady,
+  consensusSide:consensusReady?candidate:'NONE',
+  trendReady,
+
+  agreeNames:families
+   .filter(x=>x.side===side&&side!=='WAIT')
+   .map(x=>x.name)
  };
 }
+
 function signalRow(s){
  const cls=s.side==='LONG'?'long':s.side==='SHORT'?'short':'wait';
  const votes='L '+s.longs+' / S '+s.shorts+' / W '+s.waits;
- return `<tr><td>${esc(s.symbol)}</td><td class="${cls}">${s.side}${s.waitType?`<div class="small">${WAIT_LABEL[s.waitType]}</div>`:''}</td>
- <td>${s.agree}/${s.total} (نیاز ${s.required})</td><td>${votes}</td><td>${s.rawLongs}L / ${s.rawShorts}S</td>
- <td>${fmt(s.price)}</td><td>${fmt(s.entry)}</td><td>${fmt(s.stop)}</td><td>${fmt(s.tp1)}</td><td>${fmt(s.tp2)}</td><td>${fmt(s.tp3)}</td>
- <td>${s.trendStrength}/100</td><td class="${s.confirm.ok?'good':'warn'}">${esc(s.confirm.reason)}</td>
- <td><button onclick="showDetails('${esc(s.symbol)}')">جزئیات</button></td></tr>`;
+
+ const entryText=s.confirm.checked
+  ?s.confirm.reason
+  :'ورود بررسی نشد؛ ابتدا توافق خانواده‌ها و روند لازم است';
+
+ return `<tr>
+ <td>${esc(s.symbol)}</td>
+ <td class="${cls}">${s.side}${s.waitType?`<div class="small">${WAIT_LABEL[s.waitType]}</div>`:''}</td>
+ <td>${s.agree}/${s.total} (نیاز ${s.required})</td>
+ <td>${votes}</td>
+ <td>${s.rawLongs}L / ${s.rawShorts}S</td>
+ <td>${fmt(s.price)}</td>
+ <td>${fmt(s.entry)}</td>
+ <td>${fmt(s.stop)}</td>
+ <td>${fmt(s.tp1)}</td>
+ <td>${fmt(s.tp2)}</td>
+ <td>${fmt(s.tp3)}</td>
+ <td>${s.trendStrength}/100</td>
+ <td class="warn" style="white-space:normal;min-width:240px;text-align:right">
+ ${esc(s.decisionReason)}
+ </td>
+ <td class="${s.confirm.ok?'good':'warn'}" style="white-space:normal;min-width:200px">
+ ${esc(entryText)}
+ </td>
+ <td><button onclick="showDetails('${esc(s.symbol)}')">جزئیات</button></td>
+ </tr>`;
 }
 
 async function scanMarket(){
  if(state.busy)return;
- state.busy=true;state.candleAudit=[];
- state.scanAudit={requested:0,success:0,failed:0,candleSuccess:0,candleFailed:0,started:Date.now()};
+
+ state.busy=true;
+ state.candleAudit=[];
+ state.scanAudit={
+  requested:0,success:0,failed:0,
+  candleSuccess:0,candleFailed:0,started:Date.now()
+ };
+
  $('scanBtn').disabled=$('scanBtn2').disabled=true;
  $('scanBtn').textContent=$('scanBtn2').textContent='در حال اسکن…';
- const progress=m=>{$('progress').textContent=m;$('dashProgress').textContent=m};
+
+ const progress=m=>{
+  $('progress').textContent=m;
+  $('dashProgress').textContent=m;
+ };
+
  try{
-  if(!state.contracts.length||!state.tickers.length){if(!await testConnection())throw Error('اتصال برقرار نشد')}
+  if(!state.contracts.length||!state.tickers.length){
+   if(!await testConnection())throw Error('اتصال برقرار نشد');
+  }
+
   const active=selectedEngines(),families=selectedFamilies();
-  if(families.length<3)throw Error('برای حالت متعادل حداقل ۳ خانواده مستقل باید فعال باشند.');
+  if(families.length<3)
+   throw Error('برای حالت متعادل حداقل ۳ خانواده مستقل باید فعال باشند.');
+
   const universe=state.contracts.filter(isUsdt).map(c=>{
    const symbol=symbolOf(c),t=state.tickerMap.get(symbol);
    return t?{symbol,last:t.last,vol:t.vol}:null;
   }).filter(Boolean).sort((a,b)=>b.vol-a.vol);
+
   const limit=Math.max(3,Math.min(30,parseInt($('scanLimit').value)||15));
   const picks=universe.slice(0,limit),out=[];
   state.scanAudit.requested=picks.length;
+
   for(let i=0;i<picks.length;i++){
    const t=picks[i],before=state.candleAudit.length;
    progress(`در حال تحلیل ${i+1} از ${picks.length}: ${t.symbol}`);
+
    try{
     const [k4,k1,k15,k5]=await Promise.all([
      candles(t.symbol,'Hour4',150),
@@ -520,39 +709,79 @@ async function scanMarket(){
      candles(t.symbol,'Min15',150),
      candles(t.symbol,'Min5',150)
     ]);
+
     out.push(aggregate(t.symbol,t.last,k4,k1,k15,k5));
     state.scanAudit.success++;
    }catch(e){
-    state.scanAudit.failed++;state.diagnostics.push(t.symbol+': '+e.message);console.warn(t.symbol,e);
+    state.scanAudit.failed++;
+    state.diagnostics.push(t.symbol+': '+e.message);
+    console.warn(t.symbol,e);
    }
+
    const audits=state.candleAudit.slice(before);
    state.scanAudit.candleSuccess+=audits.filter(x=>x.ok).length;
    state.scanAudit.candleFailed+=audits.filter(x=>!x.ok).length;
-   renderScanDiagnostics();await new Promise(r=>setTimeout(r,120));
+
+   renderScanDiagnostics();
+   await new Promise(r=>setTimeout(r,120));
   }
-  state.signals=out.sort((a,b)=>(b.side!=='WAIT')-(a.side!=='WAIT')||b.agree-a.agree||b.trendStrength-a.trendStrength);
+
+  state.signals=out.sort((a,b)=>
+   (b.side!=='WAIT')-(a.side!=='WAIT')||
+   b.agree-a.agree||
+   b.trendStrength-a.trendStrength
+  );
+
   const confirmed=state.signals.filter(x=>x.side!=='WAIT');
-  $('scanRows').innerHTML=state.signals.length?state.signals.map(signalRow).join(''):'<tr><td colspan="14">داده کافی دریافت نشد.</td></tr>';
-  $('dashRows').innerHTML=confirmed.length?confirmed.slice(0,10).map(s=>`<tr>
-   <td>${esc(s.symbol)}</td><td class="${s.side==='LONG'?'long':'short'}">${s.side}</td>
-   <td>${s.agree}/${s.total}</td><td>L ${s.longs} / S ${s.shorts} / W ${s.waits}</td>
-   <td>${fmt(s.entry)}</td><td>${fmt(s.stop)}</td><td>${fmt(s.tp1)}</td><td>${fmt(s.tp2)}</td><td>${fmt(s.tp3)}</td><td>${s.trendStrength}/100</td></tr>`).join(''):'<tr><td colspan="10">سیگنال متعادل و تأییدشده پیدا نشد.</td></tr>';
+
+  $('scanRows').innerHTML=state.signals.length
+   ?state.signals.map(signalRow).join('')
+   :'<tr><td colspan="15">داده کافی دریافت نشد.</td></tr>';
+
+  $('dashRows').innerHTML=confirmed.length
+   ?confirmed.slice(0,10).map(s=>`<tr>
+    <td>${esc(s.symbol)}</td>
+    <td class="${s.side==='LONG'?'long':'short'}">${s.side}</td>
+    <td>${s.agree}/${s.total}</td>
+    <td>L ${s.longs} / S ${s.shorts} / W ${s.waits}</td>
+    <td>${fmt(s.entry)}</td>
+    <td>${fmt(s.stop)}</td>
+    <td>${fmt(s.tp1)}</td>
+    <td>${fmt(s.tp2)}</td>
+    <td>${fmt(s.tp3)}</td>
+    <td>${s.trendStrength}/100</td>
+   </tr>`).join('')
+   :'<tr><td colspan="10">سیگنال متعادل و تأییدشده پیدا نشد.</td></tr>';
+
   $('signalCount').textContent=confirmed.length;
   $('lastScan').textContent=new Date().toLocaleTimeString('fa-IR');
+
   progress(`پایان اسکن | نمادها: ${picks.length} | تحلیل موفق: ${out.length} | خطا: ${state.scanAudit.failed} | سیگنال: ${confirmed.length} | خانواده فعال: ${families.length}`);
-  $('diagnosticText').textContent=progressText();
+  $('diagnosticText').textContent=progressText()+'\n'+decisionSummaryText();
+
  }catch(e){
-  progress('خطا: '+e.message);$('diagnosticText').textContent=e.message;
+  progress('خطا: '+e.message);
+  $('diagnosticText').textContent=e.message;
  }finally{
-  state.scanAudit.finished=Date.now();renderScanDiagnostics();renderCandleDiagnostics();
-  state.busy=false;$('scanBtn').disabled=$('scanBtn2').disabled=false;
+  state.scanAudit.finished=Date.now();
+  renderScanDiagnostics();
+  renderCandleDiagnostics();
+  state.busy=false;
+  $('scanBtn').disabled=$('scanBtn2').disabled=false;
   $('scanBtn').textContent=$('scanBtn2').textContent='اسکن بازار';
  }
 }
-function progressText(){return $('dashProgress').textContent}
+function progressText(){
+ return $('dashProgress').textContent;
+}
+
 function showDetails(symbol){
- const s=state.signals.find(x=>x.symbol===symbol);if(!s)return;
- state.selected=symbol;$('chartSymbol').value=symbol;
+ const s=state.signals.find(x=>x.symbol===symbol);
+ if(!s)return;
+
+ state.selected=symbol;
+ $('chartSymbol').value=symbol;
+
  $('signalSummary').innerHTML=`<div class="kv">
  <div>نماد / جهت<b>${esc(s.symbol)} / ${s.side}</b></div>
  <div>خانواده موافق<b>${s.agree}/${s.total} (نیاز ${s.required})</b></div>
@@ -560,66 +789,150 @@ function showDetails(symbol){
  <div>موتورهای خام<b>${s.rawLongs} LONG / ${s.rawShorts} SHORT</b></div>
  <div>قدرت روند<b>${s.trendStrength}/100</b></div>
  <div>تأیید ورود<b>${s.confirm.ok?'معتبر':'تأیید نشده'}</b></div>
- <div>ورود<b>${fmt(s.entry)}</b></div><div>حدضرر<b>${fmt(s.stop)}</b></div>
- <div>اهداف<b>${fmt(s.tp1)} | ${fmt(s.tp2)} | ${fmt(s.tp3)}</b></div></div>
- <p class="muted small">روند ۴H: ${s.trend.bias4h} (${s.trend.strength4h}/100) | ۱H: ${s.trend.bias1h} (${s.trend.strength1h}/100) | ۱۵M: ${s.trend.bias15m} (${s.trend.strength15m}/100)</p>
+ <div>ورود<b>${fmt(s.entry)}</b></div>
+ <div>حدضرر<b>${fmt(s.stop)}</b></div>
+ <div>اهداف<b>${fmt(s.tp1)} | ${fmt(s.tp2)} | ${fmt(s.tp3)}</b></div>
+ </div>
+
+ <p class="muted small">
+ روند ۴H: ${s.trend.bias4h} (${s.trend.strength4h}/100) |
+ ۱H: ${s.trend.bias1h} (${s.trend.strength1h}/100) |
+ ۱۵M: ${s.trend.bias15m} (${s.trend.strength15m}/100)
+ </p>
+
+ <p class="muted small">
+ آمادگی توافق خانواده‌ها:
+ ${s.consensusReady?esc(s.consensusSide):"خیر"}
+ | روند هم‌جهت: ${s.trendReady?"بله":"خیر"}
+ </p>
+
+ <p class="muted small">علت تصمیم: ${esc(s.decisionReason)}</p>
  <p class="muted small">تأیید ورود: ${esc(s.confirm.reason)}</p>
- <p class="muted small">${esc(s.decisionReason)}</p>
  <p class="muted small">قدرت روند و تعداد خانواده‌های موافق، احتمال برد یا تضمین سود نیستند.</p>`;
+
  $('engineDetails').innerHTML=
   s.families.map(f=>`<div class="engine">
-   <h4>خانواده ${esc(f.name)} — <span class="${f.side==='LONG'?'long':f.side==='SHORT'?'short':'wait'}">${f.side}</span></h4>
-   <div class="muted small">${esc(f.status)}</div><div>${esc(f.reason)}</div>
+   <h4>خانواده ${esc(f.name)} —
+   <span class="${f.side==='LONG'?'long':f.side==='SHORT'?'short':'wait'}">${f.side}</span></h4>
+   <div class="muted small">${esc(f.status)}</div>
+   <div>${esc(f.reason)}</div>
   </div>`).join('')+
+
   s.engines.map(e=>`<div class="engine">
-   <h4>${esc(e.name)} — <span class="${e.side==='LONG'?'long':e.side==='SHORT'?'short':'wait'}">${e.side}</span></h4>
+   <h4>${esc(e.name)} —
+   <span class="${e.side==='LONG'?'long':e.side==='SHORT'?'short':'wait'}">${e.side}</span></h4>
    <div class="muted small">${e.active?'فعال در رأی‌گیری':'غیرفعال'}</div>
    <div>${esc(e.reason)}</div>
    ${e.volumeRatio?`<div class="muted small">نسبت حجم: ${fmt(e.volumeRatio,2)} برابر</div>`:''}
    ${e.delta!==undefined?`<div class="muted small">شاخص حجم جهت‌دار: ${fmt(e.delta,2)}</div>`:''}
   </div>`).join('');
- document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.page==='chart'));
- document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='chart'));
+
+ document.querySelectorAll('.tab').forEach(b=>
+  b.classList.toggle('active',b.dataset.page==='chart')
+ );
+
+ document.querySelectorAll('.page').forEach(p=>
+  p.classList.toggle('active',p.id==='chart')
+ );
+
  loadChart();
 }
 window.showDetails=showDetails;
+
 function initChart(){
- if(!window.LightweightCharts){$('priceChart').textContent='کتابخانه نمودار بارگذاری نشد.';return}
+ if(!window.LightweightCharts){
+  $('priceChart').textContent='کتابخانه نمودار بارگذاری نشد.';
+  return;
+ }
+
  const el=$('priceChart');
+
  state.chart=LightweightCharts.createChart(el,{
-  width:el.clientWidth,height:el.clientHeight,
-  layout:{background:{color:'#111722'},textColor:'#c7d0df'},
-  grid:{vertLines:{color:'#202938'},horzLines:{color:'#202938'}},
-  timeScale:{timeVisible:true},rightPriceScale:{borderColor:'#344055'}
+  width:el.clientWidth,
+  height:el.clientHeight,
+  layout:{
+   background:{color:'#111722'},
+   textColor:'#c7d0df'
+  },
+  grid:{
+   vertLines:{color:'#202938'},
+   horzLines:{color:'#202938'}
+  },
+  timeScale:{timeVisible:true},
+  rightPriceScale:{borderColor:'#344055'}
  });
+
  state.candleSeries=state.chart.addCandlestickSeries({
-  upColor:'#20c997',downColor:'#ff5964',borderUpColor:'#20c997',
-  borderDownColor:'#ff5964',wickUpColor:'#20c997',wickDownColor:'#ff5964'
+  upColor:'#20c997',
+  downColor:'#ff5964',
+  borderUpColor:'#20c997',
+  borderDownColor:'#ff5964',
+  wickUpColor:'#20c997',
+  wickDownColor:'#ff5964'
  });
- if(window.ResizeObserver)new ResizeObserver(()=>state.chart.applyOptions({width:el.clientWidth,height:el.clientHeight})).observe(el);
+
+ if(window.ResizeObserver){
+  new ResizeObserver(()=>
+   state.chart.applyOptions({
+    width:el.clientWidth,
+    height:el.clientHeight
+   })
+  ).observe(el);
+ }
 }
+
 async function loadChart(){
  try{
   if(!state.chart)initChart();
   if(!state.candleSeries)return;
-  const sym=$('chartSymbol').value,tf=$('chartTf').value;if(!sym)return;
+
+  const sym=$('chartSymbol').value;
+  const tf=$('chartTf').value;
+  if(!sym)return;
+
   const k=await candles(sym,tf,180);
-  state.candleSeries.setData(k.map(x=>({time:x.time,open:x.open,high:x.high,low:x.low,close:x.close})));
-  state.chart.timeScale().fitContent();if(!state.selected)state.selected=sym;
- }catch(e){$('signalSummary').textContent='خطا در نمودار: '+e.message}
-}
-function calcRisk(){
- const capital=n($('capital').value),risk=n($('riskUsd').value);
- const maxPct=Math.min(30,Math.max(1,n($('maxRisk').value)||30));
- const lev=n($('leverage').value),entry=n($('entryPrice').value),stop=n($('stopPrice').value);
- const fee=(n($('feePct').value)||0)/100,marginPct=Math.min(100,Math.max(1,n($('marginPct').value)||80))/100;
- if(!(capital>0&&risk>0&&lev>0&&entry>0&&stop>0&&entry!==stop)){
-  alert('سرمایه، ریسک، اهرم، ورود و حدضرر را بررسی کنید.');return;
+
+  state.candleSeries.setData(
+   k.map(x=>({
+    time:x.time,
+    open:x.open,
+    high:x.high,
+    low:x.low,
+    close:x.close
+   }))
+  );
+
+  state.chart.timeScale().fitContent();
+  if(!state.selected)state.selected=sym;
+
+ }catch(e){
+  $('signalSummary').textContent='خطا در نمودار: '+e.message;
  }
+}
+
+function calcRisk(){
+ const capital=n($('capital').value);
+ const risk=n($('riskUsd').value);
+
+ const maxPct=Math.min(30,Math.max(1,n($('maxRisk').value)||30));
+ const lev=n($('leverage').value);
+ const entry=n($('entryPrice').value);
+ const stop=n($('stopPrice').value);
+
+ const fee=(n($('feePct').value)||0)/100;
+ const marginPct=Math.min(100,Math.max(1,n($('marginPct').value)||80))/100;
+
+ if(!(capital>0&&risk>0&&lev>0&&entry>0&&stop>0&&entry!==stop)){
+  alert('سرمایه، ریسک، اهرم، ورود و حدضرر را بررسی کنید.');
+  return;
+ }
+
  const allowed=Math.min(risk,capital*maxPct/100);
  const lossUnit=Math.abs(entry-stop)+(entry+stop)*fee;
  const qty=Math.min(allowed/lossUnit,capital*marginPct*lev/entry);
- const loss=qty*lossUnit,notional=qty*entry;
+ const loss=qty*lossUnit;
+ const notional=qty*entry;
+
  $('outRisk').textContent='$'+fmt(allowed,2);
  $('outQty').textContent=fmt(qty,6);
  $('outNotional').textContent='$'+fmt(notional,2);
@@ -627,50 +940,116 @@ function calcRisk(){
  $('outLoss').textContent='$'+fmt(loss,2);
  $('outPct').textContent=fmt(loss/capital*100,2)+'%';
 }
+
 function exportCSV(){
- if(!state.signals.length){alert('ابتدا اسکن انجام دهید');return}
- const rows=[['Symbol','Side','WAIT','FamilyAgree','ActiveFamilies','LongFamilies','ShortFamilies','RawLong','RawShort','Entry','Stop','TP1','TP2','TP3','TrendStrength','EntryConfirmed','EntryReason','Family','FamilySide','FamilyStatus','Engine','EngineSide','EngineActive','EngineReason']];
+ if(!state.signals.length){
+  alert('ابتدا اسکن انجام دهید');
+  return;
+ }
+
+ const rows=[[
+  'Symbol','Side','WAIT','FamilyAgree','ActiveFamilies',
+  'LongFamilies','ShortFamilies','RawLong','RawShort',
+  'Entry','Stop','TP1','TP2','TP3','TrendStrength',
+  'ConsensusReady','ConsensusSide','TrendReady','DecisionReason',
+  'EntryConfirmed','EntryReason','Family','FamilySide',
+  'FamilyStatus','Engine','EngineSide','EngineActive','EngineReason'
+ ]];
+
  state.signals.forEach(s=>{
   s.families.forEach(f=>{
-   if(f.items.length)f.items.forEach(e=>rows.push([
-    s.symbol,s.side,s.waitType||'',s.agree,s.total,s.longs,s.shorts,s.rawLongs,s.rawShorts,
-    s.entry,s.stop,s.tp1,s.tp2,s.tp3,s.trendStrength,s.confirm.ok,s.confirm.reason,
-    f.name,f.side,f.status,e.name,e.side,e.active,e.reason
-   ]));
-   else rows.push([s.symbol,s.side,s.waitType||'',s.agree,s.total,s.longs,s.shorts,s.rawLongs,s.rawShorts,s.entry,s.stop,s.tp1,s.tp2,s.tp3,s.trendStrength,s.confirm.ok,s.confirm.reason,f.name,f.side,f.status]);
+   if(f.items.length){
+    f.items.forEach(e=>rows.push([
+     s.symbol,s.side,s.waitType||'',s.agree,s.total,
+     s.longs,s.shorts,s.rawLongs,s.rawShorts,
+     s.entry,s.stop,s.tp1,s.tp2,s.tp3,s.trendStrength,
+     s.consensusReady,s.consensusSide,s.trendReady,
+     s.decisionReason,s.confirm.ok,s.confirm.reason,
+     f.name,f.side,f.status,e.name,e.side,e.active,e.reason
+    ]));
+   }else{
+    rows.push([
+     s.symbol,s.side,s.waitType||'',s.agree,s.total,
+     s.longs,s.shorts,s.rawLongs,s.rawShorts,
+     s.entry,s.stop,s.tp1,s.tp2,s.tp3,s.trendStrength,
+     s.consensusReady,s.consensusSide,s.trendReady,
+     s.decisionReason,s.confirm.ok,s.confirm.reason,
+     f.name,f.side,f.status
+    ]);
+   }
   });
  });
+
  downloadCSV(rows,'shakil_whale_hunter_balanced_signals.csv');
 }
+
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{
- document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));
- document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===b.dataset.page));
- if(b.dataset.page==='chart'&&!state.chart)setTimeout(initChart,80);
+ document.querySelectorAll('.tab').forEach(x=>
+  x.classList.toggle('active',x===b)
+ );
+
+ document.querySelectorAll('.page').forEach(x=>
+  x.classList.toggle('active',x.id===b.dataset.page)
+ );
+
+ if(b.dataset.page==='chart'&&!state.chart)
+  setTimeout(initChart,80);
 });
-$('testBtn').onclick=testConnection;$('diagBtn').onclick=testConnection;
-$('scanBtn').onclick=scanMarket;$('scanBtn2').onclick=scanMarket;
-$('loadChart').onclick=loadChart;$('calcRisk').onclick=calcRisk;
-$('exportBtn').onclick=exportCSV;$('copyDiagBtn').onclick=copyDiagnosticReport;
+
+$('testBtn').onclick=testConnection;
+$('diagBtn').onclick=testConnection;
+
+$('scanBtn').onclick=scanMarket;
+$('scanBtn2').onclick=scanMarket;
+
+$('loadChart').onclick=loadChart;
+$('calcRisk').onclick=calcRisk;
+
+$('exportBtn').onclick=exportCSV;
+$('copyDiagBtn').onclick=copyDiagnosticReport;
 $('exportDiagBtn').onclick=exportDiagnosticCSV;
-document.querySelectorAll('.engineToggle').forEach(x=>x.addEventListener('change',refreshEngines));
-$('selectAll').onclick=()=>{document.querySelectorAll('.engineToggle').forEach(x=>x.checked=true);refreshEngines()};
-$('clearAll').onclick=()=>{document.querySelectorAll('.engineToggle').forEach(x=>x.checked=false);refreshEngines()};
+
+document.querySelectorAll('.engineToggle').forEach(x=>
+ x.addEventListener('change',refreshEngines)
+);
+
+$('selectAll').onclick=()=>{
+ document.querySelectorAll('.engineToggle').forEach(x=>x.checked=true);
+ refreshEngines();
+};
+
+$('clearAll').onclick=()=>{
+ document.querySelectorAll('.engineToggle').forEach(x=>x.checked=false);
+ refreshEngines();
+};
+
 $('minAgreement').addEventListener('change',()=>{
  const count=selectedFamilies().length;
- if(count>=3&&Number($('minAgreement').value)>count)$('minAgreement').value='3';
+ if(count>=3&&Number($('minAgreement').value)>count)
+  $('minAgreement').value='3';
 });
-refreshEngines();renderScanDiagnostics();renderCandleDiagnostics();
+
+refreshEngines();
+renderScanDiagnostics();
+renderCandleDiagnostics();
 testConnection();
 
 /* اسکن خودکار؛ مقدار ورودی بر حسب ثانیه است */
 let autoScanTimer=null;
+
 function resetAutoScan(){
  if(autoScanTimer)clearInterval(autoScanTimer);
+
  const sec=Math.max(60,Math.min(900,Number($('scanInterval').value)||180));
- autoScanTimer=setInterval(()=>{if(!state.busy&&state.contracts.length)scanMarket()},sec*1000);
+
+ autoScanTimer=setInterval(()=>{
+  if(!state.busy&&state.contracts.length)scanMarket();
+ },sec*1000);
 }
+
 $('scanInterval').addEventListener('change',resetAutoScan);
 resetAutoScan();
+
 </script>
 </body>
 </html>
