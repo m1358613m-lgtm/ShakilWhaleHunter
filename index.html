@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="fa" dir="rtl">
 <head>
@@ -5,794 +6,982 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="theme-color" content="#090b10">
 <title>SHAKIL WHALE HUNTER</title>
+<script src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
 <style>
-:root{--bg:#090b10;--panel:#111722;--panel2:#182231;--line:#29364a;--gold:#e5b84b;--txt:#e8edf5;--muted:#91a0b5;--green:#20c997;--red:#ff5964;--cyan:#49c6e5;--yellow:#f2c14e}
+:root{--bg:#090b10;--panel:#111722;--panel2:#171f2c;--line:#293446;--gold:#e4b84e;--text:#e9edf4;--muted:#91a0b4;--green:#21c987;--red:#ff6474;--yellow:#f4c65e;--blue:#55baff}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--txt);font:13px Tahoma,Arial,sans-serif}
-header{padding:15px;background:#0d121b;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
-h1{font-size:19px;color:var(--gold);margin:0}
-.sub,.muted{color:var(--muted)}
-.sub{font-size:11px;margin-top:6px}
-.status{display:flex;align-items:center;gap:7px}
-.dot{width:9px;height:9px;border-radius:50%;background:var(--red)}
-.dot.ok{background:var(--green);box-shadow:0 0 8px #20c99788}
-.tabs{display:flex;gap:6px;padding:9px;background:#0d121b;overflow:auto;border-bottom:1px solid var(--line)}
-button,input,select{font:inherit}
-button{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:9px 12px;cursor:pointer}
-button.primary,button.active{background:#5b4517;border-color:var(--gold);color:#ffe6a3}
-button:disabled{opacity:.5}
-.wrap{padding:12px;max-width:1250px;margin:auto}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Tahoma,Arial,sans-serif;font-size:13px}
+header{padding:18px 14px;background:linear-gradient(120deg,#171b25,#0b0e14);border-bottom:1px solid var(--line)}
+h1{font-size:21px;color:var(--gold);margin:0 0 7px}
+.sub{font-size:11px;color:var(--muted);letter-spacing:.5px}
+.status{margin-top:9px;padding:9px;border:1px solid var(--line);border-radius:9px;color:var(--yellow);background:#101620;line-height:1.8}
+nav{display:flex;gap:6px;overflow-x:auto;padding:10px;background:#0d1119;position:sticky;top:0;z-index:5}
+nav button,.btn{border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:10px 12px;border-radius:8px;white-space:nowrap;cursor:pointer}
+nav button.active,.btn.primary{background:#473718;border-color:var(--gold);color:#ffe2a0}
+main{padding:12px;max-width:1500px;margin:auto}
 .page{display:none}.page.active{display:block}
-.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:12px;margin-bottom:10px;min-width:0}
-.card h3{margin:0 0 10px;color:var(--gold);font-size:13px}
-.row{display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin-bottom:10px}
-.field{display:flex;flex-direction:column;gap:5px;min-width:110px;flex:1}
-.field label{font-size:11px;color:var(--muted)}
-input,select{width:100%;background:#0b1018;color:var(--txt);border:1px solid var(--line);border-radius:7px;padding:9px;min-width:0}
-.metric{font-size:20px;font-weight:bold;margin-top:7px;direction:ltr}
-.notice{padding:10px;border:1px solid #69531e;background:#2a2211;border-radius:8px;color:#f5d88d;line-height:1.9;margin-bottom:10px}
-.tablewrap{overflow:auto;max-height:65vh}
-table{width:100%;border-collapse:collapse;min-width:950px}
-th,td{padding:9px 7px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
-th{color:var(--muted);background:#151d29;position:sticky;top:0}
-td{font-size:12px}
-.long{color:var(--green);font-weight:bold}
-.short{color:var(--red);font-weight:bold}
-.wait{color:var(--yellow)}
-.small{font-size:11px}
-.engine-picks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}
-.engine-pick{display:flex;align-items:center;gap:8px;background:#0b1018;border:1px solid var(--line);border-radius:8px;padding:10px}
-.engine-pick input{width:auto;accent-color:var(--gold)}
-.engine-pick span{font-size:12px}
-.detailgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.engine{background:#0b1018;border:1px solid var(--line);border-radius:8px;padding:10px;line-height:1.9}
-.engine h4{margin:0 0 4px;color:var(--gold)}
-.kv{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.kv div{background:#0b1018;border:1px solid var(--line);border-radius:8px;padding:9px}
-.kv b{display:block;margin-top:5px;direction:ltr;text-align:right}
-.chartbox{height:310px;width:100%;direction:ltr}
-.footer{text-align:center;color:var(--muted);font-size:10px;padding:18px}
-@media(max-width:700px){
- .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
- .engine-picks{grid-template-columns:repeat(2,minmax(0,1fr))}
- .detailgrid{grid-template-columns:1fr}
- .wrap{padding:8px}
- .chartbox{height:260px}
- .metric{font-size:17px}
-}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:13px;margin-bottom:12px}
+h2{font-size:15px;color:var(--gold);margin:0 0 13px}
+h3{font-size:13px;color:var(--blue);margin:14px 0 8px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+@media(min-width:700px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+label{display:block;color:var(--muted);font-size:11px;margin-bottom:5px}
+input,select{width:100%;padding:10px;border-radius:7px;border:1px solid var(--line);background:#090e16;color:var(--text);font-size:13px}
+input[type=checkbox]{width:auto;accent-color:var(--gold)}
+.checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.check{background:#0d131d;border:1px solid var(--line);padding:9px;border-radius:8px}
+.check label{display:flex;align-items:center;gap:8px;margin:0;color:var(--text)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+button:disabled{opacity:.5;cursor:not-allowed}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.stat{background:#0b111a;border:1px solid var(--line);padding:12px;border-radius:9px}
+.stat strong{display:block;color:var(--gold);font-size:21px;margin-bottom:4px}
+.stat span{color:var(--muted);font-size:11px}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:1100px;font-size:11px}
+th,td{padding:9px 7px;border-bottom:1px solid var(--line);text-align:center;vertical-align:top}
+th{color:var(--gold);background:#151d29;position:sticky;top:0}
+td.reason{text-align:right;min-width:240px;line-height:1.8}
+tr:hover{background:#172131}
+.long{color:var(--green);font-weight:bold}.short{color:var(--red);font-weight:bold}
+.wait{color:var(--yellow)}.muted{color:var(--muted)}
+.good{color:var(--green)}.bad{color:var(--red)}.warn{color:var(--yellow)}
+.small{font-size:11px;color:var(--muted);line-height:1.9}
+.log{white-space:pre-wrap;word-break:break-word;background:#080d14;border:1px solid var(--line);border-radius:8px;padding:10px;max-height:300px;overflow:auto;font-size:11px;line-height:1.9}
+.progress{height:7px;background:#252e3d;border-radius:8px;overflow:hidden;margin-top:8px}
+.progress span{display:block;height:100%;background:var(--gold);width:0;transition:width .2s}
+.cardrow{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:9px 0;line-height:1.8}
+details{border:1px solid var(--line);border-radius:8px;padding:10px;margin:8px 0;background:#0d131d}
+summary{cursor:pointer;color:var(--gold)}
+footer{text-align:center;color:var(--muted);padding:18px;font-size:10px;line-height:2}
 </style>
-<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
 </head>
 <body>
 <header>
- <div>
-  <h1>SHAKIL WHALE HUNTER</h1>
-  <div class="sub">MEXC FUTURES · MULTI ENGINE · SIGNAL ONLY</div>
- </div>
- <div class="status"><span id="connDot" class="dot"></span><span id="connText">در انتظار اتصال</span></div>
+<h1>SHAKIL WHALE HUNTER</h1>
+<div class="sub">MEXC FUTURES · BALANCED MULTI ENGINE · SIGNAL ONLY</div>
+<div class="status" id="connection">در حال بررسی اتصال Worker...</div>
+<div class="status" id="scanStatus">وضعیت اسکن: آماده</div>
 </header>
 
-<nav class="tabs">
- <button class="tab active" data-page="dashboard">داشبورد</button>
- <button class="tab" data-page="scanner">اسکنر و موتورها</button>
- <button class="tab" data-page="chart">نمودار و جزئیات</button>
- <button class="tab" data-page="risk">مدیریت ریسک</button>
- <button class="tab" data-page="diagnostics">عیب‌یابی</button>
+<nav>
+<button class="active" data-page="dashboard">داشبورد</button>
+<button data-page="scanner">اسکنر و موتورها</button>
+<button data-page="details">جزئیات تحلیل</button>
+<button data-page="risk">مدیریت ریسک</button>
+<button data-page="diagnostics">عیب‌یابی</button>
 </nav>
 
-<main class="wrap">
+<main>
+<section class="page active" id="dashboard">
+<div class="panel">
+<h2>تنظیمات اسکن بازار</h2>
+<div class="grid">
+<div><label>تعداد نماد</label><input id="maxSymbols" type="number" min="5" max="40" value="15"></div>
+<div><label>حداقل خانواده مستقل</label><select id="minFamilies"><option value="3" selected>3 از 4</option><option value="4">4 از 4</option></select></div>
+<div><label>فاصله اسکن خودکار (ثانیه)</label><input id="scanInterval" type="number" min="60" max="1800" value="180"></div>
+<div><label>حداقل قدرت روند</label><input id="minStrength" type="number" min="40" max="90" value="55"></div>
+</div>
+<div class="actions">
+<button class="btn primary" id="scanBtn">اسکن بازار</button>
+<button class="btn" id="autoBtn">شروع اسکن خودکار</button>
+<button class="btn" id="stopBtn">توقف خودکار</button>
+</div>
+<div class="small" id="scanProgress">آماده اسکن</div>
+<div class="progress"><span id="progressBar"></span></div>
+</div>
 
-<section id="dashboard" class="page active">
- <div class="notice">
-  این برنامه فقط تحلیل و سیگنال ارائه می‌کند و سفارش واقعی ثبت نمی‌کند.
-  ناهنجاری حجم، ردپای احتمالی فعالیت بزرگ را نشان می‌دهد و هویت یا نیت معامله‌گر را مشخص نمی‌کند.
-  سیگنال‌ها تا زمان آزمون تاریخی و آزمایشی، تأییدشده از نظر سودآوری نیستند.
- </div>
- <div class="grid">
-  <div class="card"><span class="muted">قراردادهای USDT</span><div class="metric" id="contractCount">—</div></div>
-  <div class="card"><span class="muted">قیمت‌های معتبر</span><div class="metric" id="tickerCount">—</div></div>
-  <div class="card"><span class="muted">آخرین اسکن</span><div class="metric" id="lastScan" style="font-size:14px">—</div></div>
-  <div class="card"><span class="muted">سیگنال‌های جهت‌دار</span><div class="metric" id="signalCount">0</div></div>
- </div>
- <div class="row">
-  <button class="primary" id="testBtn">آزمایش اتصال</button>
-  <button id="scanBtn">اسکن بازار</button>
-  <button id="exportBtn">خروجی CSV</button>
- </div>
- <div class="card">
-  <h3>آخرین سیگنال‌های جهت‌دار</h3>
-  <div class="tablewrap">
-   <table>
-    <thead><tr><th>نماد</th><th>جهت</th><th>توافق</th><th>موتورهای موافق</th><th>ورود</th><th>حدضرر</th><th>TP1</th><th>TP2</th><th>TP3</th></tr></thead>
-    <tbody id="dashRows"><tr><td colspan="9">هنوز اسکن انجام نشده است.</td></tr></tbody>
-   </table>
-  </div>
- </div>
- <p class="muted small" id="serviceInfo">برای شروع آزمایش اتصال را بزنید.</p>
+<div class="panel">
+<h2>خلاصه وضعیت</h2>
+<div class="stats">
+<div class="stat"><strong id="statSymbols">0</strong><span>نماد بررسی‌شده</span></div>
+<div class="stat"><strong id="statSignals">0</strong><span>سیگنال تأییدشده</span></div>
+<div class="stat"><strong id="statErrors">0</strong><span>خطای داده</span></div>
+<div class="stat"><strong id="statFamilies">4</strong><span>خانواده مستقل فعال</span></div>
+</div>
+</div>
+
+<div class="panel">
+<h2>نتیجه اسکن و رأی خانواده‌ها</h2>
+<div class="small">برای مشاهده جزئیات هر نماد، روی دکمه جزئیات آن کلیک کن.</div>
+<div class="tablewrap">
+<table>
+<thead><tr>
+<th>نماد</th><th>جهت</th><th>توافق خانواده</th><th>رأی خانواده‌ها</th>
+<th>قیمت</th><th>ورود</th><th>SL</th><th>TP1</th><th>TP2</th><th>TP3</th>
+<th>قدرت</th><th>علت تصمیم</th><th>تأیید ورود</th><th>جزئیات</th>
+</tr></thead>
+<tbody id="results"><tr><td colspan="14" class="muted">هنوز اسکن انجام نشده است.</td></tr></tbody>
+</table>
+</div>
+</div>
 </section>
 
-<section id="scanner" class="page">
- <div class="row">
-  <div class="field"><label>تعداد نماد</label><input id="scanLimit" type="number" min="3" max="30" value="15"></div>
-  <div class="field"><label>حداقل توافق موتور</label><select id="minAgreement"><option value="1">۱ موتور</option><option value="2" selected>۲ موتور</option><option value="3">۳ موتور</option><option value="4">۴ موتور</option><option value="5">۵ موتور</option><option value="6">۶ موتور</option></select></div>
-  <div class="field"><label>فاصله اسکن خودکار (ثانیه)</label><input id="scanInterval" type="number" min="60" max="900" value="180"></div>
-  <button class="primary" id="scanBtn2">اسکن بازار</button>
- </div>
-
- <div class="card">
-  <h3>انتخاب موتورهای فعال</h3>
-  <div class="engine-picks">
-   <label class="engine-pick"><input class="engineToggle" type="checkbox" value="WHALE" checked><span>Whale Tracker</span></label>
-   <label class="engine-pick"><input class="engineToggle" type="checkbox" value="FLOW" checked><span>Order Flow</span></label>
-   <label class="engine-pick"><input class="engineToggle" type="checkbox" value="LIQ" checked><span>Liquidity Hunter</span></label>
-   <label class="engine-pick"><input class="engineToggle" type="checkbox" value="SMC" checked><span>Smart Money / ICT</span></label>
-   <label class="engine-pick"><input class="engineToggle" type="checkbox" value="TREND" checked><span>Trend Hunter</span></label>
-   <label class="engine-pick"><input class="engineToggle" type="checkbox" value="SCALP" checked><span>Precision Scalper</span></label>
-  </div>
-  <div class="row">
-   <button id="selectAll">انتخاب همه</button>
-   <button id="clearAll">پاک‌کردن انتخاب‌ها</button>
-   <span class="muted small" id="engineInfo">۶ موتور فعال</span>
-  </div>
-  <p class="muted small">یک موتور انتخاب شود، همان موتور به‌تنهایی امکان صدور سیگنال دارد. در حالت چندموتوره، حداقل توافق قابل تنظیم است.</p>
- </div>
-
- <div class="card">
-  <h3>نتیجه اسکن و رأی مستقل موتورها</h3>
-  <div class="tablewrap">
-   <table>
-    <thead><tr><th>نماد</th><th>جهت</th><th>توافق</th><th>موتورهای موافق</th><th>قیمت</th><th>ورود</th><th>SL</th><th>TP1</th><th>TP2</th><th>TP3</th><th>جزئیات</th></tr></thead>
-    <tbody id="scanRows"><tr><td colspan="11">برای شروع، اسکن بازار را اجرا کنید.</td></tr></tbody>
-   </table>
-  </div>
-  <p class="muted small" id="progress"></p>
- </div>
+<section class="page" id="scanner">
+<div class="panel">
+<h2>موتورهای فعال</h2>
+<div class="checks" id="engineChecks">
+<div class="check"><label><input type="checkbox" value="WHALE" checked> Whale Tracker</label></div>
+<div class="check"><label><input type="checkbox" value="FLOW" checked> Order Flow</label></div>
+<div class="check"><label><input type="checkbox" value="LIQ" checked> Liquidity Hunter</label></div>
+<div class="check"><label><input type="checkbox" value="SMC" checked> Smart Money / ICT</label></div>
+<div class="check"><label><input type="checkbox" value="TREND" checked> Trend Hunter</label></div>
+<div class="check"><label><input type="checkbox" value="SCALP" checked> Precision Scalper</label></div>
+</div>
+<div class="actions">
+<button class="btn" id="selectAll">انتخاب همه</button>
+<button class="btn" id="clearAll">پاک‌کردن انتخاب‌ها</button>
+</div>
+<p class="small">خانواده حجم = Whale + Order Flow | ساختار = Liquidity + Smart Money | روند = Trend Hunter | مومنتوم = Precision Scalper</p>
+<p class="small">اگر دو موتور یک خانواده خلاف جهت رأی دهند، آن خانواده CONFLICT می‌شود. رأی یک موتور در صورت سکوت موتور هم‌خانواده، با برچسب رأی تک‌موتوره محاسبه می‌شود.</p>
+</div>
+<div class="panel">
+<h2>منطق تصمیم‌گیری</h2>
+<p class="small">
+NO SETUP = شروط کامل نیستند.<br>
+CONFLICT = موتورهای مستقل جهت مخالف دارند.<br>
+DATA = داده ناکافی یا کهنه است.<br>
+سیگنال فقط زمانی صادر می‌شود که حداقل خانواده‌های مستقل انتخاب‌شده هم‌جهت باشند، قدرت روند کافی باشد و ماشه ورود ۵ دقیقه‌ای تأیید شود.
+</p>
+</div>
 </section>
 
-<section id="chart" class="page">
- <div class="row">
-  <div class="field"><label>نماد</label><select id="chartSymbol"></select></div>
-  <div class="field"><label>تایم‌فریم</label><select id="chartTf"><option value="Min5">۵ دقیقه</option><option value="Min15">۱۵ دقیقه</option><option value="Min60">۱ ساعت</option><option value="Hour4">۴ ساعت</option><option value="Day1">روزانه</option></select></div>
-  <button class="primary" id="loadChart">بارگذاری نمودار</button>
- </div>
- <div class="card"><div id="priceChart" class="chartbox"></div></div>
- <div class="card"><h3>خلاصه تحلیل</h3><div id="signalSummary" class="muted">یک نماد انتخاب کنید.</div></div>
- <div class="card"><h3>گزارش مستقل موتورها</h3><div id="engineDetails" class="detailgrid"></div></div>
+<section class="page" id="details">
+<div class="panel">
+<h2>جزئیات نماد انتخاب‌شده</h2>
+<div class="grid">
+<div><label>نماد</label><select id="detailSymbol"><option value="">ابتدا اسکن کن</option></select></div>
+<div><label>تایم‌فریم نمودار</label><select id="detailTf"><option value="Min5">5 دقیقه</option><option value="Min15">15 دقیقه</option><option value="Min60">1 ساعت</option><option value="Hour4">4 ساعت</option><option value="Day1">روزانه</option></select></div>
+</div>
+<div class="actions"><button class="btn primary" id="loadDetail">بارگذاری جزئیات</button></div>
+<div id="detailOutput" class="small">نمادی را انتخاب کن.</div>
+<div id="chart" style="height:300px;margin-top:12px"></div>
+</div>
 </section>
 
-<section id="risk" class="page">
- <div class="card">
-  <h3>ماشین‌حساب مدیریت ریسک</h3>
-  <div class="grid">
-   <div class="field"><label>سرمایه آزمایشی (USDT)</label><input id="capital" type="number" value="100"></div>
-   <div class="field"><label>ریسک دلاری هر معامله</label><input id="riskUsd" type="number" value="1" step=".1"></div>
-   <div class="field"><label>حداکثر ریسک سرمایه (%)</label><input id="maxRisk" type="number" value="30" min="1" max="30"></div>
-   <div class="field"><label>اهرم محاسباتی</label><input id="leverage" type="number" value="20" min="1" max="125"></div>
-   <div class="field"><label>جهت معامله</label><select id="riskSide"><option value="LONG">LONG (خرید)</option><option value="SHORT">SHORT (فروش)</option></select></div>
-   <div class="field"><label>قیمت ورود</label><input id="entryPrice" type="number" step="any"></div>
-   <div class="field"><label>قیمت حدضرر</label><input id="stopPrice" type="number" step="any"></div>
-   <div class="field"><label>کارمزد هر سمت (%)</label><input id="feePct" type="number" value=".06" step=".01"></div>
-   <div class="field"><label>سقف مارجین (%)</label><input id="marginPct" type="number" value="80" min="1" max="100"></div>
-  </div>
-  <button class="primary" id="calcRisk" style="margin-top:12px">محاسبه حجم</button>
- </div>
- <div class="card">
-  <h3>نتیجه محاسبه</h3>
-  <div class="kv">
-   <div>ریسک مجاز<b id="outRisk">—</b></div>
-   <div>حجم<b id="outQty">—</b></div>
-   <div>ارزش پوزیشن<b id="outNotional">—</b></div>
-   <div>مارجین تخمینی<b id="outMargin">—</b></div>
-   <div>زیان با کارمزد<b id="outLoss">—</b></div>
-   <div>درصد سرمایه<b id="outPct">—</b></div>
-  </div>
- </div>
+<section class="page" id="risk">
+<div class="panel">
+<h2>مدیریت ریسک معامله</h2>
+<div class="grid">
+<div><label>سرمایه حساب (دلار)</label><input id="capital" type="number" value="50" min="1"></div>
+<div><label>ریسک دلاری هر معامله</label><input id="riskUsd" type="number" value="1" min="0.1" step="0.1"></div>
+<div><label>حداکثر ریسک نسبت به سرمایه (%)</label><input id="maxRisk" type="number" value="30" min="1" max="30"></div>
+<div><label>اهرم</label><input id="leverage" type="number" value="20" min="1" max="125"></div>
+<div><label>قیمت ورود</label><input id="entryPrice" type="number" step="any"></div>
+<div><label>قیمت حد ضرر</label><input id="stopPrice" type="number" step="any"></div>
+<div><label>کارمزد هر سمت (%)</label><input id="fee" type="number" value="0.06" step="0.01"></div>
+<div><label>جهت معامله</label><select id="riskSide"><option value="LONG">LONG</option><option value="SHORT">SHORT</option></select></div>
+</div>
+<div class="actions"><button class="btn primary" id="calcRisk">محاسبه ریسک</button></div>
+<div id="riskOutput" class="small">قیمت ورود و حد ضرر را وارد کن.</div>
+</div>
 </section>
 
-<section id="diagnostics" class="page">
- <div class="card">
-  <h3>گزارش اتصال و کیفیت داده</h3>
-  <div id="diagnosticText" class="muted">هنوز آزمایش نشده است.</div>
-  <button class="primary" id="diagBtn" style="margin-top:10px">اجرای آزمایش دوباره</button>
- </div>
- <div class="card">
-  <h3>وضعیت پروژه</h3>
-  <p class="muted" style="line-height:2">
-   داده‌ها از API عمومی قراردادهای MEXC و از مسیر Worker فعلی دریافت می‌شوند.
-   این نسخه بک‌تست تاریخی و اجرای خودکار سفارش ندارد.
-   داده کندل، حجم و قیمت برای تحلیل استفاده می‌شود؛ بدون دسترسی به جریان کامل معاملات و دفتر سفارش، تشخیص نهنگ قطعی نیست.
-  </p>
- </div>
+<section class="page" id="diagnostics">
+<div class="panel">
+<h2>وضعیت اتصال و داده</h2>
+<div id="diagSummary" class="small">در انتظار بررسی...</div>
+<div class="actions"><button class="btn primary" id="testConnection">آزمایش اتصال</button><button class="btn" id="clearLog">پاک‌کردن گزارش</button></div>
+<h3>گزارش فنی</h3>
+<div id="log" class="log">برنامه آماده است.</div>
+</div>
 </section>
-
-<div class="footer">SHAKIL WHALE HUNTER · MEXC FUTURES · SIGNAL ONLY</div>
 </main>
 
-<script>
-'use strict';
+<footer>SHAKIL WHALE HUNTER · BALANCED EDITION · MEXC FUTURES · SIGNAL ONLY<br>این برنامه فقط ابزار تحلیل است و سفارش واقعی ثبت نمی‌کند.</footer>
 
-const WORKER_URL='https://shakil.m1358613m.workers.dev/';
-const API='https://contract.mexc.com/api/v1/contract';
-const $=id=>document.getElementById(id);
-const state={
- contracts:[],tickers:[],tickerMap:new Map(),
- signals:[],busy:false,autoTimer:null,chartRequest:0,
- chart:null,candleSeries:null,selected:null,
- diagnostics:[]
+<script>
+"use strict";
+
+/* CONFIG */
+const WORKER_URL="https://shakil.m1358613m.workers.dev";
+const API_BASE="https://contract.mexc.com/api/v1/contract";
+const FEE_DEFAULT=.06;
+const REQUEST_TIMEOUT=40000;
+const RETRIES=1;
+const TF={
+ Min5:{ms:300000,label:"5m"},
+ Min15:{ms:900000,label:"15m"},
+ Min60:{ms:3600000,label:"1h"},
+ Hour4:{ms:14400000,label:"4h"},
+ Day1:{ms:86400000,label:"1d"}
+};
+const ENGINE_NAMES={
+ WHALE:"Whale Tracker",FLOW:"Order Flow",LIQ:"Liquidity Hunter",
+ SMC:"Smart Money / ICT",TREND:"Trend Hunter",SCALP:"Precision Scalper"
+};
+const FAMILIES={
+ VOLUME:["WHALE","FLOW"],
+ STRUCTURE:["LIQ","SMC"],
+ TREND:["TREND"],
+ ENTRY:["SCALP"]
 };
 
-const n=v=>{const x=Number(v);return Number.isFinite(x)?x:NaN};
-const fmt=(v,d=7)=>Number.isFinite(Number(v))?Number(v).toLocaleString('en-US',{maximumFractionDigits:d}):'—';
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let results=[];
+let autoTimer=null;
+let autoRunning=false;
+let scanning=false;
+let connectionTesting=false;
+let diagnostics=[];
+let lastScanAt=null;
+let lastMarketData=null;
+let chartInstance=null;
+let scanGeneration=0;
 
-function setStatus(ok,msg){
- $('connDot').classList.toggle('ok',!!ok);
- $('connText').textContent=msg;
- $('serviceInfo').textContent=msg;
+/* HELPERS */
+const $=id=>document.getElementById(id);
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const finite=n=>Number.isFinite(Number(n));
+function escapeHTML(s){
+ return String(s??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+}
+function log(message){
+ const t=new Date().toLocaleTimeString("fa-IR");
+ diagnostics.unshift("["+t+"] "+message);
+ diagnostics=diagnostics.slice(0,120);
+ $("log").textContent=diagnostics.join("\n");
+}
+function fmt(n,d=6){
+ if(n===null||n===undefined||!Number.isFinite(Number(n)))return "—";
+ return Number(n).toLocaleString("en-US",{maximumFractionDigits:d});
+}
+function sideClass(s){
+ return s==="LONG"?"long":s==="SHORT"?"short":"wait";
+}
+function activeEngines(){
+ return [...document.querySelectorAll("#engineChecks input:checked")].map(x=>x.value);
+}
+function activeFamilies(){
+ const e=activeEngines();
+ return Object.keys(FAMILIES).filter(f=>FAMILIES[f].some(x=>e.includes(x)));
+}
+function setConnection(text,good=false){
+ $("connection").textContent=text;
+ $("connection").style.color=good?"var(--green)":"var(--yellow)";
+}
+function setScanStatus(text,good=false){
+ $("scanStatus").textContent="وضعیت اسکن: "+text;
+ $("scanStatus").style.color=good?"var(--green)":"var(--yellow)";
+}
+function parseArray(v){
+ if(Array.isArray(v))return v;
+ if(v&&Array.isArray(v.data))return v.data;
+ if(v&&v.data&&Array.isArray(v.data.list))return v.data.list;
+ if(v&&Array.isArray(v.result))return v.result;
+ if(v&&v.data&&Array.isArray(v.data.rows))return v.data.rows;
+ if(v&&Array.isArray(v.resultList))return v.resultList;
+ return [];
+}
+function getData(j){return j&&j.data!==undefined?j.data:j}
+function toMs(t){
+ const n=Number(t);
+ if(!Number.isFinite(n))return NaN;
+ return n<100000000000?n*1000:n;
 }
 
-function proxyUrl(url){
- return WORKER_URL+'?url='+encodeURIComponent(url);
-}
-
-async function api(path,params={},timeout=45000){
- const u=new URL(API+path);
- Object.entries(params).forEach(([k,v])=>{
-  if(v!==undefined&&v!==null)u.searchParams.set(k,v);
- });
- let lastError;
- for(let attempt=1;attempt<=2;attempt++){
-  const ctrl=new AbortController();
-  const timer=setTimeout(()=>ctrl.abort(),timeout);
+/* NETWORK: timeout + one retry */
+async function api(url,timeout=REQUEST_TIMEOUT){
+ let lastError=null;
+ for(let attempt=0;attempt<=RETRIES;attempt++){
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),timeout);
   try{
-   const r=await fetch(proxyUrl(u.toString()),{
-    signal:ctrl.signal,cache:'no-store'
+   const proxied=WORKER_URL+"?url="+encodeURIComponent(url);
+   const response=await fetch(proxied,{
+    signal:controller.signal,
+    cache:"no-store",
+    headers:{"Accept":"application/json"}
    });
-   if(!r.ok)throw Error('HTTP '+r.status);
-   const j=await r.json();
-   if(j.success===false)throw Error(j.message||'خطای API');
-   return j;
+   if(!response.ok){
+    const err=new Error("HTTP "+response.status);
+    err.retryable=response.status===429||response.status>=500;
+    throw err;
+   }
+   const json=await response.json();
+   if(json&&json.success===false){
+    const err=new Error(json.message||json.msg||"API success=false");
+    err.retryable=true;
+    throw err;
+   }
+   return json;
   }catch(e){
-   lastError=e.name==='AbortError'?Error('مهلت دریافت داده تمام شد'):e;
-   if(attempt<2)await new Promise(resolve=>setTimeout(resolve,700));
-  }finally{clearTimeout(timer)}
- }
- throw lastError||Error('خطای دریافت داده');
-}
-
-function payload(j){
- if(j&&j.data!==undefined)return j.data;
- if(j&&j.result!==undefined)return j.result;
- return j;
-}
-function list(j){
- const d=payload(j);
- if(Array.isArray(d))return d;
- if(Array.isArray(d?.data))return d.data;
- return [];
-}
-function symbolOf(x){
- return String(x.symbol||x.contractName||'').replace(/[-/]/g,'_').toUpperCase();
-}
-function isUsdt(x){
- const s=symbolOf(x);
- return s.endsWith('_USDT')||
-  String(x.quoteCoin||x.quoteCurrency||'').toUpperCase()==='USDT';
-}
-function parseTickers(j){
- return list(j).map(x=>({
-  symbol:symbolOf(x),
-  last:n(x.lastPrice??x.last??x.fairPrice??x.indexPrice),
-  vol:n(x.amount24??x.volume24??x.vol24??x.volume??0)
- })).filter(x=>x.symbol&&x.last>0);
-}
-
-async function testConnection(){
- const diag=[];
- try{
-  const [c,t]=await Promise.all([api('/detail'),api('/ticker')]);
-  state.contracts=list(c).filter(isUsdt);
-  state.tickers=parseTickers(t);
-  state.tickerMap=new Map(state.tickers.map(x=>[x.symbol,x]));
-  $('contractCount').textContent=state.contracts.length;
-  $('tickerCount').textContent=state.tickers.length;
-  fillSymbols();
-  diag.push('دریافت قراردادها: '+state.contracts.length);
-  diag.push('دریافت قیمت‌ها: '+state.tickers.length);
-  if(!state.contracts.length)throw Error('فهرست قراردادها خالی است');
-  if(!state.tickers.length)throw Error('قیمت بازار دریافت نشد');
-  setStatus(true,'اتصال Worker و بازار برقرار است');
-  $('diagnosticText').innerHTML=diag.map(esc).join('<br>');
-  return true;
- }catch(e){
-  setStatus(false,'خطای اتصال: '+e.message);
-  diag.push('خطا: '+e.message);
-  $('diagnosticText').innerHTML=diag.map(esc).join('<br>');
-  return false;
- }
-}
-
-function fillSymbols(){
- const syms=[...new Set(state.contracts.map(symbolOf)
-  .filter(s=>s.endsWith('_USDT')&&state.tickerMap.has(s)))].sort();
- $('chartSymbol').innerHTML=syms.map(s=>
-  `<option value="${esc(s)}">${esc(s)}</option>`).join('');
-}
-
-const TFSEC={Min5:300,Min15:900,Min60:3600,Hour4:14400,Day1:86400};
-
-function normKlines(j){
- const d=payload(j);
- if(d&&Array.isArray(d.time)){
-  const out=[];
-  for(let i=0;i<d.time.length;i++){
-   let time=n(d.time[i]);
-   if(time>1e12)time=Math.floor(time/1000);
-   const x={
-    time,open:n(d.open?.[i]),high:n(d.high?.[i]),
-    low:n(d.low?.[i]),close:n(d.close?.[i]),
-    vol:n(d.vol?.[i]??d.volume?.[i]??d.amount?.[i]??0)
-   };
-   if(x.time>0&&x.open>0&&x.high>0&&x.low>0&&x.close>0)out.push(x);
+   if(e.name==="AbortError"){
+    lastError=new Error("TIMEOUT: درخواست پس از "+Math.round(timeout/1000)+" ثانیه پاسخ نداد.");
+    lastError.retryable=true;
+   }else{
+    lastError=e;
+    if(e.retryable===undefined)e.retryable=true;
+   }
+   if(attempt<RETRIES&&lastError.retryable){
+    log("تلاش مجدد درخواست؛ "+lastError.message);
+    await sleep(900);
+   }else{
+    throw lastError;
+   }
+  }finally{
+   clearTimeout(timer);
   }
-  return out.sort((a,b)=>a.time-b.time);
  }
- if(Array.isArray(d)){
-  return d.map(x=>{
-   let time=n(x.time??x.t??x[0]);
-   if(time>1e12)time=Math.floor(time/1000);
-   return {
-    time,open:n(x.open??x.o??x[1]),high:n(x.high??x.h??x[2]),
-    low:n(x.low??x.l??x[3]),close:n(x.close??x.c??x[4]),
-    vol:n(x.vol??x.volume??x.v??x[5]??0)
-   };
-  }).filter(x=>x.time>0&&x.open>0&&x.high>0&&x.low>0&&x.close>0)
-   .sort((a,b)=>a.time-b.time);
- }
- return [];
+ throw lastError||new Error("خطای ناشناخته شبکه");
 }
 
-async function candles(symbol,interval,count=180){
- const now=Math.floor(Date.now()/1000);
- const sec=TFSEC[interval]||300;
- const j=await api('/kline/'+encodeURIComponent(symbol),{
-  interval,start:now-sec*count,end:now
- });
- const all=normKlines(j),unique=new Map();
- for(const x of all){
-  if(!(x.time>0&&x.open>0&&x.close>0&&x.high>0&&x.low>0))continue;
-  if(x.high<Math.max(x.open,x.close)||x.low>Math.min(x.open,x.close)||x.high<x.low)continue;
-  unique.set(x.time,x);
+/* CANDLE NORMALIZATION AND CLOSED-CANDLE FILTER */
+function normalizeKlines(raw){
+ let arr=parseArray(raw);
+ const d=raw&&raw.data!==undefined?raw.data:raw;
+ if(!arr.length&&d&&typeof d==="object"&&!Array.isArray(d)){
+  const times=d.time||d.t;
+  if(Array.isArray(times)){
+   arr=times.map((t,i)=>({
+    time:t,
+    open:d.open?.[i]??d.o?.[i],
+    close:d.close?.[i]??d.c?.[i],
+    high:d.high?.[i]??d.h?.[i],
+    low:d.low?.[i]??d.l?.[i],
+    vol:d.vol?.[i]??d.volume?.[i]??d.v?.[i]??0
+   }));
+  }
  }
- const clean=[...unique.values()].sort((a,b)=>a.time-b.time);
- const closed=clean.filter(x=>x.time+sec<=now-2);
- if(closed.length<55){
-  throw Error(symbol+' '+interval+': کندل بسته کافی نیست ('+closed.length+')');
- }
- return closed.slice(-count);
-}
-
-function atr(k,p=14){
- if(k.length<p+1)return 0;
- const a=[];
- for(let i=1;i<k.length;i++){
-  a.push(Math.max(k[i].high-k[i].low,
-   Math.abs(k[i].high-k[i-1].close),
-   Math.abs(k[i].low-k[i-1].close)));
- }
- return a.slice(-p).reduce((s,x)=>s+x,0)/Math.min(p,a.length);
-}
-function ema(values,p){
- const out=[],m=2/(p+1);let v=null;
- for(const x of values){v=v===null?x:x*m+v*(1-m);out.push(v)}
+ const out=arr.map(x=>{
+  if(Array.isArray(x)){
+   return {time:Number(x[0]),open:Number(x[1]),close:Number(x[2]),high:Number(x[3]),low:Number(x[4]),vol:Number(x[5]||0)};
+  }
+  return {
+   time:Number(x.time??x.t??x.timestamp),
+   open:Number(x.open??x.o),
+   close:Number(x.close??x.c),
+   high:Number(x.high??x.h),
+   low:Number(x.low??x.l),
+   vol:Number(x.vol??x.volume??x.v??0)
+  };
+ }).filter(x=>Number.isFinite(x.time)&&[x.open,x.close,x.high,x.low].every(Number.isFinite));
+ out.sort((a,b)=>a.time-b.time);
  return out;
 }
-function mean(a){return a.length?a.reduce((s,x)=>s+x,0)/a.length:0}
-function trendBias(k){
- const e=ema(k.map(x=>x.close),34),i=k.length-1;
- if(i<35)return 'WAIT';
- if(k[i].close>e[i]&&e[i]>e[i-5])return 'LONG';
- if(k[i].close<e[i]&&e[i]<e[i-5])return 'SHORT';
- return 'WAIT';
+function closedCandles(candles,tf){
+ const interval=TF[tf].ms;
+ const currentBucket=Math.floor(Date.now()/interval)*interval;
+ const unique=new Map();
+ for(const c of candles){
+  const openTime=toMs(c.time);
+  if(!Number.isFinite(openTime))continue;
+  if(openTime<currentBucket)unique.set(openTime,{...c,time:openTime});
+ }
+ return [...unique.values()].sort((a,b)=>a.time-b.time);
 }
-function result(side,reason,extra={}){
- return {side,reason,...extra};
+function candleFresh(c,tf){
+ if(!c)return false;
+ const closeTime=c.time+TF[tf].ms;
+ const age=Date.now()-closeTime;
+ return age>=-30000&&age<TF[tf].ms*2;
 }
-function candleBody(x){return Math.abs(x.close-x.open)}
-function bull(x){return x.close>x.open}
-function bear(x){return x.close<x.open}
-
-/* موتور ۱: Whale Tracker */
-function engineWhale(k){
- const x=k.at(-1),vols=k.slice(-31,-1).map(z=>z.vol).filter(v=>v>0);
- if(!vols.length||!x.vol)return result('WAIT','داده حجم برای تشخیص ناهنجاری کافی نیست');
- const avg=mean(vols),ratio=x.vol/avg;
- const body=candleBody(x),range=x.high-x.low;
- if(ratio<2.2)return result('WAIT','حجم غیرعادی نسبت به میانگین دیده نشد',{volumeRatio:ratio});
- if(range>0&&body/range>.55&&bull(x))
-  return result('LONG','حجم کندل بیش از ۲.۲ برابر میانگین و بدنه صعودی قوی',{volumeRatio:ratio});
- if(range>0&&body/range>.55&&bear(x))
-  return result('SHORT','حجم کندل بیش از ۲.۲ برابر میانگین و بدنه نزولی قوی',{volumeRatio:ratio});
- return result('WAIT','حجم غیرعادی هست اما جهت کندل قاطع نیست',{volumeRatio:ratio});
+async function getKlines(symbol,tf,count=140){
+ const now=Math.floor(Date.now()/1000);
+ const seconds=Math.floor(TF[tf].ms/1000);
+ const url=API_BASE+"/kline/"+encodeURIComponent(symbol)+
+ "?interval="+tf+"&start="+(now-seconds*count)+"&end="+now;
+ const raw=await api(url);
+ const all=normalizeKlines(raw);
+ const candles=closedCandles(all,tf);
+ if(candles.length<30){
+  throw new Error(symbol+" "+tf+": کندل بسته‌شده ناکافی ("+candles.length+")");
+ }
+ const last=candles.at(-1);
+ if(!candleFresh(last,tf)){
+  const age=Math.round((Date.now()-(last.time+TF[tf].ms))/1000);
+  throw new Error("داده بسته‌شده کهنه "+tf+" برای "+symbol+"؛ عمر پس از بسته‌شدن: "+age+" ثانیه");
+ }
+ return candles.slice(-120);
 }
-
-/* موتور ۲: Order Flow Proxy */
-function engineFlow(k){
- const x=k.at(-1),recent=k.slice(-8),a=atr(k);
- if(!x.vol||!a)return result('WAIT','داده حجم یا ATR معتبر نیست');
- const signed=recent.reduce((s,z)=>s+(z.close>z.open?z.vol:z.close<z.open?-z.vol:0),0);
- const total=recent.reduce((s,z)=>s+z.vol,0);
- const delta=total?signed/total:0;
- const strong=candleBody(x)>a*.35;
- if(delta>.28&&strong&&bull(x))
-  return result('LONG','غلبه حجم کندل‌های صعودی در پنجره اخیر',{delta});
- if(delta<-.28&&strong&&bear(x))
-  return result('SHORT','غلبه حجم کندل‌های نزولی در پنجره اخیر',{delta});
- return result('WAIT','عدم‌تعادل حجمی جهت‌دار کافی دیده نشد',{delta});
-}
-
-/* موتور ۳: Liquidity Hunter */
-function engineLiquidity(k){
- const x=k.at(-1),prior=k.slice(-25,-1),a=atr(k);
- if(prior.length<15||!a)return result('WAIT','تاریخچه کافی نیست');
- const hi=Math.max(...prior.map(z=>z.high));
- const lo=Math.min(...prior.map(z=>z.low));
- if(x.low<lo-a*.03&&x.close>lo&&bull(x))
-  return result('LONG','شکست کف محدوده و بازگشت قیمت بالای نقدینگی');
- if(x.high>hi+a*.03&&x.close<hi&&bear(x))
-  return result('SHORT','شکست سقف محدوده و بازگشت قیمت زیر نقدینگی');
- return result('WAIT','شکار نقدینگی همراه با بازپس‌گیری سطح تأیید نشد');
+async function mapLimit(items,limit,fn){
+ const output=new Array(items.length);
+ let index=0;
+ async function worker(){
+  while(true){
+   const i=index++;
+   if(i>=items.length)return;
+   try{output[i]=await fn(items[i],i)}
+   catch(e){output[i]={error:e.message||String(e)}}
+  }
+ }
+ await Promise.all(Array.from({length:Math.min(limit,items.length)},worker));
+ return output;
 }
 
-/* موتور ۴: Smart Money / ICT */
-function engineSMC(k){
- const x=k.at(-1),p=k.at(-2),a=atr(k);
- if(!a)return result('WAIT','ATR نامعتبر');
- const prior=k.slice(-30,-3);
- const hi=Math.max(...prior.map(z=>z.high));
- const lo=Math.min(...prior.map(z=>z.low));
- const bullFvg=k.at(-3).high<x.low;
- const bearFvg=k.at(-3).low>x.high;
- const displacement=candleBody(x)>a*.75;
- if(x.low<lo&&x.close>lo&&(displacement||bullFvg)&&bull(x))
-  return result('LONG','sweep کف، بازپس‌گیری سطح و جابه‌جایی صعودی');
- if(x.high>hi&&x.close<hi&&(displacement||bearFvg)&&bear(x))
-  return result('SHORT','sweep سقف، بازپس‌گیری سطح و جابه‌جایی نزولی');
- if(bullFvg&&displacement&&x.close>p.close)
-  return result('LONG','FVG صعودی همراه displacement');
- if(bearFvg&&displacement&&x.close<p.close)
-  return result('SHORT','FVG نزولی همراه displacement');
- return result('WAIT','ترکیب معتبر ساختار، sweep و FVG کامل نیست');
+/* INDICATORS */
+function ema(values,period){
+ if(values.length<period)return [];
+ const k=2/(period+1);
+ let prev=values.slice(0,period).reduce((a,b)=>a+b,0)/period;
+ const out=Array(period-1).fill(null);
+ out.push(prev);
+ for(let i=period;i<values.length;i++){
+  prev=values[i]*k+prev*(1-k);
+  out.push(prev);
+ }
+ return out;
 }
-
-/* موتور ۵: Trend Hunter */
-function engineTrend(k4,k1,k15){
- const b4=trendBias(k4),b1=trendBias(k1),b15=trendBias(k15);
- if(b4==='LONG'&&b1==='LONG'&&b15==='LONG')
-  return result('LONG','هم‌جهتی روند در ۴ساعت، ۱ساعت و ۱۵دقیقه');
- if(b4==='SHORT'&&b1==='SHORT'&&b15==='SHORT')
-  return result('SHORT','هم‌جهتی روند نزولی در سه تایم‌فریم');
- return result('WAIT','تایم‌فریم‌های بالاتر هم‌جهت نیستند',{bias4h:b4,bias1h:b1,bias15m:b15});
+function average(a){return a.length?a.reduce((x,y)=>x+y,0)/a.length:0}
+function atr(candles,period=14){
+ const tr=[];
+ for(let i=1;i<candles.length;i++){
+  const c=candles[i],p=candles[i-1];
+  tr.push(Math.max(c.high-c.low,Math.abs(c.high-p.close),Math.abs(c.low-p.close)));
+ }
+ return average(tr.slice(-period));
 }
-
-/* موتور ۶: Precision Scalper */
-function engineScalp(k5,k15,k1){
- const x=k5.at(-1),a=atr(k5);
- if(!a)return result('WAIT','ATR نامعتبر');
- const b15=trendBias(k15),b1=trendBias(k1);
- const e=ema(k5.map(z=>z.close),20),i=k5.length-1;
- const prev=k5.slice(-12,-1);
- const hi=Math.max(...prev.map(z=>z.high));
- const lo=Math.min(...prev.map(z=>z.low));
- if(b15==='LONG'&&b1!=='SHORT'&&x.low<=e[i]+a*.2&&x.close>e[i]&&x.close>hi&&bull(x))
-  return result('LONG','روند ۱۵دقیقه صعودی، پولبک EMA20 و شکست سقف خرد');
- if(b15==='SHORT'&&b1!=='LONG'&&x.high>=e[i]-a*.2&&x.close<e[i]&&x.close<lo&&bear(x))
-  return result('SHORT','روند ۱۵دقیقه نزولی، پولبک EMA20 و شکست کف خرد');
- return result('WAIT','شرایط هم‌زمان پولبک، روند و شکست خرد کامل نیست');
+function rsi(values,period=14){
+ if(values.length<period+2)return 50;
+ let gains=0,losses=0;
+ for(let i=values.length-period;i<values.length;i++){
+  const d=values[i]-values[i-1];
+  if(d>0)gains+=d;else losses-=d;
+ }
+ if(losses===0)return 100;
+ const rs=(gains/period)/(losses/period);
+ return 100-(100/(1+rs));
 }
-
-const ENGINE_NAMES={
- WHALE:'Whale Tracker',
- FLOW:'Order Flow',
- LIQ:'Liquidity Hunter',
- SMC:'Smart Money / ICT',
- TREND:'Trend Hunter',
- SCALP:'Precision Scalper'
-};
-function selectedEngines(){
- return [...document.querySelectorAll('.engineToggle:checked')].map(x=>x.value);
-}
-function refreshEngines(){
- const count=selectedEngines().length;
- $('engineInfo').textContent=count+' موتور فعال';
- const sel=$('minAgreement'),old=Number(sel.value)||2;
- sel.innerHTML=Array.from({length:Math.max(1,count)},(_,i)=>
-  `<option value="${i+1}">${i+1} موتور</option>`).join('');
- sel.value=String(count===1?1:Math.min(count,Math.max(2,old)));
-}
-
-function aggregate(symbol,price,k4,k1,k15,k5){
- const all={
-  WHALE:engineWhale(k15),
-  FLOW:engineFlow(k5),
-  LIQ:engineLiquidity(k15),
-  SMC:engineSMC(k15),
-  TREND:engineTrend(k4,k1,k15),
-  SCALP:engineScalp(k5,k15,k1)
- };
- const active=selectedEngines();
- const engines=active.map(id=>({
-  id,name:ENGINE_NAMES[id],...all[id]
- }));
- const longs=engines.filter(x=>x.side==='LONG').length;
- const shorts=engines.filter(x=>x.side==='SHORT').length;
- const total=engines.length;
- const required=total===1?1:Math.min(total,Math.max(2,Number($('minAgreement').value)||2));
- let side='WAIT',agree=0;
- if(longs>=required&&longs>shorts){side='LONG';agree=longs}
- else if(shorts>=required&&shorts>longs){side='SHORT';agree=shorts}
- const agreeNames=engines.filter(x=>x.side===side&&side!=='WAIT').map(x=>x.name);
- const conflicts=engines.filter(x=>x.side!=='WAIT'&&x.side!==side).length;
- const a=atr(k5);
- const entry=price||k5.at(-1).close;
- const dist=Math.max(a*1.5,entry*.002);
- const stop=side==='LONG'?entry-dist:side==='SHORT'?entry+dist:null;
- const risk=side==='WAIT'?0:Math.abs(entry-stop);
- const tp1=side==='LONG'?entry+risk:side==='SHORT'?entry-risk:null;
- const tp2=side==='LONG'?entry+2*risk:side==='SHORT'?entry-2*risk:null;
- const tp3=side==='LONG'?entry+3*risk:side==='SHORT'?entry-3*risk:null;
+function ind(c){
+ const close=c.map(x=>x.close);
+ const e9=ema(close,9),e20=ema(close,20),e50=ema(close,50);
  return {
-  symbol,side,agree,total,required,engines,agreeNames,conflicts,
-  entry,stop,tp1,tp2,tp3,price,
-  bias4h:trendBias(k4),bias1h:trendBias(k1),
-  candleTime:k5.at(-1).time,
-  confidence:side==='WAIT'?0:Math.max(0,Math.round(agree/total*100-conflicts*8))
+  close:close.at(-1),prev:close.at(-2),
+  ema9:e9.at(-1),ema20:e20.at(-1),ema50:e50.at(-1),
+  ema20prev:e20.at(-2),atr:atr(c),rsi:rsi(close),candles:c
+ };
+}
+function candleDirection(c){
+ return c.close>c.open?"LONG":c.close<c.open?"SHORT":"WAIT";
+}
+function bodyRatio(c){
+ const range=Math.max(c.high-c.low,1e-12);
+ return Math.abs(c.close-c.open)/range;
+}
+function volumeRatio(c){
+ const v=c.slice(-21,-1).map(x=>x.vol);
+ return c.at(-1).vol/Math.max(average(v),1e-12);
+}
+function closeLocation(c){
+ const x=c.at(-1),range=Math.max(x.high-x.low,1e-12);
+ return (x.close-x.low)/range;
+}
+function vote(direction,reason,score=0){
+ return {direction,reason,score};
+}
+
+/* ENGINE 1: WHALE TRACKER (volume proxy, not actual whale identity) */
+function engineWhale(c){
+ const x=c.at(-1),vr=volumeRatio(c),loc=closeLocation(c),body=bodyRatio(x);
+ const dir=candleDirection(x);
+ if(vr<1.65)return vote("WAIT","حجم غیرعادی نسبت به میانگین دیده نشد",0);
+ if(body<.30)return vote("WAIT","حجم بالا است اما بدنه کندل جهت قاطع ندارد",0);
+ if(dir==="LONG"&&loc>.70)return vote("LONG","افزایش حجم با بسته‌شدن نزدیک سقف کندل",Math.min(100,vr*25));
+ if(dir==="SHORT"&&loc<.30)return vote("SHORT","افزایش حجم با بسته‌شدن نزدیک کف کندل",Math.min(100,vr*25));
+ return vote("WAIT","افزایش حجم دیده شد اما جهت آن تأیید نشد",0);
+}
+
+/* ENGINE 2: ORDER FLOW approximation */
+function engineFlow(c){
+ const recent=c.slice(-12);
+ let signed=0,total=0;
+ for(const x of recent){
+  const loc=(x.close-x.low)/Math.max(x.high-x.low,1e-12);
+  signed+=(loc*2-1)*x.vol;
+  total+=x.vol;
+ }
+ const imbalance=signed/Math.max(total,1e-12);
+ if(imbalance>.18)return vote("LONG","غلبه فشار خرید در توزیع حجم کندل‌ها",imbalance*100);
+ if(imbalance<-.18)return vote("SHORT","غلبه فشار فروش در توزیع حجم کندل‌ها",Math.abs(imbalance)*100);
+ return vote("WAIT","عدم‌تعادل حجمی کافی نیست",Math.abs(imbalance)*100);
+}
+
+/* ENGINE 3: LIQUIDITY */
+function engineLiquidity(c){
+ const last=c.at(-1),prior=c.slice(-13,-1);
+ const high=Math.max(...prior.map(x=>x.high));
+ const low=Math.min(...prior.map(x=>x.low));
+ const a=atr(c);
+ const bullish=last.low<low&&last.close>low&&last.close>last.open&&bodyRatio(last)>.25;
+ const bearish=last.high>high&&last.close<high&&last.close<last.open&&bodyRatio(last)>.25;
+ if(bullish&&a>0)return vote("LONG","شکار نقدینگی زیر کف اخیر و بازپس‌گیری سطح",75);
+ if(bearish&&a>0)return vote("SHORT","شکار نقدینگی بالای سقف اخیر و بازپس‌گیری سطح",75);
+ return vote("WAIT","بازپس‌گیری معتبر سقف یا کف اخیر تأیید نشد",0);
+}
+
+/* ENGINE 4: SMART MONEY / ICT */
+function engineSMC(c){
+ const last=c.at(-1),prior=c.slice(-16,-1);
+ const high=Math.max(...prior.map(x=>x.high));
+ const low=Math.min(...prior.map(x=>x.low));
+ const a=atr(c);
+ if(!a)return vote("WAIT","ATR معتبر نیست",0);
+ const displacement=Math.abs(last.close-last.open)/a;
+ if(last.close>high&&last.close>last.open&&displacement>.45)
+  return vote("LONG","شکست ساختار صعودی همراه با کندل جابه‌جایی",80);
+ if(last.close<low&&last.close<last.open&&displacement>.45)
+  return vote("SHORT","شکست ساختار نزولی همراه با کندل جابه‌جایی",80);
+ return vote("WAIT","شکست ساختار و جابه‌جایی معتبر هم‌زمان مشاهده نشد",0);
+}
+
+/* ENGINE 5: MULTI-TIMEFRAME TREND */
+function engineTrend(c4,c1,c15){
+ const all=[c4,c1,c15].map(c=>{
+  const z=ind(c);
+  if(z.close>z.ema20&&z.ema20>z.ema50)return "LONG";
+  if(z.close<z.ema20&&z.ema20<z.ema50)return "SHORT";
+  return "WAIT";
+ });
+ const longs=all.filter(x=>x==="LONG").length;
+ const shorts=all.filter(x=>x==="SHORT").length;
+ if(longs>=2&&shorts===0)return vote("LONG","هم‌راستایی روند در حداقل دو تایم‌فریم از سه تایم‌فریم",longs*30);
+ if(shorts>=2&&longs===0)return vote("SHORT","هم‌راستایی نزولی در حداقل دو تایم‌فریم از سه تایم‌فریم",shorts*30);
+ if(longs&&shorts)return vote("WAIT","تعارض روند بین تایم‌فریم‌ها",0);
+ return vote("WAIT","تعداد تایم‌فریم‌های هم‌جهت کافی نیست",0);
+}
+
+/* ENGINE 6: PRECISION SCALPER */
+function engineScalp(c5,c15){
+ const a=ind(c5),b=ind(c15);
+ if(!a.ema9||!a.ema20||!b.ema20)return vote("WAIT","اطلاعات EMA کافی نیست",0);
+ const momentum=a.close-a.candles.at(-4).close;
+ const up=a.ema9>a.ema20&&momentum>0&&b.close>b.ema20;
+ const down=a.ema9<a.ema20&&momentum<0&&b.close<b.ema20;
+ if(up)return vote("LONG","EMA9 بالای EMA20 و مومنتوم ۵ دقیقه هم‌جهت با ۱۵ دقیقه",70);
+ if(down)return vote("SHORT","EMA9 زیر EMA20 و مومنتوم ۵ دقیقه هم‌جهت با ۱۵ دقیقه",70);
+ return vote("WAIT","هم‌ترازی EMA9/20 و مومنتوم ۵ دقیقه با روند ۱۵ دقیقه کامل نیست",0);
+}
+
+/* FAMILY CONSENSUS */
+function familyVote(name,engineVotes,enabled){
+ const ids=FAMILIES[name].filter(x=>enabled.includes(x));
+ if(!ids.length)return {direction:"OFF",reason:"خانواده غیرفعال",votes:[]};
+ const votes=ids.map(id=>({id,...engineVotes[id]}));
+ const longs=votes.filter(x=>x.direction==="LONG").length;
+ const shorts=votes.filter(x=>x.direction==="SHORT").length;
+ if(longs&&shorts)return {direction:"CONFLICT",reason:"تعارض رأی موتورهای خانواده",votes};
+ if(longs)return {direction:"LONG",reason:ids.length===1?"رأی تک‌موتوره فعال":"رأی هم‌جهت خانواده",votes};
+ if(shorts)return {direction:"SHORT",reason:ids.length===1?"رأی تک‌موتوره فعال":"رأی هم‌جهت خانواده",votes};
+ return {direction:"WAIT",reason:"هیچ موتور خانواده رأی جهت‌دار نداده است",votes};
+}
+function strengthScore(votes,trend,indicators){
+ const directional=Object.values(votes).filter(v=>v.direction==="LONG"||v.direction==="SHORT");
+ let score=Math.min(35,directional.length*6);
+ if(trend.direction==="LONG"||trend.direction==="SHORT")score+=25;
+ const separation=Math.abs(indicators.ema20-indicators.ema50)/Math.max(indicators.atr,1e-12);
+ score+=Math.min(20,separation*12);
+ if((indicators.rsi>55&&indicators.rsi<75)||(indicators.rsi<45&&indicators.rsi>25))score+=10;
+ if(volumeRatio(indicators.candles)>1.3)score+=5;
+ return Math.max(0,Math.min(100,Math.round(score)));
+}
+
+/* ENTRY CONFIRMATION: closed 5m candles only */
+function entryConfirmation(direction,c5,trendAligned,strength,minStrength){
+ if(!trendAligned)return {ok:false,reason:"روند با جهت موردنظر هم‌راستا نیست"};
+ if(strength<minStrength)return {ok:false,reason:"قدرت روند کمتر از حداقل تنظیم‌شده است"};
+ if(c5.length<30)return {ok:false,reason:"تعداد کندل ۵ دقیقه کافی نیست"};
+ const last=c5.at(-1),prior=c5.slice(-13,-1);
+ const a=atr(c5);
+ if(!a)return {ok:false,reason:"ATR معتبر نیست"};
+ const body=Math.abs(last.close-last.open);
+ const ratio=body/a;
+ const e20=ema(c5.map(x=>x.close),20).at(-1);
+ const high=Math.max(...prior.map(x=>x.high));
+ const low=Math.min(...prior.map(x=>x.low));
+ let trigger=false;
+ if(direction==="LONG"){
+  trigger=last.close>last.open&&last.close>e20&&(last.close>high||(last.low<=e20&&last.close>e20));
+ }else{
+  trigger=last.close<last.open&&last.close<e20&&(last.close<low||(last.high>=e20&&last.close<e20));
+ }
+ if(ratio<.25)return {ok:false,reason:"بدنه کندل بسته‌شده کمتر از ۰٫۲۵ ATR است",body,atr:a,ratio,required:.25};
+ if(!trigger)return {ok:false,reason:"شکست یا پولبک معتبر در کندل بسته‌شده ۵ دقیقه دیده نشد",body,atr:a,ratio,required:.25};
+ return {ok:true,reason:"کندل بسته‌شده ۵ دقیقه، جهت روند و ماشه ورود تأیید شدند",body,atr:a,ratio,required:.25};
+}
+
+/* ANALYZE ONE SYMBOL */
+async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
+ const data={};
+ for(const tf of ["Min5","Min15","Min60","Hour4"]){
+  data[tf]=await getKlines(symbol,tf,140);
+ }
+ const c5=data.Min5,c15=data.Min15,c1=data.Min60,c4=data.Hour4;
+ const votes={
+  WHALE:enabled.includes("WHALE")?engineWhale(c15):vote("OFF","غیرفعال"),
+  FLOW:enabled.includes("FLOW")?engineFlow(c5):vote("OFF","غیرفعال"),
+  LIQ:enabled.includes("LIQ")?engineLiquidity(c15):vote("OFF","غیرفعال"),
+  SMC:enabled.includes("SMC")?engineSMC(c15):vote("OFF","غیرفعال"),
+  TREND:enabled.includes("TREND")?engineTrend(c4,c1,c15):vote("OFF","غیرفعال"),
+  SCALP:enabled.includes("SCALP")?engineScalp(c5,c15):vote("OFF","غیرفعال")
+ };
+ const families={};
+ for(const f of Object.keys(FAMILIES))families[f]=familyVote(f,votes,enabled);
+ const active=Object.values(families).filter(x=>x.direction!=="OFF");
+ const longs=active.filter(x=>x.direction==="LONG").length;
+ const shorts=active.filter(x=>x.direction==="SHORT").length;
+ const conflicts=active.filter(x=>x.direction==="CONFLICT").length;
+ const familyCount=Math.max(longs,shorts);
+ const direction=longs>shorts?"LONG":shorts>longs?"SHORT":"WAIT";
+ const conflict=conflicts>0||(longs>0&&shorts>0);
+ const i15=ind(c15);
+ const strength=strengthScore(votes,votes.TREND,i15);
+ const trendEnabled=enabled.includes("TREND");
+ const trendAligned=direction!=="WAIT"&&(!trendEnabled||votes.TREND.direction===direction);
+ const enoughActiveFamilies=active.length>=requiredFamilies;
+ const consensusReady=!conflict&&direction!=="WAIT"&&familyCount>=requiredFamilies&&enoughActiveFamilies;
+ const price=Number(ticker?.lastPrice??ticker?.last??ticker?.price??i15.close);
+ let status="WAIT",reason="";
+ let confirm={ok:false,reason:"ابتدا توافق خانواده‌ها و روند لازم است"};
+ let levels={entry:null,sl:null,tp1:null,tp2:null,tp3:null};
+ if(conflict){
+  reason="CONFLICT: بین خانواده‌های مستقل یا موتورهای هم‌خانواده تعارض وجود دارد.";
+ }else if(!enoughActiveFamilies){
+  reason="NO SETUP: تعداد خانواده‌های فعال کمتر از حداقل انتخاب‌شده است.";
+ }else if(!consensusReady){
+  reason="NO SETUP: فقط "+familyCount+" خانواده هم‌جهت هستند؛ حداقل "+requiredFamilies+" خانواده لازم است.";
+ }else if(!trendAligned){
+  reason="NO SETUP: جهت رأی خانواده‌ها با روند چندتایم‌فریمی هماهنگ نیست.";
+ }else{
+  confirm=entryConfirmation(direction,c5,trendAligned,strength,Number($("minStrength").value));
+  if(confirm.ok){
+   const entry=price;
+   const stopDistance=Math.max(i15.atr*1.5,price*.002);
+   const sl=direction==="LONG"?entry-stopDistance:entry+stopDistance;
+   const r=Math.abs(entry-sl);
+   levels={
+    entry,sl,
+    tp1:direction==="LONG"?entry+r:entry-r,
+    tp2:direction==="LONG"?entry+2*r:entry-2*r,
+    tp3:direction==="LONG"?entry+3*r:entry-3*r
+   };
+   status=direction;
+   reason="سیگنال "+direction+": توافق خانواده‌ها، روند و ماشه ورود تأیید شدند.";
+  }else{
+   reason="NO SETUP: "+confirm.reason;
+  }
+ }
+ return {
+  symbol,status,direction:status==="WAIT"?"WAIT":direction,
+  price,families,votes,familyCount,requiredFamilies,activeFamilyCount:active.length,
+  strength,reason,confirm,levels,candles:data,updated:Date.now(),ticker
  };
 }
 
-function signalRow(s){
- const cls=s.side==='LONG'?'long':s.side==='SHORT'?'short':'wait';
- return `<tr>
- <td>${esc(s.symbol)}</td><td class="${cls}">${s.side}</td>
- <td>${s.agree}/${s.total}</td>
- <td>${esc(s.agreeNames.join(' + ')||'—')}</td>
- <td>${fmt(s.price)}</td><td>${fmt(s.entry)}</td>
- <td>${fmt(s.stop)}</td><td>${fmt(s.tp1)}</td>
- <td>${fmt(s.tp2)}</td><td>${fmt(s.tp3)}</td>
- <td><button onclick="showDetails('${esc(s.symbol)}')">جزئیات</button></td>
- </tr>`;
+/* MARKET DATA */
+async function getMarket(){
+ const tickerRaw=await api(API_BASE+"/ticker");
+ const tickers=parseArray(tickerRaw);
+ if(!tickers.length)throw new Error("داده ticker خالی است؛ ساختار پاسخ Worker را بررسی کن.");
+ let details=[];
+ try{
+  const detailRaw=await api(API_BASE+"/detail");
+  details=parseArray(detailRaw);
+ }catch(e){
+  log("هشدار: دریافت detail انجام نشد؛ فیلتر نمادها فقط با ticker ادامه می‌یابد. "+e.message);
+ }
+ const valid=new Set(details.map(x=>x.symbol).filter(Boolean));
+ const filtered=tickers.filter(x=>{
+  const symbol=x.symbol||x.contractCode;
+  return symbol&&symbol.includes("_USDT")&&(!valid.size||valid.has(symbol));
+ });
+ if(!filtered.length)throw new Error("هیچ نماد USDT در بازار پیدا نشد.");
+ filtered.sort((a,b)=>Number(b.amount24??b.volume24??b.volume??0)-Number(a.amount24??a.volume24??a.volume??0));
+ return filtered.slice(0,Math.max(5,Math.min(40,Number($("maxSymbols").value)||15)));
 }
 
+/* SCAN CONTROL */
 async function scanMarket(){
- if(state.busy)return;
- state.busy=true;
- $('scanBtn').disabled=true;
- $('scanBtn2').disabled=true;
- $('progress').textContent='در حال دریافت داده‌های بازار…';
+ if(scanning){
+  log("درخواست اسکن جدید نادیده گرفته شد؛ اسکن قبلی هنوز فعال است.");
+  return;
+ }
+ if(connectionTesting){
+  $("scanProgress").textContent="آزمایش اتصال در حال اجراست؛ چند لحظه صبر کن.";
+  return;
+ }
+ const enabled=activeEngines();
+ if(!enabled.length){
+  $("scanProgress").textContent="حداقل یک موتور باید فعال باشد.";
+  return;
+ }
+ const requiredFamilies=Number($("minFamilies").value)||3;
+ const selectedFamilies=activeFamilies().length;
+ if(selectedFamilies<requiredFamilies){
+  $("scanProgress").textContent="برای حداقل توافق "+requiredFamilies+" خانواده، باید حداقل "+requiredFamilies+" خانواده فعال باشد.";
+  log("اسکن آغاز نشد: خانواده‌های فعال کمتر از حد نصاب انتخاب‌شده هستند.");
+  return;
+ }
+ scanning=true;
+ const generation=++scanGeneration;
+ $("scanBtn").disabled=true;
+ $("scanProgress").textContent="دریافت اطلاعات بازار...";
+ $("progressBar").style.width="2%";
+ setScanStatus("در حال دریافت بازار...",false);
  try{
-  if(!state.contracts.length||!state.tickers.length){
-   const ok=await testConnection();
-   if(!ok)throw Error('اتصال به بازار برقرار نشد');
-  }
-  const freshTicker=await api('/ticker',{},45000);
-  state.tickers=parseTickers(freshTicker);
-  state.tickerMap=new Map(state.tickers.map(x=>[x.symbol,x]));
-  $('tickerCount').textContent=state.tickers.length;
-  if(!state.tickers.length)throw Error('قیمت تازه بازار دریافت نشد');
-  const active=selectedEngines();
-  if(!active.length)throw Error('حداقل یک موتور انتخاب کنید');
-  const universe=state.contracts.filter(isUsdt).map(c=>{
-   const symbol=symbolOf(c),t=state.tickerMap.get(symbol);
-   return t?{symbol,last:t.last,vol:t.vol}:null;
-  }).filter(Boolean).sort((a,b)=>b.vol-a.vol);
-  const limit=Math.max(3,Math.min(30,parseInt($('scanLimit').value)||15));
-  const picks=universe.slice(0,limit),out=[];
-  for(let i=0;i<picks.length;i++){
-   const t=picks[i];
-   $('progress').textContent=`تحلیل ${i+1}/${picks.length}: ${t.symbol}`;
-   try{
-    const [k4,k1,k15,k5]=await Promise.all([
-     candles(t.symbol,'Hour4',150),
-     candles(t.symbol,'Min60',150),
-     candles(t.symbol,'Min15',150),
-     candles(t.symbol,'Min5',150)
-    ]);
-    out.push(aggregate(t.symbol,t.last,k4,k1,k15,k5));
-   }catch(e){
-    state.diagnostics.push(t.symbol+': '+e.message);
-    console.warn(t.symbol,e.message);
-   }
-   await new Promise(r=>setTimeout(r,150));
-  }
-  state.signals=out.sort((a,b)=>(b.agree-a.agree)||(b.confidence-a.confidence));
-  const confirmed=state.signals.filter(x=>x.side!=='WAIT');
-  $('scanRows').innerHTML=state.signals.length?
-   state.signals.map(signalRow).join(''):
-   '<tr><td colspan="11">داده کافی برای تحلیل دریافت نشد.</td></tr>';
-  $('dashRows').innerHTML=confirmed.length?
-   confirmed.slice(0,10).map(s=>`<tr>
-   <td>${esc(s.symbol)}</td><td class="${s.side==='LONG'?'long':'short'}">${s.side}</td>
-   <td>${s.agree}/${s.total}</td><td>${esc(s.agreeNames.join(' + '))}</td>
-   <td>${fmt(s.entry)}</td><td>${fmt(s.stop)}</td>
-   <td>${fmt(s.tp1)}</td><td>${fmt(s.tp2)}</td><td>${fmt(s.tp3)}</td>
-   </tr>`).join(''):
-   '<tr><td colspan="9">سیگنال جهت‌دار با حداقل توافق انتخاب‌شده پیدا نشد.</td></tr>';
-  $('signalCount').textContent=confirmed.length;
-  $('lastScan').textContent=new Date().toLocaleTimeString('fa-IR');
-  $('progress').textContent=
-   `نمادهای بازار: ${universe.length} | تحلیل موفق: ${out.length} | سیگنال جهت‌دار: ${confirmed.length} | موتورهای فعال: ${active.length}`;
+  const market=await getMarket();
+  if(generation!==scanGeneration)return;
+  lastMarketData=market;
+  log("بازار دریافت شد: "+market.length+" نماد.");
+  $("scanProgress").textContent="شروع تحلیل "+market.length+" نماد...";
+  const analyzed=await mapLimit(market,2,async(t,i)=>{
+   const symbol=t.symbol||t.contractCode;
+   $("scanProgress").textContent="در حال تحلیل "+symbol+" ("+(i+1)+"/"+market.length+")";
+   $("progressBar").style.width=Math.round((i+1)/market.length*100)+"%";
+   return await analyzeSymbol(symbol,t,enabled,requiredFamilies);
+  });
+  if(generation!==scanGeneration)return;
+  let errors=0;
+  results=analyzed.filter(x=>{
+   if(x&&x.error){errors++;log("خطای داده: "+x.error);return false}
+   return !!x;
+  });
+  results.sort((a,b)=>{
+   const rank=x=>x.status==="LONG"||x.status==="SHORT"?3:x.familyCount>=2?2:1;
+   return rank(b)-rank(a)||b.strength-a.strength;
+  });
+  lastScanAt=Date.now();
+  renderResults();
+  $("statSymbols").textContent=market.length;
+  $("statSignals").textContent=results.filter(x=>x.status!=="WAIT").length;
+  $("statErrors").textContent=errors;
+  $("statFamilies").textContent=selectedFamilies;
+  $("scanProgress").textContent="پایان اسکن | نمادها: "+market.length+" | تحلیل موفق: "+results.length+" | خطا: "+errors+" | سیگنال: "+results.filter(x=>x.status!=="WAIT").length;
+  setScanStatus("پایان موفق | "+results.length+" تحلیل | "+errors+" خطا",true);
+  log("پایان اسکن؛ تحلیل موفق "+results.length+"، خطا "+errors+"، سیگنال "+results.filter(x=>x.status!=="WAIT").length);
+  updateSymbolSelect();
  }catch(e){
-  $('progress').textContent='خطا: '+e.message;
+  $("scanProgress").textContent="خطا در اسکن: "+e.message;
+  setScanStatus("خطا: "+e.message,false);
+  log("خطای اسکن: "+e.message);
+  $("statErrors").textContent="1";
  }finally{
-  state.busy=false;
-  $('scanBtn').disabled=false;
-  $('scanBtn2').disabled=false;
+  scanning=false;
+  $("scanBtn").disabled=false;
+  if(autoRunning)scheduleNextAuto();
  }
 }
-
-function showDetails(symbol){
- const s=state.signals.find(x=>x.symbol===symbol);
- if(!s)return;
- state.selected=symbol;
- $('chartSymbol').value=symbol;
- $('signalSummary').innerHTML=`
- <div class="kv">
-  <div>نماد / جهت<b>${esc(s.symbol)} / ${s.side}</b></div>
-  <div>توافق<b>${s.agree}/${s.total}</b></div>
-  <div>موتورهای موافق<b>${esc(s.agreeNames.join(' + ')||'ندارد')}</b></div>
-  <div>ورود<b>${fmt(s.entry)}</b></div>
-  <div>حدضرر<b>${fmt(s.stop)}</b></div>
-  <div>اهداف<b>${fmt(s.tp1)} | ${fmt(s.tp2)} | ${fmt(s.tp3)}</b></div>
- </div>
- <p class="muted small">روند ۴ساعته: ${s.bias4h} | روند ۱ساعته: ${s.bias1h} | موتور مخالف: ${s.conflicts} | امتیاز توافق: ${s.confidence}%</p>`;
- $('engineDetails').innerHTML=s.engines.map(e=>`
- <div class="engine">
-  <h4>${esc(e.name)} — <span class="${e.side==='LONG'?'long':e.side==='SHORT'?'short':'wait'}">${e.side}</span></h4>
-  <div>${esc(e.reason)}</div>
-  ${e.volumeRatio?`<div class="muted small">نسبت حجم: ${fmt(e.volumeRatio,2)} برابر</div>`:''}
-  ${e.delta!==undefined?`<div class="muted small">شاخص حجم جهت‌دار: ${fmt(e.delta,2)}</div>`:''}
- </div>`).join('');
- document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.page==='chart'));
- document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='chart'));
- loadChart();
+function renderResults(){
+ const body=$("results");
+ if(!results.length){
+  body.innerHTML='<tr><td colspan="14">داده‌ای برای نمایش وجود ندارد.</td></tr>';return;
+ }
+ body.innerHTML=results.map((r,i)=>{
+  const familyText=Object.entries(r.families).map(([k,v])=>k+":"+v.direction).join(" | ");
+  const l=r.levels;
+  return `<tr>
+  <td>${escapeHTML(r.symbol)}</td>
+  <td class="${sideClass(r.status)}">${escapeHTML(r.status)}</td>
+  <td>${r.familyCount}/${r.requiredFamilies}</td>
+  <td title="${escapeHTML(familyText)}">${escapeHTML(familyText)}</td>
+  <td>${fmt(r.price)}</td><td>${fmt(l.entry)}</td><td>${fmt(l.sl)}</td>
+  <td>${fmt(l.tp1)}</td><td>${fmt(l.tp2)}</td><td>${fmt(l.tp3)}</td>
+  <td>${r.strength}/100</td>
+  <td class="reason">${escapeHTML(r.reason)}</td>
+  <td class="reason">${escapeHTML(r.confirm.reason)}</td>
+  <td><button class="btn" onclick="showSymbol(${i})">جزئیات</button></td>
+  </tr>`;
+ }).join("");
 }
-window.showDetails=showDetails;
-
-function initChart(){
- if(!window.LightweightCharts){
-  $('priceChart').textContent='کتابخانه نمودار بارگذاری نشد.';
-  return;
- }
- const el=$('priceChart');
- state.chart=LightweightCharts.createChart(el,{
-  width:el.clientWidth,height:el.clientHeight,
-  layout:{background:{color:'#111722'},textColor:'#c7d0df'},
-  grid:{vertLines:{color:'#202938'},horzLines:{color:'#202938'}},
-  timeScale:{timeVisible:true},
-  rightPriceScale:{borderColor:'#344055'}
- });
- state.candleSeries=state.chart.addCandlestickSeries({
-  upColor:'#20c997',downColor:'#ff5964',
-  borderUpColor:'#20c997',borderDownColor:'#ff5964',
-  wickUpColor:'#20c997',wickDownColor:'#ff5964'
- });
- if(window.ResizeObserver){
-  new ResizeObserver(()=>state.chart.applyOptions({
-   width:el.clientWidth,height:el.clientHeight
-  })).observe(el);
- }
+function updateSymbolSelect(){
+ $("detailSymbol").innerHTML=results.map(r=>`<option value="${escapeHTML(r.symbol)}">${escapeHTML(r.symbol)}</option>`).join("");
+}
+window.showSymbol=function(i){
+ const r=results[i];if(!r)return;
+ $("detailSymbol").value=r.symbol;
+ showDetails(r);
+ showPage("details");
+};
+function showPage(id){
+ document.querySelectorAll(".page").forEach(x=>x.classList.toggle("active",x.id===id));
+ document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x.dataset.page===id));
 }
 
-async function loadChart(){
- const requestId=++state.chartRequest;
- const sym=$('chartSymbol').value,tf=$('chartTf').value;
- if(!sym)return;
+/* DETAILS */
+function showDetails(r){
+ let html=`<div class="cardrow"><b>نماد / جهت</b><span class="${sideClass(r.status)}">${escapeHTML(r.symbol)} / ${escapeHTML(r.status)}</span></div>`;
+ html+=`<div class="cardrow"><b>قیمت</b><span>${fmt(r.price)}</span></div>`;
+ html+=`<div class="cardrow"><b>قدرت روند</b><span>${r.strength}/100</span></div>`;
+ html+=`<div class="cardrow"><b>توافق خانواده‌ها</b><span>${r.familyCount} از ${r.requiredFamilies} | خانواده فعال: ${r.activeFamilyCount}</span></div>`;
+ html+=`<div class="cardrow"><b>تصمیم نهایی</b><span>${escapeHTML(r.reason)}</span></div>`;
+ html+=`<h3>اندازه‌گیری ماشه ورود ۵ دقیقه‌ای</h3>`;
+ if(r.confirm.body!==undefined){
+  html+=`<div class="cardrow"><b>بدنه کندل</b><span>${fmt(r.confirm.body)}</span></div>`;
+  html+=`<div class="cardrow"><b>ATR ۱۴</b><span>${fmt(r.confirm.atr)}</span></div>`;
+  html+=`<div class="cardrow"><b>نسبت Body/ATR</b><span class="${r.confirm.ratio>=.25?"good":"warn"}">${fmt(r.confirm.ratio,3)} | حداقل 0.250</span></div>`;
+ }else{
+  html+=`<div class="cardrow"><b>وضعیت</b><span>${escapeHTML(r.confirm.reason)}</span></div>`;
+ }
+ html+=`<div class="cardrow"><b>نتیجه ماشه ورود</b><span class="${r.confirm.ok?"good":"warn"}">${escapeHTML(r.confirm.reason)}</span></div>`;
+ html+=`<h3>رأی خانواده‌ها</h3>`;
+ for(const [name,f] of Object.entries(r.families)){
+  html+=`<div class="cardrow"><b>${name}</b><span class="${sideClass(f.direction)}">${escapeHTML(f.direction)} — ${escapeHTML(f.reason)}</span></div>`;
+ }
+ html+="<h3>رأی خام موتورها</h3>";
+ for(const [name,v] of Object.entries(r.votes)){
+  html+=`<div class="cardrow"><b>${ENGINE_NAMES[name]}</b><span class="${sideClass(v.direction)}">${escapeHTML(v.direction)} — ${escapeHTML(v.reason)}</span></div>`;
+ }
+ html+="<h3>زمان و کیفیت داده؛ فقط کندل‌های بسته‌شده</h3>";
+ for(const [tf,c] of Object.entries(r.candles)){
+  const last=c.at(-1);
+  const closeTime=last.time+TF[tf].ms;
+  const age=Math.max(0,Date.now()-closeTime);
+  html+=`<div class="cardrow"><b>${TF[tf].label}</b><span>${c.length} کندل | آخرین بسته‌شدن: ${new Date(closeTime).toLocaleString("fa-IR")} | عمر پس از بسته‌شدن: ${Math.round(age/1000)} ثانیه</span></div>`;
+ }
+ $("detailOutput").innerHTML=html;
+}
+$("loadDetail").onclick=async()=>{
+ const r=results.find(x=>x.symbol===$("detailSymbol").value);
+ if(!r){$("detailOutput").textContent="ابتدا اسکن بازار را اجرا کن.";return}
+ showDetails(r);
+ await loadChart(r.symbol,$("detailTf").value);
+};
+
+/* CHART */
+async function loadChart(symbol,tf){
+ const el=$("chart");
+ el.innerHTML="<div class='small'>در حال دریافت کندل‌های بسته‌شده...</div>";
  try{
-  if(!state.chart)initChart();
-  if(!state.candleSeries)throw Error('کتابخانه نمودار آماده نیست؛ صفحه را تازه‌سازی کنید.');
-  $('signalSummary').textContent='در حال دریافت کندل‌های '+sym+' …';
-  const k=await candles(sym,tf,180);
-  if(requestId!==state.chartRequest)return;
-  state.candleSeries.setData(k.map(x=>({
-   time:x.time,open:x.open,high:x.high,low:x.low,close:x.close
-  })));
-  state.chart.timeScale().fitContent();
-  state.selected=sym;
-  $('signalSummary').textContent='نمودار '+sym+' با '+k.length+' کندل بسته‌شده بارگذاری شد.';
+  const c=await getKlines(symbol,tf,120);
+  const candles=c.map(x=>({time:Math.floor(x.time/1000),open:x.open,high:x.high,low:x.low,close:x.close}));
+  if(!window.LightweightCharts){
+   el.innerHTML="<div class='small'>کتابخانه نمودار بارگذاری نشده است. اتصال اینترنت را بررسی کن.</div>";
+   return;
+  }
+  el.innerHTML="";
+  if(chartInstance){try{chartInstance.remove()}catch(e){}}
+  chartInstance=LightweightCharts.createChart(el,{
+   width:el.clientWidth,height:300,
+   layout:{background:{color:"#111722"},textColor:"#d8e0ec"},
+   grid:{vertLines:{color:"#202b3b"},horzLines:{color:"#202b3b"}},
+   timeScale:{timeVisible:true,borderColor:"#344052"},
+   rightPriceScale:{borderColor:"#344052"}
+  });
+  const series=chartInstance.addCandlestickSeries({
+   upColor:"#21c987",downColor:"#ff6474",
+   borderUpColor:"#21c987",borderDownColor:"#ff6474",
+   wickUpColor:"#21c987",wickDownColor:"#ff6474"
+  });
+  series.setData(candles);
+  chartInstance.timeScale().fitContent();
+  log("نمودار "+symbol+" "+tf+" بارگذاری شد.");
  }catch(e){
-  if(requestId===state.chartRequest)$('signalSummary').textContent='خطا در نمودار: '+e.message;
+  el.innerHTML="<div class='small'>خطا در بارگذاری نمودار: "+escapeHTML(e.message)+"</div>";
  }
 }
 
-function calcRisk(){
- const capital=n($('capital').value);
- const risk=n($('riskUsd').value);
- const maxPct=Math.min(30,n($('maxRisk').value)||30);
- const lev=n($('leverage').value);
- const entry=n($('entryPrice').value);
- const stop=n($('stopPrice').value);
- const feePct=n($('feePct').value);
- const marginInput=n($('marginPct').value);
- const side=$('riskSide').value;
- if(!(capital>0&&risk>0&&lev>0&&entry>0&&stop>0&&entry!==stop&&
-      Number.isFinite(feePct)&&feePct>=0&&Number.isFinite(marginInput)&&marginInput>0)){
-  alert('سرمایه، ریسک، اهرم، ورود، حدضرر، کارمزد و مارجین را بررسی کنید.');
+/* RISK CALCULATOR */
+$("calcRisk").onclick=()=>{
+ const capital=Number($("capital").value);
+ const riskInput=Number($("riskUsd").value);
+ const maxPct=Math.min(30,Number($("maxRisk").value)||30);
+ const leverage=Number($("leverage").value);
+ const entry=Number($("entryPrice").value);
+ const sl=Number($("stopPrice").value);
+ const fee=(Number($("fee").value)||FEE_DEFAULT)/100;
+ const side=$("riskSide").value;
+ if(![capital,riskInput,leverage,entry,sl].every(Number.isFinite)||capital<=0||riskInput<=0||leverage<=0||entry<=0||sl<=0){
+  $("riskOutput").textContent="لطفاً مقادیر معتبر وارد کن.";return;
+ }
+ const distance=side==="LONG"?entry-sl:sl-entry;
+ if(distance<=0){$("riskOutput").textContent="حد ضرر با جهت معامله سازگار نیست.";return}
+ const allowed=Math.min(riskInput,capital*maxPct/100);
+ const feePerUnit=entry*fee+sl*fee;
+ const lossPerUnit=distance+feePerUnit;
+ const qty=allowed/lossPerUnit;
+ const notional=qty*entry;
+ const margin=notional/leverage;
+ const estimatedLoss=qty*lossPerUnit;
+ $("riskOutput").textContent=
+ `ریسک مجاز: $${fmt(allowed,2)}
+حجم تقریبی: ${fmt(qty,6)} واحد
+ارزش اسمی معامله: $${fmt(notional,2)}
+مارجین تخمینی با اهرم ${leverage}x: $${fmt(margin,2)}
+زیان تخمینی تا حد ضرر با احتساب کارمزد رفت‌وبرگشت: $${fmt(estimatedLoss,2)}
+درصد ریسک از سرمایه: ${fmt(estimatedLoss/capital*100,2)}%
+کارمزد فرضی رفت‌وبرگشت: ${fmt(fee*qty*(entry+sl),4)} دلار`;
+};
+
+/* CONNECTION TEST: separate from scan */
+async function testConnection(){
+ if(connectionTesting||scanning){
+  log("آزمایش اتصال اجرا نشد؛ درخواست دیگری در حال اجراست.");
   return;
  }
- if((side==='LONG'&&stop>=entry)||(side==='SHORT'&&stop<=entry)){
-  alert(side==='LONG'?'برای LONG، حدضرر باید پایین‌تر از ورود باشد.':'برای SHORT، حدضرر باید بالاتر از ورود باشد.');
-  return;
+ connectionTesting=true;
+ $("testConnection").disabled=true;
+ setConnection("در حال آزمایش Worker و بازار...",false);
+ $("diagSummary").textContent="در حال بررسی Worker و دریافت ticker...";
+ try{
+  const healthController=new AbortController();
+  const timer=setTimeout(()=>healthController.abort(),15000);
+  let h;
+  try{
+   const health=await fetch(WORKER_URL,{cache:"no-store",signal:healthController.signal});
+   if(!health.ok)throw new Error("Health HTTP "+health.status);
+   h=await health.json();
+  }finally{clearTimeout(timer)}
+  log("Worker health: "+JSON.stringify(h));
+  const ticker=await api(API_BASE+"/ticker",REQUEST_TIMEOUT);
+  const arr=parseArray(ticker);
+  if(!arr.length)throw new Error("Worker فعال است اما ticker خالی است.");
+  setConnection("Worker و بازار متصل هستند | ticker: "+arr.length,true);
+  $("diagSummary").textContent="Worker پاسخ‌گو است. داده بازار دریافت شد. تعداد ticker: "+arr.length;
+  log("آزمایش اتصال موفق بود.");
+ }catch(e){
+  const msg=e.name==="AbortError"?"TIMEOUT: پاسخ Health دریافت نشد.":e.message;
+  setConnection("خطای آزمایش اتصال: "+msg,false);
+  $("diagSummary").textContent="آزمایش اتصال ناموفق: "+msg;
+  log("آزمایش اتصال ناموفق: "+msg);
+ }finally{
+  connectionTesting=false;
+  $("testConnection").disabled=false;
  }
- const fee=feePct/100;
- const marginPct=Math.min(100,marginInput)/100;
- const allowed=Math.min(risk,capital*maxPct/100);
- const lossUnit=Math.abs(entry-stop)+(entry+stop)*fee;
- const qty=Math.min(allowed/lossUnit,capital*marginPct*lev/entry);
- const loss=qty*lossUnit,notional=qty*entry;
- $('outRisk').textContent='$'+fmt(allowed,2);
- $('outQty').textContent=fmt(qty,6);
- $('outNotional').textContent='$'+fmt(notional,2);
- $('outMargin').textContent='$'+fmt(notional/lev,2);
- $('outLoss').textContent='$'+fmt(loss,2);
- $('outPct').textContent=fmt(loss/capital*100,2)+'%';
 }
 
-function exportCSV(){
- if(!state.signals.length){alert('ابتدا اسکن انجام دهید.');return}
- const rows=[['Symbol','Side','Agree','Total','Entry','Stop','TP1','TP2','TP3','Engine','Vote','Reason']];
- state.signals.forEach(s=>{
-  s.engines.forEach(e=>rows.push([
-   s.symbol,s.side,s.agree,s.total,s.entry,s.stop,s.tp1,s.tp2,s.tp3,
-   e.name,e.side,e.reason
-  ]));
- });
- const csv='\uFEFF'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');
- const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
- const url=URL.createObjectURL(blob);
- const a=document.createElement('a');
- a.href=url;a.download='shakil_whale_hunter_signals.csv';a.click();
- URL.revokeObjectURL(url);
+/* AUTO SCAN: schedule next run after current scan finishes */
+function scheduleNextAuto(){
+ clearTimeout(autoTimer);
+ if(!autoRunning)return;
+ const seconds=Math.max(60,Math.min(1800,Number($("scanInterval").value)||180));
+ autoTimer=setTimeout(async()=>{
+  if(!autoRunning)return;
+  if(!scanning&&!connectionTesting)await scanMarket();
+  else scheduleNextAuto();
+ },seconds*1000);
+}
+function startAuto(){
+ if(autoRunning)return;
+ autoRunning=true;
+ $("autoBtn").textContent="اسکن خودکار فعال است";
+ log("اسکن خودکار فعال شد.");
+ if(!scanning&&!connectionTesting)scanMarket();
+ else scheduleNextAuto();
+}
+function stopAuto(){
+ autoRunning=false;
+ clearTimeout(autoTimer);
+ autoTimer=null;
+ $("autoBtn").textContent="شروع اسکن خودکار";
+ log("اسکن خودکار متوقف شد.");
 }
 
-document.querySelectorAll('.tab').forEach(b=>{
- b.onclick=()=>{
-  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));
-  document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===b.dataset.page));
-  if(b.dataset.page==='chart'&&!state.chart)setTimeout(initChart,80);
- };
+/* EVENTS */
+document.querySelectorAll("nav button").forEach(btn=>{
+ btn.onclick=()=>showPage(btn.dataset.page);
+});
+$("scanBtn").onclick=scanMarket;
+$("autoBtn").onclick=startAuto;
+$("stopBtn").onclick=stopAuto;
+$("testConnection").onclick=testConnection;
+$("selectAll").onclick=()=>document.querySelectorAll("#engineChecks input").forEach(x=>x.checked=true);
+$("clearAll").onclick=()=>document.querySelectorAll("#engineChecks input").forEach(x=>x.checked=false);
+$("clearLog").onclick=()=>{diagnostics=[];$("log").textContent="گزارش پاک شد."};
+window.addEventListener("resize",()=>{
+ if(chartInstance&&$("chart").clientWidth)chartInstance.applyOptions({width:$("chart").clientWidth});
 });
 
-$('testBtn').onclick=testConnection;
-$('diagBtn').onclick=testConnection;
-$('scanBtn').onclick=scanMarket;
-$('scanBtn2').onclick=scanMarket;
-$('loadChart').onclick=loadChart;
-$('calcRisk').onclick=calcRisk;
-$('exportBtn').onclick=exportCSV;
-
-document.querySelectorAll('.engineToggle').forEach(x=>x.addEventListener('change',refreshEngines));
-$('selectAll').onclick=()=>{
- document.querySelectorAll('.engineToggle').forEach(x=>x.checked=true);
- refreshEngines();
-};
-$('clearAll').onclick=()=>{
- document.querySelectorAll('.engineToggle').forEach(x=>x.checked=false);
- refreshEngines();
-};
-
-function scheduleAutoScan(){
- if(state.autoTimer)clearInterval(state.autoTimer);
- const seconds=Math.max(60,Math.min(900,parseInt($('scanInterval').value,10)||180));
- state.autoTimer=setInterval(()=>{
-  if(!state.busy&&document.visibilityState!=='hidden')scanMarket();
- },seconds*1000);
- $('progress').textContent='اسکن خودکار هر '+seconds+' ثانیه فعال است؛ برای شروع، یک اسکن دستی اجرا کنید.';
-}
-$('scanInterval').addEventListener('change',scheduleAutoScan);
-
-refreshEngines();
-testConnection().then(ok=>{if(ok)scheduleAutoScan();});
+/* STARTUP */
+log("SHAKIL WHALE HUNTER BALANCED EDITION آماده است.");
+testConnection();
 </script>
 </body>
 </html>
