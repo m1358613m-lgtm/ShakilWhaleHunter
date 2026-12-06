@@ -21,7 +21,7 @@ h1{font-size:19px;color:var(--gold);margin:0}
 button,input,select{font:inherit}
 button{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:9px 12px;cursor:pointer}
 button.primary,button.active{background:#5b4517;border-color:var(--gold);color:#ffe6a3}
-button:disabled{opacity:.5}
+button:disabled,select:disabled{opacity:.5}
 .wrap{padding:12px;max-width:1250px;margin:auto}
 .page{display:none}.page.active{display:block}
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
@@ -124,7 +124,14 @@ td{font-size:12px}
 <section id="scanner" class="page">
  <div class="row">
   <div class="field"><label>تعداد نماد</label><input id="scanLimit" type="number" min="3" max="30" value="15"></div>
-  <div class="field"><label>حداقل توافق موتور</label><select id="minAgreement"><option value="1">۱ موتور</option><option value="2" selected>۲ موتور</option><option value="3">۳ موتور</option><option value="4">۴ موتور</option><option value="5">۵ موتور</option><option value="6">۶ موتور</option></select></div>
+  <div class="field"><label>حداقل توافق موتور (اجباری)</label>
+   <select id="minAgreement">
+    <option value="3" selected>۳ موتور</option>
+    <option value="4">۴ موتور</option>
+    <option value="5">۵ موتور</option>
+    <option value="6">۶ موتور</option>
+   </select>
+  </div>
   <div class="field"><label>فاصله اسکن خودکار (ثانیه)</label><input id="scanInterval" type="number" min="60" max="900" value="180"></div>
   <button class="primary" id="scanBtn2">اسکن بازار</button>
  </div>
@@ -141,9 +148,9 @@ td{font-size:12px}
   <div class="row">
    <button id="selectAll">انتخاب همه</button>
    <button id="clearAll">پاک‌کردن انتخاب‌ها</button>
-   <span class="muted small" id="engineInfo">۶ موتور فعال</span>
+   <span class="muted small" id="engineInfo">۶ موتور فعال | حداقل لازم: ۳</span>
   </div>
-  <p class="muted small">یک موتور انتخاب شود، همان موتور به‌تنهایی امکان صدور سیگنال دارد. در حالت چندموتوره، حداقل توافق قابل تنظیم است.</p>
+  <p class="muted small">برای صدور LONG یا SHORT حداقل ۳ موتور از ۶ موتور باید هم‌جهت باشند. رأی WAIT خنثی است. با کمتر از ۳ موتور فعال، فقط WAIT نمایش داده می‌شود.</p>
  </div>
  <div class="card">
   <h3>نتیجه اسکن و رأی مستقل موتورها</h3>
@@ -628,11 +635,19 @@ function engineScalp(k5,k15,k1){
 
 const ENGINE_NAMES={WHALE:'Whale Tracker',FLOW:'Order Flow',LIQ:'Liquidity Hunter',SMC:'Smart Money / ICT',TREND:'Trend Hunter',SCALP:'Precision Scalper'};
 function selectedEngines(){return [...document.querySelectorAll('.engineToggle:checked')].map(x=>x.value)}
+
+/* حداقل رأی همیشه ۳ است؛ انتخاب موتور کمتر از ۳ هرگز سیگنال جهت‌دار نمی‌سازد. */
 function refreshEngines(){
- const count=selectedEngines().length,sel=$('minAgreement'),old=Number(sel.value)||2;
- $('engineInfo').textContent=count+' موتور فعال';
- sel.innerHTML=Array.from({length:Math.max(1,count)},(_,i)=>`<option value="${i+1}">${i+1} موتور</option>`).join('');
- sel.value=String(count===1?1:Math.min(count,Math.max(2,old)));
+ const count=selectedEngines().length,sel=$('minAgreement');
+ $('engineInfo').textContent=count+' موتور فعال | حداقل لازم: ۳';
+ sel.innerHTML=[
+  '<option value="3">۳ موتور</option>',
+  '<option value="4">۴ موتور</option>',
+  '<option value="5">۵ موتور</option>',
+  '<option value="6">۶ موتور</option>'
+ ].join('');
+ sel.value=String(Math.max(3,Math.min(6,Number(sel.value)||3)));
+ sel.disabled=count<3;
 }
 
 function aggregate(symbol,price,k4,k1,k15,k5){
@@ -643,13 +658,15 @@ function aggregate(symbol,price,k4,k1,k15,k5){
  const active=selectedEngines();
  const engines=Object.entries(all).map(([id,e])=>({id,name:ENGINE_NAMES[id],...e,active:active.includes(id)}));
  const voting=engines.filter(x=>x.active);
- const longs=voting.filter(x=>x.side==='LONG').length,shorts=voting.filter(x=>x.side==='SHORT').length,total=voting.length;
- const required=total===1?1:Math.min(total,Math.max(2,Number($('minAgreement').value)||2));
+ const longs=voting.filter(x=>x.side==='LONG').length;
+ const shorts=voting.filter(x=>x.side==='SHORT').length;
+ const total=voting.length;
+ const required=Math.max(3,Math.min(6,Number($('minAgreement').value)||3));
  let side='WAIT',agree=0;
- if(longs>=required&&longs>shorts){side='LONG';agree=longs}
- else if(shorts>=required&&shorts>longs){side='SHORT';agree=shorts}
+ if(total>=3&&longs>=required&&longs>shorts){side='LONG';agree=longs}
+ else if(total>=3&&shorts>=required&&shorts>longs){side='SHORT';agree=shorts}
  const agreeNames=voting.filter(x=>x.side===side&&side!=='WAIT').map(x=>x.name);
- const conflicts=voting.filter(x=>x.side!=='WAIT'&&x.side!==side).length;
+ const conflicts=side==='WAIT'?0:voting.filter(x=>x.side!=='WAIT'&&x.side!==side).length;
  const a=atr(k5),entry=price||k5.at(-1).close,dist=Math.max(a*1.5,entry*.002);
  const stop=side==='LONG'?entry-dist:side==='SHORT'?entry+dist:null;
  const risk=side==='WAIT'?0:Math.abs(entry-stop);
@@ -663,7 +680,7 @@ function signalRow(s){
  const cls=s.side==='LONG'?'long':s.side==='SHORT'?'short':'wait';
  return `<tr>
  <td>${esc(s.symbol)}</td><td class="${cls}">${s.side}</td>
- <td>${s.agree}/${s.total}</td><td>${esc(s.agreeNames.join(' + ')||'—')}</td>
+ <td>${s.agree}/${s.total} (نیاز: ${s.required})</td><td>${esc(s.agreeNames.join(' + ')||'—')}</td>
  <td>${fmt(s.price)}</td><td>${fmt(s.entry)}</td>
  <td>${fmt(s.stop)}</td><td>${fmt(s.tp1)}</td><td>${fmt(s.tp2)}</td><td>${fmt(s.tp3)}</td>
  <td><button onclick="showDetails('${esc(s.symbol)}')">جزئیات</button></td></tr>`;
@@ -685,7 +702,7 @@ async function scanMarket(){
    if(!ok)throw Error('اتصال به بازار برقرار نشد');
   }
   const active=selectedEngines();
-  if(!active.length)throw Error('حداقل یک موتور انتخاب کنید');
+  if(active.length<3)throw Error('برای صدور سیگنال باید حداقل ۳ موتور فعال باشد. لطفاً سه موتور یا بیشتر انتخاب کنید.');
   const universe=state.contracts.filter(isUsdt).map(c=>{
    const symbol=symbolOf(c),t=state.tickerMap.get(symbol);
    return t?{symbol,last:t.last,vol:t.vol}:null;
@@ -725,10 +742,10 @@ async function scanMarket(){
   $('dashRows').innerHTML=confirmed.length?confirmed.slice(0,10).map(s=>`<tr>
    <td>${esc(s.symbol)}</td><td class="${s.side==='LONG'?'long':'short'}">${s.side}</td>
    <td>${s.agree}/${s.total}</td><td>${esc(s.agreeNames.join(' + '))}</td>
-   <td>${fmt(s.entry)}</td><td>${fmt(s.stop)}</td><td>${fmt(s.tp1)}</td><td>${fmt(s.tp2)}</td><td>${fmt(s.tp3)}</td></tr>`).join(''):'<tr><td colspan="9">سیگنال جهت‌دار با حداقل توافق انتخاب‌شده پیدا نشد.</td></tr>';
+   <td>${fmt(s.entry)}</td><td>${fmt(s.stop)}</td><td>${fmt(s.tp1)}</td><td>${fmt(s.tp2)}</td><td>${fmt(s.tp3)}</td></tr>`).join(''):'<tr><td colspan="9">سیگنال جهت‌دار با حداقل توافق ۳ موتور پیدا نشد.</td></tr>';
   $('signalCount').textContent=confirmed.length;
   $('lastScan').textContent=new Date().toLocaleTimeString('fa-IR');
-  const summary=`پایان اسکن | نمادهای بازار: ${universe.length} | درخواست بررسی‌شده: ${picks.length} | تحلیل موفق: ${out.length} | خطای نماد: ${state.scanAudit.failed} | سیگنال جهت‌دار: ${confirmed.length} | موتورهای فعال: ${active.length}`;
+  const summary=`پایان اسکن | نمادهای بازار: ${universe.length} | درخواست بررسی‌شده: ${picks.length} | تحلیل موفق: ${out.length} | خطای نماد: ${state.scanAudit.failed} | سیگنال جهت‌دار: ${confirmed.length} | حداقل توافق: ۳ | موتورهای فعال: ${active.length}`;
   progress(summary);
   $('diagnosticText').innerHTML=[summary,...state.diagnostics.slice(-30)].map(esc).join('<br>');
  }catch(e){
@@ -749,12 +766,13 @@ function showDetails(symbol){
  $('signalSummary').innerHTML=`
  <div class="kv">
   <div>نماد / جهت<b>${esc(s.symbol)} / ${s.side}</b></div>
-  <div>توافق<b>${s.agree}/${s.total}</b></div>
+  <div>توافق<b>${s.agree}/${s.total} (حداقل ${s.required})</b></div>
   <div>موتورهای موافق<b>${esc(s.agreeNames.join(' + ')||'ندارد')}</b></div>
   <div>ورود<b>${fmt(s.entry)}</b></div><div>حدضرر<b>${fmt(s.stop)}</b></div>
   <div>اهداف<b>${fmt(s.tp1)} | ${fmt(s.tp2)} | ${fmt(s.tp3)}</b></div>
  </div>
- <p class="muted small">روند ۴ساعته: ${s.bias4h} | روند ۱ساعته: ${s.bias1h} | موتور مخالف: ${s.conflicts} | امتیاز توافق: ${s.confidence}%</p>`;
+ <p class="muted small">روند ۴ساعته: ${s.bias4h} | روند ۱ساعته: ${s.bias1h} | موتور مخالف: ${s.conflicts} | امتیاز توافق: ${s.confidence}%</p>
+ <p class="muted small">حداقل توافق اجباری ۳ موتور است. این درصد احتمال برد معامله نیست.</p>`;
  $('engineDetails').innerHTML=s.engines.map(e=>`
  <div class="engine"><h4>${esc(e.name)} — <span class="${e.side==='LONG'?'long':e.side==='SHORT'?'short':'wait'}">${e.side}</span></h4>
  <div class="muted small">${e.active?'فعال در رأی‌گیری':'غیرفعال؛ فقط جهت اطلاع'}</div>
