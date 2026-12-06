@@ -2036,7 +2036,7 @@ function showDetails(r){
  if(r.confirm){
   html+=`<div>
   ${metric("جهت تشخیصی ماشه",r.confirm.diagnosticDirection||"—")}
-  ${metric("وضعیت تشخیص",r.confirm.diagnosticOnly?"صرفاً تشخیصی؛ توافق خانواده‌ها کافی نیست": "بررسی نهایی ورود")}
+  ${metric("وضعیت تشخیص",r.confirm.diagnosticOnly?"صرفاً تشخیصی؛ توافق خانواده‌ها کافی نیست":"توافق خانواده‌ها برقرار؛ فیلترهای ورود همچنان لازم‌اند")}
   ${metric("ماشه از نظر فنی",r.confirm.triggerOk?"تأیید":"رد")}
   ${metric("رأی Precision Scalper",r.confirm.scalpDirection||"—")}
   ${metric("علت رأی SCALP",r.confirm.scalpReason||"—")}
