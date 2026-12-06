@@ -89,11 +89,11 @@ footer{text-align:center;color:var(--muted);padding:18px;font-size:10px;line-hei
 <div><label>تعداد نماد</label><input id="maxSymbols" type="number" min="5" max="40" value="15"></div>
 <div><label>حداقل خانواده مستقل</label>
 <select id="minFamilies">
-<option value="2">2 از 3</option>
-<option value="3" selected>3 از 3</option>
+<option value="2" selected>2 از 3</option>
+<option value="3">3 از 3</option>
 </select></div>
 <div><label>فاصله اسکن خودکار (ثانیه)</label><input id="scanInterval" type="number" min="60" max="1800" value="180"></div>
-<div><label>حداقل قدرت روند</label><input id="minStrength" type="number" min="40" max="90" value="55"></div>
+<div><label>حداقل قدرت روند</label><input id="minStrength" type="number" min="60" max="90" value="60"></div>
 </div>
 <div class="actions">
 <button class="btn primary" id="scanBtn">اسکن بازار</button>
@@ -150,20 +150,25 @@ footer{text-align:center;color:var(--muted);padding:18px;font-size:10px;line-hei
 Precision Scalper فقط تأییدکننده ورود است و رأی مستقل به توافق اضافه نمی‌کند.
 </p>
 <p class="small">
+برای منطق ۲ از ۳، هر سه خانواده مستقل باید فعال باشند؛ اما لازم نیست هر سه خانواده رأی جهت‌دار بدهند.
 اگر دو موتور یک خانواده خلاف جهت رأی دهند، آن خانواده CONFLICT می‌شود.
 رأی تک‌موتوره فقط زمانی محاسبه می‌شود که موتور هم‌خانواده غیرفعال یا بدون رأی جهت‌دار باشد.
+هر رأی مخالف معتبر بین خانواده‌ها، سیگنال را رد می‌کند.
 </p>
 </div>
 
 <div class="panel">
-<h2>منطق تصمیم‌گیری متعادل</h2>
+<h2>منطق تصمیم‌گیری متعادل و فیلترهای کیفیت</h2>
 <p class="small">
 NO SETUP = شروط کامل نیستند.<br>
 CONFLICT = خانواده‌های مستقل یا موتورهای هم‌خانواده جهت مخالف دارند.<br>
 DATA = داده ناکافی یا کهنه است.<br>
 توافق اصلی فقط از سه خانواده حجم، ساختار و روند محاسبه می‌شود.<br>
+حداقل توافق پیش‌فرض ۲ خانواده از ۳ خانواده مستقل است.<br>
+قدرت روند کمتر از ۶۰ از ۱۰۰ پذیرفته نمی‌شود.<br>
 SCALP رأی مستقل نیست؛ فقط زمان ورود را تأیید می‌کند.<br>
-برای صدور سیگنال، توافق خانواده‌ها، قدرت روند، جهت SCALP، ماشه کندل بسته‌شده ۵ دقیقه و فاصله مناسب قیمت لازم است.
+کندل بسته‌شده ۵ دقیقه، تازگی داده و فاصله قیمت بازار تا ورود پیشنهادی بررسی می‌شوند.<br>
+نسبت سود به زیان هدف دوم پس از هزینه رفت‌وبرگشت باید حداقل ۱٫۵ باشد و سود خالص هدف اول نیز باید مثبت باشد.
 </p>
 </div>
 </section>
@@ -274,6 +279,8 @@ const RETRIES=1;
 const TRACKER_KEY="SHAKIL_WHALE_HUNTER_TRACKER_V2";
 const TRACKER_MAX_AGE=24*60*60*1000;
 const LATE_ENTRY_LIMIT=.50;
+const MIN_TREND_STRENGTH=60;
+const MIN_NET_RR_TP2=1.5;
 
 const TF={
  Min5:{ms:300000,label:"5m"},
@@ -926,11 +933,11 @@ function entryStrengthScore(scalp,confirm){
 /* ENTRY CONFIRMATION */
 function entryConfirmation(direction,c5,trendAligned,strength,minStrength,scalpVote){
  if(!trendAligned){
-  return {ok:false,reason:"روند با جهت موردنظر هم‌راستا نیست"};
+  return {ok:false,reason:"روند چندتایم‌فریمی با جهت موردنظر هم‌راستا نیست"};
  }
 
  if(strength<minStrength){
-  return {ok:false,reason:"قدرت روند کمتر از حداقل تنظیم‌شده است"};
+  return {ok:false,reason:"قدرت روند کمتر از حداقل اجباری "+minStrength+" است"};
  }
 
  if(!scalpVote||scalpVote.direction!==direction){
@@ -997,6 +1004,37 @@ function entryConfirmation(direction,c5,trendAligned,strength,minStrength,scalpV
  };
 }
 
+/* NET REWARD / RISK AFTER FEES */
+function calculateNetRewardRisk(direction,entry,sl,tp1,tp2){
+ const feeRate=Math.max(0,Number($("fee").value)||FEE_DEFAULT)/100;
+
+ const riskDistance=Math.abs(entry-sl);
+ const riskFees=feeRate*(entry+sl);
+ const riskAfterFees=riskDistance+riskFees;
+
+ const reward1=Math.abs(tp1-entry);
+ const reward2=Math.abs(tp2-entry);
+
+ const netReward1=reward1-feeRate*(entry+tp1);
+ const netReward2=reward2-feeRate*(entry+tp2);
+
+ const rr1=riskAfterFees>0?netReward1/riskAfterFees:0;
+ const rr2=riskAfterFees>0?netReward2/riskAfterFees:0;
+
+ return {
+  feeRate,
+  riskDistance,
+  riskAfterFees,
+  netReward1,
+  netReward2,
+  netRRTP1:rr1,
+  netRRTP2:rr2,
+  minimumNetRRTP2:MIN_NET_RR_TP2,
+  tp1NetPositive:netReward1>0,
+  accepted:netReward1>0&&rr2>=MIN_NET_RR_TP2
+ };
+}
+
 /* ANALYZE ONE SYMBOL */
 async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
  const data={};
@@ -1039,18 +1077,23 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
  const activeFamilyCount=evidence.length;
 
  const i15=ind(c15);
- const trendEnabled=enabled.includes("TREND");
  const scalpEnabled=enabled.includes("SCALP");
 
  const strength=trendStrengthScore(votes.TREND,i15,direction);
- const trendAligned=direction!=="WAIT"&&
-  (!trendEnabled||votes.TREND.direction===direction);
+ const requiredStrength=Math.max(
+  MIN_TREND_STRENGTH,
+  Number($("minStrength").value)||MIN_TREND_STRENGTH
+ );
 
- const enoughActiveFamilies=activeFamilyCount>=requiredFamilies;
+ const trendAligned=direction!=="WAIT"&&
+  votes.TREND.direction===direction;
+
+ const allFamiliesActive=activeFamilyCount===3;
+
  const consensusReady=!conflict&&
   direction!=="WAIT"&&
   familyCount>=requiredFamilies&&
-  enoughActiveFamilies;
+  allFamiliesActive;
 
  const price=Number(
   ticker?.lastPrice??ticker?.last??ticker?.price??i15.close
@@ -1073,17 +1116,22 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   entry:null,sl:null,tp1:null,tp2:null,tp3:null
  };
 
- if(conflict){
-  reason="CONFLICT: بین خانواده‌های مستقل یا موتورهای هم‌خانواده تعارض وجود دارد.";
+ let rewardRisk=null;
 
- }else if(!enoughActiveFamilies){
-  reason="NO SETUP: تعداد خانواده‌های مستقل فعال کمتر از حداقل انتخاب‌شده است.";
+ if(conflict){
+  reason="CONFLICT: حداقل یک رأی مخالف معتبر بین خانواده‌ها یا موتورهای هم‌خانواده وجود دارد.";
+
+ }else if(!allFamiliesActive){
+  reason="NO SETUP: هر سه خانواده مستقل حجم، ساختار و روند باید فعال باشند.";
 
  }else if(!consensusReady){
   reason="NO SETUP: فقط "+familyCount+" خانواده هم‌جهت هستند؛ حداقل "+requiredFamilies+" خانواده لازم است.";
 
  }else if(!trendAligned){
-  reason="NO SETUP: جهت رأی خانواده‌ها با روند چندتایم‌فریمی هماهنگ نیست.";
+  reason="NO SETUP: موتور روند چندتایم‌فریمی جهت توافق خانواده‌ها را تأیید نمی‌کند.";
+
+ }else if(strength<requiredStrength){
+  reason="NO SETUP: قدرت روند "+strength+" است و از حداقل "+requiredStrength+" کمتر است.";
 
  }else if(!scalpEnabled){
   reason="NO SETUP: برای تأیید زمان ورود، موتور Precision Scalper باید فعال باشد.";
@@ -1094,7 +1142,7 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
    c5,
    trendAligned,
    strength,
-   Number($("minStrength").value),
+   requiredStrength,
    votes.SCALP
   );
 
@@ -1102,6 +1150,8 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
    reason="NO SETUP: "+confirm.reason;
 
   }else if(!Number.isFinite(price)||price<=0||suggestedEntry<=0){
+   confirm.ok=false;
+   confirm.reason="قیمت بازار یا قیمت ورود معتبر نیست.";
    reason="DATA: قیمت بازار یا قیمت ورود معتبر نیست.";
 
   }else if(entryGapPct>LATE_ENTRY_LIMIT){
@@ -1118,16 +1168,35 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
 
    const r=Math.abs(entry-sl);
 
-   levels={
-    entry,
-    sl,
-    tp1:direction==="LONG"?entry+r:entry-r,
-    tp2:direction==="LONG"?entry+2*r:entry-2*r,
-    tp3:direction==="LONG"?entry+3*r:entry-3*r
-   };
+   const tp1=direction==="LONG"?entry+r:entry-r;
+   const tp2=direction==="LONG"?entry+2*r:entry-2*r;
+   const tp3=direction==="LONG"?entry+3*r:entry-3*r;
 
-   status=direction;
-   reason="سیگنال "+direction+": توافق خانواده‌ها، روند، SCALP و ماشه ورود تأیید شدند.";
+   levels={entry,sl,tp1,tp2,tp3};
+
+   rewardRisk=calculateNetRewardRisk(
+    direction,entry,sl,tp1,tp2
+   );
+
+   if(!rewardRisk.tp1NetPositive){
+    confirm.ok=false;
+    confirm.reason="سود خالص هدف اول پس از کسر کارمزد مثبت نیست.";
+    reason="NO SETUP: نسبت هزینه به فاصله حد سود مناسب نیست.";
+
+   }else if(rewardRisk.netRRTP2<MIN_NET_RR_TP2){
+    confirm.ok=false;
+    confirm.reason=
+     "نسبت سود به زیان خالص تا TP2 برابر "+
+     fmt(rewardRisk.netRRTP2,2)+
+     " است؛ حداقل لازم "+MIN_NET_RR_TP2+" است.";
+
+    reason="NO SETUP: نسبت سود به زیان پس از کارمزد به حداقل لازم نمی‌رسد.";
+
+   }else{
+    status=direction;
+    reason="سیگنال "+direction+
+     ": توافق ۲ از ۳ خانواده، روند قوی، SCALP، کندل بسته‌شده و نسبت سود به زیان تأیید شدند.";
+   }
   }
  }
 
@@ -1146,10 +1215,12 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   requiredFamilies,
   activeFamilyCount,
   strength,
+  requiredStrength,
   entryStrength,
   reason,
   confirm,
   levels,
+  rewardRisk,
   candles:data,
   updated:Date.now(),
   ticker
@@ -1605,15 +1676,19 @@ async function scanMarket(){
   return;
  }
 
- const requiredFamilies=Number($("minFamilies").value)||3;
+ const requiredFamilies=Number($("minFamilies").value)||2;
  const selectedFamilies=activeEvidenceFamilies().length;
 
- if(selectedFamilies<requiredFamilies){
+ if(selectedFamilies!==3){
   $("scanProgress").textContent=
-   "برای حداقل توافق "+requiredFamilies+" خانواده، باید حداقل "+
-   requiredFamilies+" خانواده مستقل فعال باشد.";
+   "برای منطق ۲ از ۳، هر سه خانواده حجم، ساختار و روند باید فعال باشند.";
 
-  log("اسکن آغاز نشد: خانواده‌های مستقل فعال کمتر از حد نصاب هستند.");
+  log("اسکن آغاز نشد: هر سه خانواده مستقل باید فعال باشند.");
+  return;
+ }
+
+ if(requiredFamilies<2||requiredFamilies>3){
+  $("scanProgress").textContent="حد نصاب خانواده‌ها باید ۲ یا ۳ باشد.";
   return;
  }
 
@@ -1681,7 +1756,7 @@ async function scanMarket(){
   updateSymbolSelect();
 
   $("statSymbols").textContent=market.length;
-  $("statSignals").textContent=results.filter(x=>x.status!=="WAIT").length;
+  $("statSignals").textContent=results.filter(x=>x.status==="LONG"||x.status==="SHORT").length;
   $("statErrors").textContent=errors;
   $("statFamilies").textContent=selectedFamilies;
 
@@ -1693,7 +1768,7 @@ async function scanMarket(){
    "پایان اسکن | نمادها: "+market.length+
    " | تحلیل موفق: "+results.length+
    " | خطا: "+errors+
-   " | سیگنال: "+results.filter(x=>x.status!=="WAIT").length;
+   " | سیگنال: "+results.filter(x=>x.status==="LONG"||x.status==="SHORT").length;
 
   setScanStatus(
    "پایان موفق | "+results.length+" تحلیل | "+errors+" خطا",
@@ -1703,7 +1778,7 @@ async function scanMarket(){
   log(
    "پایان اسکن؛ تحلیل موفق "+results.length+
    "، خطا "+errors+
-   "، سیگنال "+results.filter(x=>x.status!=="WAIT").length
+   "، سیگنال "+results.filter(x=>x.status==="LONG"||x.status==="SHORT").length
   );
 
  }catch(e){
@@ -1798,12 +1873,26 @@ function showDetails(r){
  html+=`<div class="cardrow"><b>قیمت لحظه‌ای بازار</b><span>${fmt(r.signalPrice)}</span></div>`;
  html+=`<div class="cardrow"><b>قیمت ورود پیشنهادی از کندل بسته‌شده</b><span>${fmt(r.suggestedEntry)}</span></div>`;
  html+=`<div class="cardrow"><b>فاصله قیمت لحظه‌ای تا ورود پیشنهادی</b><span>${fmt(r.entryGapPct,3)}%</span></div>`;
- html+=`<div class="cardrow"><b>قدرت روند</b><span>${r.strength}/100</span></div>`;
+ html+=`<div class="cardrow"><b>قدرت روند</b><span>${r.strength}/100 | حداقل لازم: ${r.requiredStrength||MIN_TREND_STRENGTH}</span></div>`;
  html+=`<div class="cardrow"><b>قدرت ورود</b><span>${r.entryStrength}/100</span></div>`;
 
  html+=`<div class="cardrow"><b>توافق خانواده‌های مستقل</b><span>${r.familyCount} از ${r.activeFamilyCount} خانواده فعال | حداقل لازم: ${r.requiredFamilies}</span></div>`;
 
  html+=`<div class="cardrow"><b>تصمیم نهایی</b><span>${escapeHTML(r.reason)}</span></div>`;
+
+ html+="<h3>نسبت سود به زیان پس از کارمزد</h3>";
+
+ if(r.rewardRisk){
+  html+=`<div>
+  ${metric("Net RR تا TP1",r.rewardRisk.netRRTP1,3)}
+  ${metric("Net RR تا TP2",r.rewardRisk.netRRTP2,3)}
+  ${metric("حداقل Net RR لازم",r.rewardRisk.minimumNetRRTP2,2)}
+  ${metric("سود خالص TP1 مثبت",r.rewardRisk.tp1NetPositive?"بله":"خیر")}
+  ${metric("نتیجه فیلتر",r.rewardRisk.accepted?"تأیید":"رد")}
+  </div>`;
+ }else{
+  html+='<p class="small">به دلیل رد شدن یکی از فیلترهای قبل از محاسبه سطوح، نسبت سود به زیان محاسبه نشده است.</p>';
+ }
 
  html+="<h3>اندازه‌گیری ماشه ورود ۵ دقیقه‌ای</h3>";
 
