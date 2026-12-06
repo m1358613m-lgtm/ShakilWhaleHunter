@@ -470,10 +470,16 @@ function normalizeKlines(raw){
    vol:Number(x.vol??x.volume??x.v??0)
   };
 
- }).filter(x=>
-  Number.isFinite(x.time)&&
-  [x.open,x.close,x.high,x.low].every(Number.isFinite)
- ).sort((a,b)=>a.time-b.time);
+ }).filter(x=>{
+  const prices=[x.open,x.close,x.high,x.low];
+  const validTime=Number.isFinite(x.time)&&x.time>0;
+  const validPrices=prices.every(v=>Number.isFinite(v)&&v>0);
+  const validRange=validPrices&&
+   x.high>=Math.max(x.open,x.close,x.low)&&
+   x.low<=Math.min(x.open,x.close,x.high);
+  const validVolume=Number.isFinite(x.vol)&&x.vol>=0;
+  return validTime&&validRange&&validVolume;
+ }).sort((a,b)=>a.time-b.time);
 }
 
 function closedCandles(candles,tf){
@@ -888,17 +894,27 @@ function familyVote(name,engineVotes,enabled){
  }
 
  if(longs){
+  const directional=longs;
   return {
    direction:"LONG",
-   reason:ids.length===1?"رأی تک‌موتوره فعال":"رأی هم‌جهت خانواده",
+   reason:ids.length===1?
+    "رأی تک‌موتوره فعال":
+    directional===ids.length?
+     "هر دو موتور خانواده هم‌جهت هستند":
+     "یک موتور رأی LONG داده و موتور دیگر رأی جهت‌دار مخالفی ندارد",
    votes
   };
  }
 
  if(shorts){
+  const directional=shorts;
   return {
    direction:"SHORT",
-   reason:ids.length===1?"رأی تک‌موتوره فعال":"رأی هم‌جهت خانواده",
+   reason:ids.length===1?
+    "رأی تک‌موتوره فعال":
+    directional===ids.length?
+     "هر دو موتور خانواده هم‌جهت هستند":
+     "یک موتور رأی SHORT داده و موتور دیگر رأی جهت‌دار مخالفی ندارد",
    votes
   };
  }
@@ -1159,22 +1175,54 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   familyCount>=requiredFamilies&&
   allFamiliesActive;
 
- const price=Number(
-  ticker?.lastPrice??ticker?.last??ticker?.price??i15.close
- );
+ const rawPrice=ticker?.lastPrice??ticker?.last??ticker?.price;
+ const parsedPrice=Number(rawPrice);
+ const marketPriceValid=Number.isFinite(parsedPrice)&&parsedPrice>0;
+ const price=marketPriceValid?parsedPrice:i15.close;
 
  const lastClosed5=c5.at(-1);
  const suggestedEntry=lastClosed5.close;
 
- const entryGapPct=Math.abs((price-suggestedEntry)/suggestedEntry*100);
+ const entryGapPct=marketPriceValid&&suggestedEntry>0?
+  Math.abs((price-suggestedEntry)/suggestedEntry*100):null;
+
+ const diagnosticDirection=direction!=="WAIT"?
+  direction:
+  ["LONG","SHORT"].includes(votes.TREND.direction)?
+   votes.TREND.direction:
+   ["LONG","SHORT"].includes(votes.SCALP.direction)?
+    votes.SCALP.direction:"WAIT";
+
+ const diagnosticTrendAligned=diagnosticDirection!=="WAIT"&&
+  votes.TREND.direction===diagnosticDirection;
+
+ let confirm=entryConfirmation(
+  diagnosticDirection,
+  c5,
+  diagnosticTrendAligned,
+  strength,
+  requiredStrength,
+  votes.SCALP
+ );
+
+ const triggerDiagnosticPass=confirm.ok;
+ confirm={
+  ...confirm,
+  diagnosticDirection,
+  triggerOk:triggerDiagnosticPass,
+  diagnosticOnly:!consensusReady
+ };
+
+ if(!consensusReady){
+  confirm.ok=false;
+  confirm.reason=
+   "تشخیص ماشه برای جهت "+diagnosticDirection+": "+
+   confirm.reason+
+   " (صرفاً تشخیصی؛ توافق خانواده‌ها کافی نیست)";
+ }
 
  let status="WAIT";
  let reason="";
-
- let confirm={
-  ok:false,
-  reason:"ابتدا توافق خانواده‌ها و روند لازم است"
- };
 
  let levels={
   entry:null,sl:null,tp1:null,tp2:null,tp3:null
@@ -1201,19 +1249,10 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   reason="NO SETUP: برای تأیید زمان ورود، موتور Precision Scalper باید فعال باشد.";
 
  }else{
-  confirm=entryConfirmation(
-   direction,
-   c5,
-   trendAligned,
-   strength,
-   requiredStrength,
-   votes.SCALP
-  );
-
   if(!confirm.ok){
    reason="NO SETUP: "+confirm.reason;
 
-  }else if(!Number.isFinite(price)||price<=0||suggestedEntry<=0){
+  }else if(!marketPriceValid||!Number.isFinite(suggestedEntry)||suggestedEntry<=0){
    confirm.ok=false;
    confirm.reason="قیمت بازار یا قیمت ورود معتبر نیست.";
    reason="DATA: قیمت بازار یا قیمت ورود معتبر نیست.";
@@ -1390,6 +1429,7 @@ function trackNewSignal(r){
   signalPrice:r.signalPrice,
   entryGapPct:Number(r.entryGapPct)||0,
   entryLimitPct:LATE_ENTRY_LIMIT,
+  feeRate:(Number($("fee").value)||FEE_DEFAULT)/100,
   entry:vals[0],
   sl:vals[1],
   tp1:vals[2],
@@ -1432,7 +1472,9 @@ function grossReturnPct(r,p){
 }
 
 function netReturnPct(r,p){
- const feeRate=(Number($("fee").value)||FEE_DEFAULT)/100;
+ const currentFee=(Number($("fee").value)||FEE_DEFAULT)/100;
+ const feeRate=Number.isFinite(Number(r.feeRate))?
+  Math.max(0,Number(r.feeRate)):currentFee;
  return grossReturnPct(r,p)-feeRate*2*100;
 }
 
@@ -1968,6 +2010,9 @@ function showDetails(r){
 
  if(r.confirm){
   html+=`<div>
+  ${metric("جهت تشخیصی ماشه",r.confirm.diagnosticDirection||"—")}
+  ${metric("وضعیت تشخیص",r.confirm.diagnosticOnly?"صرفاً تشخیصی؛ توافق خانواده‌ها کافی نیست": "بررسی نهایی ورود")}
+  ${metric("ماشه از نظر فنی",r.confirm.triggerOk?"تأیید":"رد")}
   ${metric("رأی Precision Scalper",r.confirm.scalpDirection||"—")}
   ${metric("علت رأی SCALP",r.confirm.scalpReason||"—")}
   ${metric("EMA9",r.confirm.scalpEma9)}
@@ -2181,7 +2226,7 @@ async function loadChart(symbol,tf){
 $("calcRisk").onclick=()=>{
  const capital=Number($("capital").value);
  const riskInput=Number($("riskUsd").value);
- const maxPct=Math.min(30,Number($("maxRisk").value)||30);
+ const maxPct=Math.min(30,Math.max(0,Number($("maxRisk").value)||30));
  const leverage=Number($("leverage").value);
  const marginCapPct=Math.min(100,Math.max(1,Number($("marginCap").value)||80));
  const entry=Number($("entryPrice").value);
