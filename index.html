@@ -1571,7 +1571,16 @@ function updateTrackerRecord(r,candles,livePrice){
   previousTime=c.time;
  }
 
- if(Date.now()-r.createdAt>TRACKER_MAX_AGE){
+ if(hasHistory){
+  for(const c of pending){
+   if(r.status!=="ACTIVE")break;
+
+   processOneTrackerCandle(r,c);
+   r.lastProcessedCandle=c.time;
+  }
+ }
+
+ if(r.status==="ACTIVE"&&Date.now()-r.createdAt>TRACKER_MAX_AGE){
   const exit=Number(livePrice)||Number(r.current)||r.entry;
 
   if(!hasHistory){
@@ -1589,15 +1598,6 @@ function updateTrackerRecord(r,candles,livePrice){
   r.reason="اعتبار زمانی سیگنال پس از ۲۴ ساعت پایان یافت؛ تاریخچه در دسترس بررسی شد.";
 
   return;
- }
-
- if(hasHistory){
-  for(const c of pending){
-   if(r.status!=="ACTIVE")break;
-
-   processOneTrackerCandle(r,c);
-   r.lastProcessedCandle=c.time;
-  }
  }
 
  if(r.status==="ACTIVE"&&Number.isFinite(Number(livePrice))){
