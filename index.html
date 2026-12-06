@@ -278,7 +278,7 @@ const REQUEST_TIMEOUT=40000;
 const RETRIES=1;
 const TRACKER_KEY="SHAKIL_WHALE_HUNTER_TRACKER_V2";
 const TRACKER_MAX_AGE=24*60*60*1000;
-const LATE_ENTRY_LIMIT=.50;
+const LATE_ENTRY_LIMIT=.30;
 const MIN_TREND_STRENGTH=60;
 const MIN_NET_RR_TP2=1.5;
 
@@ -1324,6 +1324,8 @@ function trackNewSignal(r){
   candleTime:last5.time,
   lastProcessedCandle:last5.time,
   signalPrice:r.signalPrice,
+  entryGapPct:Number(r.entryGapPct)||0,
+  entryLimitPct:LATE_ENTRY_LIMIT,
   entry:vals[0],
   sl:vals[1],
   tp1:vals[2],
@@ -1609,7 +1611,7 @@ function renderTracker(){
 function exportTrackerCSV(){
  const headers=[
   "symbol","side","createdAt","signalPrice","entry","current",
-  "stop","tp1","tp2","tp3","status","netReturnPct","MFE","MAE","reason"
+  "stop","tp1","tp2","tp3","status","netReturnPct","MFE","MAE","initialEntryGapPct","entryLimitPct","reason"
  ];
 
  const rows=trackedSignals.map(r=>[
@@ -1627,6 +1629,8 @@ function exportTrackerCSV(){
   r.realizedPct,
   r.mfe,
   Math.abs(r.mae),
+  r.entryGapPct??"",
+  r.entryLimitPct??LATE_ENTRY_LIMIT,
   r.reason||""
  ]);
 
