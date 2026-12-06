@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="fa" dir="rtl">
 <head>
@@ -48,7 +49,7 @@ input,select{width:100%;background:#0b1018;color:var(--txt);border:1px solid var
 </div>
 <div class="row"><button class="primary" id="testBtn">آزمایش اتصال</button><button id="scanBtn">اسکن بازار</button><button id="exportBtn">خروجی CSV سیگنال‌ها</button></div>
 <div class="card"><h3>وضعیت اجرای اسکن</h3><p class="muted small" id="dashProgress">هنوز اسکن شروع نشده است.</p></div>
-<div class="card"><h3>آخرین سیگنال‌های جهت‌دار</h3><div class="tablewrap"><table><thead><tr><th>نماد</th><th>جهت</th><th>توافق</th><th>موتورهای موافق</th><th>ورود</th><th>حدضرر</th><th>TP1</th><th>TP2</th><th>TP3</th><th>قدرت روند</th></tr></thead><tbody id="dashRows"><tr><td colspan="10">هنوز اسکن انجام نشده است.</td></tr></tbody></table></div></div>
+<div class="card"><h3>آخرین سیگنال‌های جهت‌دار</h3><div class="tablewrap"><table><thead><tr><th>نماد</th><th>جهت</th><th>رأی غالب</th><th>تفکیک رأی‌ها</th><th>موتورهای موافق</th><th>ورود</th><th>حدضرر</th><th>TP1</th><th>TP2</th><th>TP3</th><th>قدرت روند</th></tr></thead><tbody id="dashRows"><tr><td colspan="11">هنوز اسکن انجام نشده است.</td></tr></tbody></table></div></div>
 <p class="muted small" id="serviceInfo">برای شروع آزمایش اتصال را بزنید.</p>
 </section>
 <section id="scanner" class="page">
@@ -68,7 +69,7 @@ input,select{width:100%;background:#0b1018;color:var(--txt);border:1px solid var
 </div>
 <div class="row"><button id="selectAll">انتخاب همه</button><button id="clearAll">پاک‌کردن انتخاب‌ها</button><span class="muted small" id="engineInfo">۶ موتور فعال | حداقل لازم: ۳</span></div>
 <p class="muted small">برای صدور LONG یا SHORT حداقل ۳ موتور باید هم‌جهت باشند. با کمتر از ۳ موتور فعال، فقط WAIT نمایش داده می‌شود.</p></div>
-<div class="card"><h3>نتیجه اسکن و رأی مستقل موتورها</h3><div class="tablewrap"><table><thead><tr><th>نماد</th><th>جهت</th><th>توافق</th><th>موتورهای موافق</th><th>قیمت</th><th>ورود</th><th>SL</th><th>TP1</th><th>TP2</th><th>TP3</th><th>قدرت روند</th><th>جزئیات</th></tr></thead><tbody id="scanRows"><tr><td colspan="12">برای شروع، اسکن بازار را اجرا کنید.</td></tr></tbody></table></div><p class="muted small" id="progress"></p></div>
+<div class="card"><h3>نتیجه اسکن و رأی مستقل موتورها</h3><div class="tablewrap"><table><thead><tr><th>نماد</th><th>جهت</th><th>رأی غالب</th><th>تفکیک رأی‌ها</th><th>موتورهای موافق</th><th>قیمت</th><th>ورود</th><th>SL</th><th>TP1</th><th>TP2</th><th>TP3</th><th>قدرت روند</th><th>جزئیات</th></tr></thead><tbody id="scanRows"><tr><td colspan="13">برای شروع، اسکن بازار را اجرا کنید.</td></tr></tbody></table></div><p class="muted small" id="progress"></p></div>
 </section>
 <section id="chart" class="page">
 <div class="row"><div class="field"><label>نماد</label><select id="chartSymbol"></select></div><div class="field"><label>تایم‌فریم</label><select id="chartTf"><option value="Min5">۵ دقیقه</option><option value="Min15">۱۵ دقیقه</option><option value="Min60">۱ ساعت</option><option value="Hour4">۴ ساعت</option><option value="Day1">روزانه</option></select></div><button class="primary" id="loadChart">بارگذاری نمودار</button></div>
@@ -167,6 +168,7 @@ async function candles(symbol,interval,count=180){
   const j=await api('/kline/'+encodeURIComponent(symbol),{interval,start:now-sec*count,end:now}),all=normKlines(j),closed=all.filter(x=>x.time+sec<=now-2);
   a.count=closed.length;if(closed.length){const z=closed.at(-1);a.lastClosed=z.time+sec;a.age=Math.max(0,Math.floor(Date.now()/1000)-a.lastClosed);a.stale=a.age>Math.max(900,sec*2)}
   if(closed.length<55)throw Error('داده ناقص: '+closed.length+' کندل بسته؛ حداقل ۵۵ لازم است');
+  if(a.stale)throw Error('داده کهنه است؛ آخرین کندل بسته '+ageText(a.age)+' قبل ثبت شده و برای سیگنال‌گیری پذیرفته نشد');
   a.ok=true;return closed.slice(-count)
  }catch(e){a.error=e.message;throw e}finally{state.candleAudit.push(a);renderCandleDiagnostics()}
 }
@@ -241,17 +243,27 @@ function refreshEngines(){
 function aggregate(symbol,price,k4,k1,k15,k5){
  const all={WHALE:engineWhale(k15),FLOW:engineFlow(k5),LIQ:engineLiquidity(k15),SMC:engineSMC(k15),TREND:engineTrend(k4,k1,k15),SCALP:engineScalp(k5,k15,k1)},active=selectedEngines();
  const engines=Object.entries(all).map(([id,e])=>({id,name:ENGINE_NAMES[id],...e,active:active.includes(id)})),voting=engines.filter(x=>x.active);
- const longs=voting.filter(x=>x.side==='LONG').length,shorts=voting.filter(x=>x.side==='SHORT').length,total=voting.length;
- const required=Math.max(3,Math.min(total,Number($('minAgreement').value)||3));let side='WAIT',agree=0;
- if(total>=3&&longs>=required&&longs>shorts){side='LONG';agree=longs}else if(total>=3&&shorts>=required&&shorts>longs){side='SHORT';agree=shorts}
- const agreeNames=voting.filter(x=>x.side===side&&side!=='WAIT').map(x=>x.name),conflicts=side==='WAIT'?0:voting.filter(x=>x.side!=='WAIT'&&x.side!==side).length;
- const a=atr(k5),entry=price||k5.at(-1).close,dist=Math.max(a*1.5,entry*.002),stop=side==='LONG'?entry-dist:side==='SHORT'?entry+dist:null,risk=side==='WAIT'?0:Math.abs(entry-stop);
+ const longs=voting.filter(x=>x.side==='LONG').length,shorts=voting.filter(x=>x.side==='SHORT').length,waits=voting.filter(x=>x.side==='WAIT').length,total=voting.length;
+ const required=Math.max(3,Math.min(6,Number($('minAgreement').value)||3));
+ const voteDirection=longs>shorts?'LONG':shorts>longs?'SHORT':'NONE',agree=Math.max(longs,shorts);
+ let side='WAIT',decisionReason='';
+ if(total<3)decisionReason='کمتر از ۳ موتور فعال است؛ طبق قانون ایمنی فقط WAIT مجاز است.';
+ else if(longs>=required&&longs>shorts){side='LONG';decisionReason=longs+' موتور از '+total+' موتور فعال رأی LONG داده‌اند و حداقل توافق برقرار است.'}
+ else if(shorts>=required&&shorts>longs){side='SHORT';decisionReason=shorts+' موتور از '+total+' موتور فعال رأی SHORT داده‌اند و حداقل توافق برقرار است.'}
+ else if(longs===shorts&&longs>0)decisionReason='تعارض جهت: تعداد رأی LONG و SHORT برابر است؛ ورود صادر نمی‌شود.';
+ else if(agree>0)decisionReason='فقط '+agree+' رأی '+voteDirection+' از '+total+' موتور فعال؛ حداقل '+required+' رأی هم‌جهت لازم است.';
+ else decisionReason='هیچ موتور فعالی رأی جهت‌دار نداده است؛ دلایل WAIT در گزارش موتورها آمده است.';
+ const agreeNames=voting.filter(x=>x.side===voteDirection&&voteDirection!=='NONE').map(x=>x.name);
+ const waitReasons=voting.filter(x=>x.side==='WAIT').map(x=>x.name+': '+x.reason);
+ const conflicts=Math.min(longs,shorts);
+ const av=atr(k5),entry=price||k5.at(-1).close,dist=Math.max(av*1.5,entry*.002),stop=side==='LONG'?entry-dist:side==='SHORT'?entry+dist:null,risk=side==='WAIT'?0:Math.abs(entry-stop);
  const trend=all.TREND;
- return {symbol,side,agree,total,required,engines,agreeNames,conflicts,entry,stop,tp1:side==='LONG'?entry+risk:side==='SHORT'?entry-risk:null,tp2:side==='LONG'?entry+2*risk:side==='SHORT'?entry-2*risk:null,tp3:side==='LONG'?entry+3*risk:side==='SHORT'?entry-3*risk:null,price,bias4h:trend.bias4h,bias1h:trend.bias1h,trend,candleTime:k5.at(-1).time,confidence:side==='WAIT'?0:Math.max(0,Math.round(agree/total*100-conflicts*8))}
+ return {symbol,side,agree,total,required,engines,agreeNames,conflicts,longs,shorts,waits,voteDirection,decisionReason,waitReasons,entry,stop,tp1:side==='LONG'?entry+risk:side==='SHORT'?entry-risk:null,tp2:side==='LONG'?entry+2*risk:side==='SHORT'?entry-2*risk:null,tp3:side==='LONG'?entry+3*risk:side==='SHORT'?entry-3*risk:null,price,bias4h:trend.bias4h,bias1h:trend.bias1h,trend,candleTime:k5.at(-1).time,confidence:side==='WAIT'?0:Math.max(0,Math.round(agree/total*100-conflicts*8))}
 }
 function signalRow(s){
  const cls=s.side==='LONG'?'long':s.side==='SHORT'?'short':'wait';
- return `<tr><td>${esc(s.symbol)}</td><td class="${cls}">${s.side}</td><td>${s.agree}/${s.total} (نیاز ${s.required})</td><td>${esc(s.agreeNames.join(' + ')||'—')}</td><td>${fmt(s.price)}</td><td>${fmt(s.entry)}</td><td>${fmt(s.stop)}</td><td>${fmt(s.tp1)}</td><td>${fmt(s.tp2)}</td><td>${fmt(s.tp3)}</td><td>${s.trend?.overallStrength??0}/100</td><td><button onclick="showDetails('${esc(s.symbol)}')">جزئیات</button></td></tr>`
+ const votes='L '+s.longs+' / S '+s.shorts+' / W '+s.waits;
+ return `<tr><td>${esc(s.symbol)}</td><td class="${cls}">${s.side}</td><td>${s.agree}/${s.total} (نیاز ${s.required})</td><td>${votes}</td><td>${esc(s.agreeNames.join(' + ')||'—')}</td><td>${fmt(s.price)}</td><td>${fmt(s.entry)}</td><td>${fmt(s.stop)}</td><td>${fmt(s.tp1)}</td><td>${fmt(s.tp2)}</td><td>${fmt(s.tp3)}</td><td>${s.trend?.overallStrength??0}/100</td><td><button onclick="showDetails('${esc(s.symbol)}')">جزئیات</button></td></tr>`
 }
 async function scanMarket(){
  if(state.busy)return;state.busy=true;state.candleAudit=[];state.scanAudit={requested:0,success:0,failed:0,candleSuccess:0,candleFailed:0,started:Date.now()};
@@ -259,7 +271,7 @@ async function scanMarket(){
  const progress=m=>{$('progress').textContent=$('dashProgress').textContent=m};
  try{
   if(!state.contracts.length||!state.tickers.length){if(!await testConnection())throw Error('اتصال برقرار نشد')}
-  const active=selectedEngines();if(active.length<3)throw Error('برای سیگنال حداقل سه موتور را فعال کنید');
+  const active=selectedEngines();if(active.length===0)throw Error('حداقل یک موتور را انتخاب کنید');
   const universe=state.contracts.filter(isUsdt).map(c=>{const symbol=symbolOf(c),t=state.tickerMap.get(symbol);return t?{symbol,last:t.last,vol:t.vol}:null}).filter(Boolean).sort((a,b)=>b.vol-a.vol);
   const limit=Math.max(3,Math.min(30,parseInt($('scanLimit').value)||15)),picks=universe.slice(0,limit),out=[];state.scanAudit.requested=picks.length;
   for(let i=0;i<picks.length;i++){
@@ -269,8 +281,8 @@ async function scanMarket(){
    const audits=state.candleAudit.slice(before);state.scanAudit.candleSuccess+=audits.filter(x=>x.ok).length;state.scanAudit.candleFailed+=audits.filter(x=>!x.ok).length;renderScanDiagnostics();await new Promise(r=>setTimeout(r,150))
   }
   state.signals=out.sort((a,b)=>b.agree-a.agree||b.confidence-a.confidence);const confirmed=state.signals.filter(x=>x.side!=='WAIT');
-  $('scanRows').innerHTML=state.signals.length?state.signals.map(signalRow).join(''):'<tr><td colspan="12">داده کافی دریافت نشد.</td></tr>';
-  $('dashRows').innerHTML=confirmed.length?confirmed.slice(0,10).map(s=>`<tr><td>${esc(s.symbol)}</td><td class="${s.side==='LONG'?'long':'short'}">${s.side}</td><td>${s.agree}/${s.total}</td><td>${esc(s.agreeNames.join(' + '))}</td><td>${fmt(s.entry)}</td><td>${fmt(s.stop)}</td><td>${fmt(s.tp1)}</td><td>${fmt(s.tp2)}</td><td>${fmt(s.tp3)}</td><td>${s.trend.overallStrength}/100</td></tr>`).join(''):'<tr><td colspan="10">سیگنال جهت‌دار با حداقل سه رأی پیدا نشد.</td></tr>';
+  $('scanRows').innerHTML=state.signals.length?state.signals.map(signalRow).join(''):'<tr><td colspan="13">داده کافی دریافت نشد.</td></tr>';
+  $('dashRows').innerHTML=confirmed.length?confirmed.slice(0,10).map(s=>`<tr><td>${esc(s.symbol)}</td><td class="${s.side==='LONG'?'long':'short'}">${s.side}</td><td>${s.agree}/${s.total}</td><td>L ${s.longs} / S ${s.shorts} / W ${s.waits}</td><td>${esc(s.agreeNames.join(' + '))}</td><td>${fmt(s.entry)}</td><td>${fmt(s.stop)}</td><td>${fmt(s.tp1)}</td><td>${fmt(s.tp2)}</td><td>${fmt(s.tp3)}</td><td>${s.trend.overallStrength}/100</td></tr>`).join(''):'<tr><td colspan="11">سیگنال جهت‌دار با حداقل سه رأی پیدا نشد.</td></tr>';
   $('signalCount').textContent=confirmed.length;$('lastScan').textContent=new Date().toLocaleTimeString('fa-IR');
   progress(`پایان اسکن | نمادها: ${picks.length} | موفق: ${out.length} | خطا: ${state.scanAudit.failed} | سیگنال: ${confirmed.length} | موتور فعال: ${active.length}`);
   $('diagnosticText').textContent=progress.textContent
@@ -280,10 +292,10 @@ async function scanMarket(){
 function showDetails(symbol){
  const s=state.signals.find(x=>x.symbol===symbol);if(!s)return;state.selected=symbol;$('chartSymbol').value=symbol;
  $('signalSummary').innerHTML=`<div class="kv">
- <div>نماد / جهت<b>${esc(s.symbol)} / ${s.side}</b></div><div>توافق<b>${s.agree}/${s.total} (حداقل ${s.required})</b></div><div>موتورهای موافق<b>${esc(s.agreeNames.join(' + ')||'ندارد')}</b></div>
+ <div>نماد / جهت<b>${esc(s.symbol)} / ${s.side}</b></div><div>رأی غالب<b>${s.agree}/${s.total} (حداقل ${s.required})</b></div><div>تفکیک رأی‌ها<b>L ${s.longs} / S ${s.shorts} / W ${s.waits}</b></div><div>موتورهای موافق<b>${esc(s.agreeNames.join(' + ')||'ندارد')}</b></div>
  <div>ورود<b>${fmt(s.entry)}</b></div><div>حدضرر<b>${fmt(s.stop)}</b></div><div>اهداف<b>${fmt(s.tp1)} | ${fmt(s.tp2)} | ${fmt(s.tp3)}</b></div></div>
  <p class="muted small">روند ۴H: ${s.trend.bias4h} (${s.trend.strength4h}/100) | روند ۱H: ${s.trend.bias1h} (${s.trend.strength1h}/100) | روند ۱۵M: ${s.trend.bias15m} (${s.trend.strength15m}/100)</p>
- <p class="muted small">قدرت کلی روند: <b>${s.trend.overallStrength}/100</b> | هم‌جهتی سه تایم‌فریم: ${s.trend.trendAligned?'بله':'خیر'} | موتور مخالف: ${s.conflicts} | توافق: ${s.confidence}%</p>
+ <p class="muted small">قدرت کلی روند: <b>${s.trend.overallStrength}/100</b> | هم‌جهتی سه تایم‌فریم: ${s.trend.trendAligned?'بله':'خیر'} | موتور مخالف: ${s.conflicts} | شاخص هم‌سویی: ${s.confidence}%</p><p class="muted small">${esc(s.decisionReason)}</p>
  <p class="muted small">قدرت روند شاخص فنی مبتنی بر فاصله قیمت از EMA34، شیب EMA و مومنتوم نسبت به ATR است؛ احتمال برد نیست. درصد توافق موتورها نیز احتمال سود نیست.</p>`;
  $('engineDetails').innerHTML=s.engines.map(e=>`<div class="engine"><h4>${esc(e.name)} — <span class="${e.side==='LONG'?'long':e.side==='SHORT'?'short':'wait'}">${e.side}</span></h4><div class="muted small">${e.active?'فعال در رأی‌گیری':'غیرفعال؛ فقط جهت اطلاع'}</div><div>${esc(e.reason)}</div>
  ${e.volumeRatio?`<div class="muted small">نسبت حجم: ${fmt(e.volumeRatio,2)} برابر</div>`:''}${e.delta!==undefined?`<div class="muted small">شاخص حجم جهت‌دار: ${fmt(e.delta,2)}</div>`:''}
