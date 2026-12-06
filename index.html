@@ -1308,6 +1308,7 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
 
  return {
   symbol,status,
+  consensusDirection:direction,
   direction:status==="WAIT"?"WAIT":direction,
   price,
   signalPrice:price,
@@ -1940,7 +1941,7 @@ function renderResults(){
 
  body.innerHTML=results.map((r,i)=>{
   const familyText=Object.entries(r.families)
-   .map(([k,v])=>k+":"+v.direction)
+   .map(([k,v])=>k==="ENTRY"?"ENTRY (فقط تأیید ورود):"+v.direction:k+":"+v.direction)
    .join(" | ");
 
   const l=r.levels;
@@ -1960,7 +1961,7 @@ function renderResults(){
   <td>${fmt(l.tp1)}</td>
   <td>${fmt(l.tp2)}</td>
   <td>${fmt(l.tp3)}</td>
-  <td>${r.strength}/100</td>
+  <td>${r.consensusDirection==="WAIT"?"—":r.strength+"/100"}</td>
   <td class="reason">${escapeHTML(r.reason)}</td>
   <td class="reason">${escapeHTML(r.confirm.reason)}</td>
   <td><button class="btn" onclick="showSymbol(${i})">جزئیات</button></td>
@@ -2008,7 +2009,7 @@ function showDetails(r){
  html+=`<div class="cardrow"><b>قیمت لحظه‌ای بازار</b><span>${fmt(r.signalPrice)}</span></div>`;
  html+=`<div class="cardrow"><b>قیمت ورود پیشنهادی از کندل بسته‌شده</b><span>${fmt(r.suggestedEntry)}</span></div>`;
  html+=`<div class="cardrow"><b>فاصله قیمت لحظه‌ای تا ورود پیشنهادی</b><span>${fmt(r.entryGapPct,3)}%</span></div>`;
- html+=`<div class="cardrow"><b>قدرت روند</b><span>${r.strength}/100 | حداقل لازم: ${r.requiredStrength||MIN_TREND_STRENGTH}</span></div>`;
+ html+=`<div class="cardrow"><b>قدرت روند</b><span>${r.consensusDirection==="WAIT"?"قابل محاسبه نیست؛ جهت توافق‌شده وجود ندارد":r.strength+"/100"} | حداقل لازم: ${r.requiredStrength||MIN_TREND_STRENGTH}</span></div>`;
  html+=`<div class="cardrow"><b>قدرت ورود</b><span>${r.entryStrength}/100</span></div>`;
 
  html+=`<div class="cardrow"><b>توافق خانواده‌های مستقل</b><span>${r.familyCount} از ${r.activeFamilyCount} خانواده فعال | حداقل لازم: ${r.requiredFamilies}</span></div>`;
