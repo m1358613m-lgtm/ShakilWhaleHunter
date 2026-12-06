@@ -506,11 +506,12 @@ function candleFresh(c,tf){
 }
 
 async function getKlines(symbol,tf,count=140){
+ const requestedCount=Math.max(30,Math.min(500,Math.floor(Number(count)||140)));
  const now=Math.floor(Date.now()/1000);
  const seconds=Math.floor(TF[tf].ms/1000);
 
  const url=API_BASE+"/kline/"+encodeURIComponent(symbol)+
-  "?interval="+tf+"&start="+(now-seconds*count)+"&end="+now;
+  "?interval="+tf+"&start="+(now-seconds*requestedCount)+"&end="+now;
 
  const raw=await api(url);
  const all=normalizeKlines(raw);
@@ -527,7 +528,7 @@ async function getKlines(symbol,tf,count=140){
   throw new Error("داده بسته‌شده کهنه "+tf+" برای "+symbol+"؛ عمر پس از بسته‌شدن: "+age+" ثانیه");
  }
 
- return candles.slice(-120);
+ return candles.slice(-requestedCount);
 }
 
 async function mapLimit(items,limit,fn){
@@ -1552,23 +1553,45 @@ function processOneTrackerCandle(r,c){
 function updateTrackerRecord(r,candles,livePrice){
  if(r.status!=="ACTIVE")return;
 
+ const interval=TF.Min5.ms;
+ const hasHistory=Array.isArray(candles)&&candles.length>0;
+ const pending=hasHistory?
+  candles.filter(c=>c.time>r.lastProcessedCandle).sort((a,b)=>a.time-b.time):[];
+
+ let previousTime=r.lastProcessedCandle;
+
+ for(const c of pending){
+  if(previousTime&&c.time-previousTime>interval*1.5){
+   r.status="UNVERIFIED";
+   r.closedAt=Date.now();
+   r.current=Number(livePrice)||Number(r.current)||r.entry;
+   r.reason="شکاف در تاریخچه کندل‌های ۵ دقیقه‌ای؛ لمس حد ضرر یا اهداف در بازه مفقود قابل تأیید نیست.";
+   return;
+  }
+  previousTime=c.time;
+ }
+
  if(Date.now()-r.createdAt>TRACKER_MAX_AGE){
   const exit=Number(livePrice)||Number(r.current)||r.entry;
+
+  if(!hasHistory){
+   r.status="UNVERIFIED";
+   r.closedAt=Date.now();
+   r.current=exit;
+   r.reason="سیگنال بیش از ۲۴ ساعت عمر دارد اما تاریخچه کندل کافی برای تعیین نتیجه در دسترس نیست.";
+   return;
+  }
 
   r.status="EXPIRED";
   r.closedAt=Date.now();
   r.realizedPct=netReturnPct(r,exit);
   r.current=exit;
-  r.reason="اعتبار زمانی سیگنال پس از ۲۴ ساعت پایان یافت.";
+  r.reason="اعتبار زمانی سیگنال پس از ۲۴ ساعت پایان یافت؛ تاریخچه در دسترس بررسی شد.";
 
   return;
  }
 
- if(Array.isArray(candles)){
-  const pending=candles
-   .filter(c=>c.time>r.lastProcessedCandle)
-   .sort((a,b)=>a.time-b.time);
-
+ if(hasHistory){
   for(const c of pending){
    if(r.status!=="ACTIVE")break;
 
@@ -1601,7 +1624,7 @@ async function updateTrackerFromResults(){
  const missing=active.filter(x=>!resultMap.has(x.symbol));
 
  const extra=await mapLimit(missing,2,async r=>{
-  const candles=await getKlines(r.symbol,"Min5",140);
+  const candles=await getKlines(r.symbol,"Min5",320);
 
   return {
    symbol:r.symbol,
@@ -1655,10 +1678,12 @@ function renderTracker(){
  ).length;
 
  const losses=trackedSignals.filter(x=>x.status==="SL").length;
- const ambiguous=trackedSignals.filter(x=>x.status==="AMBIGUOUS").length;
+ const ambiguous=trackedSignals.filter(x=>
+  ["AMBIGUOUS","UNVERIFIED"].includes(x.status)
+ ).length;
 
  const completed=trackedSignals.filter(x=>
-  ["TP1","TP2","TP3","SL","EXPIRED","AMBIGUOUS"].includes(x.status)
+  ["TP1","TP2","TP3","SL","EXPIRED","AMBIGUOUS","UNVERIFIED"].includes(x.status)
  );
 
  const net=completed.reduce((sum,x)=>
@@ -1685,7 +1710,7 @@ function renderTracker(){
   if(["TP1","TP2","TP3"].includes(r.status))cls="tracker-tp";
   if(r.status==="SL")cls="tracker-sl";
   if(r.status==="EXPIRED")cls="tracker-expired";
-  if(r.status==="AMBIGUOUS")cls="tracker-ambiguous";
+  if(r.status==="AMBIGUOUS"||r.status==="UNVERIFIED")cls="tracker-ambiguous";
 
   const ret=r.status==="ACTIVE"?
    netReturnPct(r,r.current):
