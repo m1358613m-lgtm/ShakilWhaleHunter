@@ -818,31 +818,57 @@ function engineScalp(c5,c15){
  const a=ind(c5);
  const b=ind(c15);
 
- if(!a.ema9||!a.ema20||!b.ema20){
-  return vote("WAIT","اطلاعات EMA کافی نیست",0,{});
+ if(!a.ema9||!a.ema20||!b.ema20||c5.length<4){
+  return vote("WAIT","اطلاعات EMA یا کندل کافی نیست",0,{
+   candleCount5m:c5.length,
+   emaReady:!!(a.ema9&&a.ema20&&b.ema20)
+  });
  }
 
  const momentum=a.close-a.candles.at(-4).close;
  const momentumPct=momentum/Math.max(a.close,1e-12)*100;
  const emaGapPct=(a.ema9-a.ema20)/Math.max(a.close,1e-12)*100;
 
- const up=a.ema9>a.ema20&&momentum>0&&b.close>b.ema20;
- const down=a.ema9<a.ema20&&momentum<0&&b.close<b.ema20;
+ const emaBull=a.ema9>a.ema20;
+ const emaBear=a.ema9<a.ema20;
+ const momentumBull=momentum>0;
+ const momentumBear=momentum<0;
+ const price15Bull=b.close>b.ema20;
+ const price15Bear=b.close<b.ema20;
+
+ const up=emaBull&&momentumBull&&price15Bull;
+ const down=emaBear&&momentumBear&&price15Bear;
 
  const metrics={
   ema9:a.ema9,ema20:a.ema20,emaGapPct,momentum,momentumPct,
-  close5m:a.close,close15m:b.close,ema20_15m:b.ema20,rsi5m:a.rsi
+  close5m:a.close,close15m:b.close,ema20_15m:b.ema20,rsi5m:a.rsi,
+  emaBull,emaBear,momentumBull,momentumBear,price15Bull,price15Bear,
+  emaCondition:emaBull?"LONG":emaBear?"SHORT":"WAIT",
+  momentumCondition:momentumBull?"LONG":momentumBear?"SHORT":"WAIT",
+  fifteenMinuteCondition:price15Bull?"LONG":price15Bear?"SHORT":"WAIT",
+  conditionsPassed:(emaBull&&momentumBull&&price15Bull)||(emaBear&&momentumBear&&price15Bear)?3:
+   Number(emaBull||emaBear)+Number(momentumBull||momentumBear)+Number(price15Bull||price15Bear),
+  conditionsRequired:3,
+  momentumLookbackCandles:3
  };
 
  if(up){
-  return vote("LONG","EMA9 بالای EMA20 و مومنتوم ۵ دقیقه هم‌جهت با ۱۵ دقیقه",70,metrics);
+  return vote("LONG","هر سه شرط ورود: EMA صعودی، مومنتوم مثبت و قیمت ۱۵ دقیقه بالای EMA20 تأیید شدند",70,metrics);
  }
 
  if(down){
-  return vote("SHORT","EMA9 زیر EMA20 و مومنتوم ۵ دقیقه هم‌جهت با ۱۵ دقیقه",70,metrics);
+  return vote("SHORT","هر سه شرط ورود: EMA نزولی، مومنتوم منفی و قیمت ۱۵ دقیقه زیر EMA20 تأیید شدند",70,metrics);
  }
 
- return vote("WAIT","هم‌ترازی EMA9/20 و مومنتوم ۵ دقیقه با روند ۱۵ دقیقه کامل نیست",0,metrics);
+ const failed=[];
+ if(!emaBull&&!emaBear)failed.push("EMA9 و EMA20 هم‌جهت نیستند");
+ if(!momentumBull&&!momentumBear)failed.push("مومنتوم سه کندل اخیر خنثی است");
+ if(!price15Bull&&!price15Bear)failed.push("قیمت ۱۵ دقیقه روی EMA20 قرار دارد");
+ if((emaBull||emaBear)&&(momentumBull||momentumBear)&&(price15Bull||price15Bear)){
+  const dirs=[emaBull?"LONG":emaBear?"SHORT":"WAIT",momentumBull?"LONG":momentumBear?"SHORT":"WAIT",price15Bull?"LONG":price15Bear?"SHORT":"WAIT"];
+  if(new Set(dirs.filter(x=>x!=="WAIT")).size>1)failed.push("جهت سه شرط با یکدیگر ناسازگار است");
+ }
+ return vote("WAIT",failed.join("؛ ")||"سه شرط ورود هم‌زمان برقرار نیست",0,metrics);
 }
 
 /* FAMILY CONSENSUS */
@@ -932,24 +958,28 @@ function entryStrengthScore(scalp,confirm){
 
 /* ENTRY CONFIRMATION */
 function entryConfirmation(direction,c5,trendAligned,strength,minStrength,scalpVote){
- if(!trendAligned){
-  return {ok:false,reason:"روند چندتایم‌فریمی با جهت موردنظر هم‌راستا نیست"};
- }
-
- if(strength<minStrength){
-  return {ok:false,reason:"قدرت روند کمتر از حداقل اجباری "+minStrength+" است"};
- }
-
- if(!scalpVote||scalpVote.direction!==direction){
-  return {
-   ok:false,
-   reason:"Precision Scalper جهت ورود را تأیید نکرده است.",
-   scalpDirection:scalpVote?.direction||"OFF"
-  };
- }
+ const scalpDirection=scalpVote?.direction||"OFF";
+ const scalpMetrics=scalpVote?.metrics||{};
+ const baseMetrics={
+  scalpDirection,
+  scalpReason:scalpVote?.reason||"موتور ورود در دسترس نیست",
+  scalpEma9:scalpMetrics.ema9,
+  scalpEma20:scalpMetrics.ema20,
+  scalpEmaGapPct:scalpMetrics.emaGapPct,
+  momentum:scalpMetrics.momentum,
+  momentumPct:scalpMetrics.momentumPct,
+  close15m:scalpMetrics.close15m,
+  ema20_15m:scalpMetrics.ema20_15m,
+  emaBull:scalpMetrics.emaBull,
+  momentumBull:scalpMetrics.momentumBull,
+  price15Bull:scalpMetrics.price15Bull,
+  emaBear:scalpMetrics.emaBear,
+  momentumBear:scalpMetrics.momentumBear,
+  price15Bear:scalpMetrics.price15Bear
+ };
 
  if(c5.length<30){
-  return {ok:false,reason:"تعداد کندل ۵ دقیقه کافی نیست"};
+  return {ok:false,reason:"تعداد کندل ۵ دقیقه کافی نیست",...baseMetrics};
  }
 
  const last=c5.at(-1);
@@ -957,42 +987,76 @@ function entryConfirmation(direction,c5,trendAligned,strength,minStrength,scalpV
  const a=atr(c5);
 
  if(!a){
-  return {ok:false,reason:"ATR معتبر نیست"};
+  return {ok:false,reason:"ATR معتبر نیست",...baseMetrics};
  }
 
  const body=Math.abs(last.close-last.open);
  const ratio=body/a;
  const e20=ema(c5.map(x=>x.close),20).at(-1);
-
  const high=Math.max(...prior.map(x=>x.high));
  const low=Math.min(...prior.map(x=>x.low));
 
  let trigger=false,breakout=false,pullback=false;
+ let candleDirection="WAIT",aboveEma20=false,belowEma20=false;
 
  if(direction==="LONG"){
   breakout=last.close>high;
   pullback=last.low<=e20&&last.close>e20;
-  trigger=last.close>last.open&&last.close>e20&&(breakout||pullback);
- }else{
+  aboveEma20=last.close>e20;
+  candleDirection=last.close>last.open?"LONG":last.close<last.open?"SHORT":"WAIT";
+  trigger=candleDirection==="LONG"&&aboveEma20&&(breakout||pullback);
+ }else if(direction==="SHORT"){
   breakout=last.close<low;
   pullback=last.high>=e20&&last.close<e20;
-  trigger=last.close<last.open&&last.close<e20&&(breakout||pullback);
+  belowEma20=last.close<e20;
+  candleDirection=last.close<last.open?"SHORT":last.close>last.open?"LONG":"WAIT";
+  trigger=candleDirection==="SHORT"&&belowEma20&&(breakout||pullback);
  }
 
  const metrics={
+  ...baseMetrics,
   body,atr:a,ratio,ema20:e20,priorHigh:high,priorLow:low,
   breakout,pullback,trigger,requiredBodyATR:.25,
-  scalpDirection:scalpVote.direction
+  candleOpen:last.open,candleClose:last.close,candleHigh:last.high,candleLow:last.low,
+  candleDirection,aboveEma20,belowEma20,
+  bodyPass:ratio>=.25,
+  trendAligned,strength,minStrength,
+  scalpDirection
  };
+
+ if(!trendAligned){
+  return {ok:false,reason:"روند چندتایم‌فریمی با جهت موردنظر هم‌راستا نیست",...metrics};
+ }
+
+ if(strength<minStrength){
+  return {ok:false,reason:"قدرت روند کمتر از حداقل اجباری "+minStrength+" است",...metrics};
+ }
+
+ if(scalpDirection!==direction){
+  return {
+   ok:false,
+   reason:"Precision Scalper جهت "+direction+" را تأیید نکرده است؛ "+(scalpVote?.reason||"شرط‌های ورود کامل نیستند"),
+   ...metrics
+  };
+ }
 
  if(ratio<.25){
   return {ok:false,reason:"بدنه کندل بسته‌شده کمتر از ۰٫۲۵ ATR است",...metrics};
  }
 
  if(!trigger){
+  const why=[];
+  if(direction==="LONG"){
+   if(!aboveEma20)why.push("بسته‌شدن زیر EMA20");
+   if(candleDirection!=="LONG")why.push("کندل صعودی نیست");
+  }else{
+   if(!belowEma20)why.push("بسته‌شدن بالای EMA20");
+   if(candleDirection!=="SHORT")why.push("کندل نزولی نیست");
+  }
+  if(!breakout&&!pullback)why.push("نه شکست معتبر رخ داده و نه پولبک EMA20");
   return {
    ok:false,
-   reason:"شکست یا پولبک معتبر در کندل بسته‌شده ۵ دقیقه دیده نشد",
+   reason:"ماشه ورود ۵ دقیقه‌ای کامل نیست: "+why.join("؛ "),
    ...metrics
   };
  }
@@ -1902,14 +1966,27 @@ function showDetails(r){
 
  html+=`<div class="cardrow"><b>نتیجه</b><span class="${r.confirm.ok?"good":"warn"}">${escapeHTML(r.confirm.reason)}</span></div>`;
 
- if(r.confirm.ratio!==undefined){
+ if(r.confirm){
   html+=`<div>
+  ${metric("رأی Precision Scalper",r.confirm.scalpDirection||"—")}
+  ${metric("علت رأی SCALP",r.confirm.scalpReason||"—")}
+  ${metric("EMA9",r.confirm.scalpEma9)}
+  ${metric("EMA20 موتور SCALP",r.confirm.scalpEma20)}
+  ${metric("شرط EMA",r.confirm.emaBull?"LONG":r.confirm.emaBear?"SHORT":"WAIT")}
+  ${metric("شرط مومنتوم",r.confirm.momentumBull?"LONG":r.confirm.momentumBear?"SHORT":"WAIT")}
+  ${metric("شرط ۱۵ دقیقه",r.confirm.price15Bull?"LONG":r.confirm.price15Bear?"SHORT":"WAIT")}
+  ${metric("مومنتوم (%)",r.confirm.momentumPct,4)}
+  ${metric("قیمت ۱۵ دقیقه",r.confirm.close15m)}
+  ${metric("EMA20 پانزده دقیقه",r.confirm.ema20_15m)}
   ${metric("Body/ATR",r.confirm.ratio,3)}
+  ${metric("حداقل Body/ATR",r.confirm.requiredBodyATR,2)}
   ${metric("ATR",r.confirm.atr)}
-  ${metric("EMA20",r.confirm.ema20)}
+  ${metric("EMA20 ماشه ۵ دقیقه",r.confirm.ema20)}
+  ${metric("جهت کندل ۵ دقیقه",r.confirm.candleDirection||"—")}
   ${metric("شکست سقف/کف",r.confirm.breakout?"بله":"خیر")}
   ${metric("پولبک EMA",r.confirm.pullback?"بله":"خیر")}
-  ${metric("جهت SCALP",r.confirm.scalpDirection||"—")}
+  ${metric("بدنه کافی",r.confirm.bodyPass?"بله":"خیر")}
+  ${metric("ماشه نهایی",r.confirm.trigger?"تأیید":"رد")}
   </div>`;
  }
 
