@@ -4,10 +4,17 @@ const fs = require("node:fs");
 const PAGE_URL = process.env.PAGES_URL || "https://m1358613m-lgtm.github.io/ShakilWhaleHunter/";
 const OUTPUT = "scheduled-status.json";
 
-function nextQuarterHour(date = new Date()) {
+function nextScheduledSlot(date = new Date()) {
+  const slots = [7, 22, 37, 52];
   const d = new Date(date);
   d.setUTCSeconds(0, 0);
-  d.setUTCMinutes(Math.ceil((d.getUTCMinutes() + 1) / 15) * 15);
+  const next = slots.find(minute => minute > d.getUTCMinutes());
+  if (next !== undefined) {
+    d.setUTCMinutes(next);
+  } else {
+    d.setUTCHours(d.getUTCHours() + 1);
+    d.setUTCMinutes(slots[0]);
+  }
   return d.toISOString();
 }
 
@@ -16,8 +23,8 @@ function nextQuarterHour(date = new Date()) {
   let browser;
   const report = {
     scannedAt: startedAt.toISOString(),
-    nextScheduledAt: nextQuarterHour(),
-    schedule: "*/15 * * * * (UTC)",
+    nextScheduledAt: nextScheduledSlot(),
+    schedule: "7,22,37,52 * * * * (UTC)",
     requestedSymbols: 15,
     status: "error",
     successfulSymbols: 0,
@@ -104,7 +111,7 @@ function nextQuarterHour(date = new Date()) {
 
     Object.assign(report, data);
     report.scannedAt = new Date().toISOString();
-    report.nextScheduledAt = nextQuarterHour();
+    report.nextScheduledAt = nextScheduledSlot();
     report.status = data.scanStatus.includes("پایان موفق") ? "success" : "error";
   } catch (error) {
     report.error = String(error?.stack || error);
