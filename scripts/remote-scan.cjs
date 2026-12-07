@@ -39,6 +39,10 @@ function nextQuarterHour(date = new Date()) {
       const t = document.querySelector("#connection")?.innerText || "";
       return t.includes("متصل") || t.includes("خطا") || t.includes("خطای");
     }, undefined, { timeout: 90000 });
+    await page.waitForFunction(() => {
+      const button = document.querySelector("#testConnection");
+      return button && !button.disabled;
+    }, undefined, { timeout: 30000 });
 
     await page.locator("#maxSymbols").fill("15");
     await page.locator("#minFamilies").selectOption("2");
