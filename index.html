@@ -2400,7 +2400,7 @@ function showPage(id){
 /* DETAILS AND ENGINE METRICS */
 function metric(label,value,d=5){
  return `<span class="metric">${escapeHTML(label)}: <b>${
-  typeof value==="number"?fmt(value,d):escapeHTML(value)
+  typeof value==="number"?fmtPrice(value):escapeHTML(value)
  }</b></span>`;
 }
 
@@ -2409,7 +2409,7 @@ function showDetails(r){
   `<div class="cardrow"><b>نماد / جهت</b><span class="${sideClass(r.status)}">${escapeHTML(r.symbol)} / ${escapeHTML(r.status)}</span></div>`;
 
  html+=`<div class="cardrow"><b>قیمت لحظه‌ای بازار</b><span>${fmtPrice(r.signalPrice,r.symbol)}</span></div>`;
- html+=`<div class="cardrow"><b>قیمت فعلی بازار (صرفاً اطلاع)</b><span>${fmt(r.signalPrice)}</span></div>`;
+ html+=`<div class="cardrow"><b>قیمت فعلی بازار (صرفاً اطلاع)</b><span>${fmtPrice(r.signalPrice,r.symbol)}</span></div>`;
  html+=`<div class="cardrow"><b>${hasLimitCandidate(r)?"قیمت Limit بالقوه (تشخیصی؛ هنوز سیگنال نیست)":"قیمت سفارش Limit پیشنهادی"}</b><span>${fmtPrice(r.levels?.entry??(hasLimitCandidate(r)?r.confirm.limitEntry:null),r.symbol)}</span></div>`;
  html+=`<div class="cardrow"><b>محدوده تقریبی ورود</b><span>${fmtPrice(r.entryZone?.low,r.symbol)} تا ${fmtPrice(r.entryZone?.high,r.symbol)}</span></div>`;
  html+=`<div class="cardrow"><b>فاصله بازار تا Limit</b><span>${fmt(r.entryGapPct,3)}%</span></div>`;
