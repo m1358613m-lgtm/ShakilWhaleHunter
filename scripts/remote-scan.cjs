@@ -20,10 +20,20 @@ function nextScheduledSlot(date = new Date()) {
 
 (async () => {
   const startedAt = new Date();
+  const eventName = process.env.GITHUB_EVENT_NAME || "unknown";
+  const triggerType = eventName === "schedule" ? "schedule" :
+    eventName === "workflow_dispatch" ? "manual" :
+    eventName === "push" ? "push" : "other";
   let browser;
   const report = {
+    runStartedAt: startedAt.toISOString(),
     scannedAt: startedAt.toISOString(),
-    nextScheduledAt: nextScheduledSlot(),
+    nextScheduledAt: nextScheduledSlot(startedAt),
+    triggerType,
+    eventName,
+    runId: process.env.GITHUB_RUN_ID || null,
+    runNumber: process.env.GITHUB_RUN_NUMBER || null,
+    runAttempt: process.env.GITHUB_RUN_ATTEMPT || null,
     schedule: "7,22,37,52 * * * * (UTC)",
     requestedSymbols: 15,
     status: "error",
@@ -111,7 +121,6 @@ function nextScheduledSlot(date = new Date()) {
 
     Object.assign(report, data);
     report.scannedAt = new Date().toISOString();
-    report.nextScheduledAt = nextScheduledSlot();
     report.status = data.scanStatus.includes("پایان موفق") ? "success" : "error";
   } catch (error) {
     report.error = String(error?.stack || error);
