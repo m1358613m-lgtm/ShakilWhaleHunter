@@ -2376,6 +2376,13 @@ function buildNearSignalCandidates(source=results){
   const trendAligned=trendDirection===direction;
   const strength=Number(r.strength)||0;
   const confirm=r.confirm||{};
+  const setupPrice=Number(r.signalPrice||r.price);
+  const setupReference=confirm.referenceLevel!=null&&Number.isFinite(Number(confirm.referenceLevel))
+   ?Number(confirm.referenceLevel)
+   :confirm.ema20!=null&&Number.isFinite(Number(confirm.ema20))?Number(confirm.ema20):NaN;
+  const setupATR=Number(confirm.atr);
+  const distanceToSetupATR=Number.isFinite(setupPrice)&&setupPrice>0&&Number.isFinite(setupReference)&&Number.isFinite(setupATR)&&setupATR>0
+   ?Math.abs(setupPrice-setupReference)/setupATR:null;
   const familyScore=r.familyCount>=3?20:14;
   const trendScore=trendAligned?25:0;
   const strengthScore=Math.round(Math.min(25,(strength/minStrength)*25));
@@ -2412,9 +2419,11 @@ function buildNearSignalCandidates(source=results){
    proximityScore,
    priority:proximityScore,
    missedLimit,
+   distanceToSetupATR,
    blockers:blockers.join("؛ ")||"در انتظار تأیید نهایی"
   };
- }).filter(candidate=>!candidate.missedLimit)
+ }).filter(candidate=>!candidate.missedLimit&&
+  (candidate.distanceToSetupATR==null||candidate.distanceToSetupATR<=1))
  .sort((a,b)=>b.proximityScore-a.proximityScore||b.strength-a.strength);
 }
 
