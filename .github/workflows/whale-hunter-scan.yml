@@ -22,12 +22,13 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout workflow branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: "24"
+          package-manager-cache: false
 
       - name: Install browser automation
         run: |
@@ -41,7 +42,7 @@ jobs:
 
       - name: Publish latest scan report to Pages branch
         if: always()
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: data-quality-fix
           path: pages
