@@ -217,6 +217,15 @@ MFE بیشترین حرکت مساعد و MAE بیشترین حرکت نامسا
 </p>
 </div>
 <div class="panel">
+<h2>ارزیابی مستقل موتورها | افق ۱۵ دقیقه</h2>
+<p class="small">هر رأی جهت‌دار LONG/SHORT هر موتور، در پایان کندل بسته‌شده ۵ دقیقه‌ای ثبت می‌شود و پس از ۳ کندل بسته‌شده ارزیابی می‌گردد. بازده با کارمزد رفت‌وبرگشت کم می‌شود. این آمار صرفاً forward-test محلی است؛ رأی‌های خنثی در نمونه‌ها شمرده نمی‌شوند.</p>
+<div class="actions"><button class="btn" id="exportEngineScore">خروجی CSV موتورها</button></div>
+<div class="tablewrap"><table class="tracker-table">
+<thead><tr><th>موتور</th><th>نمونه معتبر</th><th>مثبت</th><th>درصد مثبت</th><th>میانگین خالص</th><th>میانگین MFE</th><th>میانگین MAE</th><th>در انتظار</th></tr></thead>
+<tbody id="engineScoreRows"><tr><td colspan="8">پس از ثبت و تکمیل نمونه‌ها، آمار نمایش داده می‌شود.</td></tr></tbody>
+</table></div>
+</div>
+<div class="panel">
 <h2>سوابق سیگنال‌ها</h2>
 <div class="tablewrap"><table class="tracker-table">
 <thead><tr>
@@ -277,6 +286,9 @@ const FEE_DEFAULT=.06;
 const REQUEST_TIMEOUT=40000;
 const RETRIES=1;
 const TRACKER_KEY="SHAKIL_WHALE_HUNTER_TRACKER_V2";
+const ENGINE_SCORE_KEY="SHAKIL_WHALE_HUNTER_ENGINE_SCORE_V1";
+const ENGINE_SCORE_MAX=1800;
+const ENGINE_SCORE_HORIZON=900000;
 const TRACKER_MAX_AGE=24*60*60*1000;
 const LATE_ENTRY_LIMIT=.30;
 const MIN_TREND_STRENGTH=60;
@@ -312,6 +324,7 @@ let results=[],autoTimer=null,autoRunning=false,scanning=false;
 let connectionTesting=false,diagnostics=[],lastScanAt=null,lastMarketData=[];
 let chartInstance=null;
 let trackedSignals=loadTrackedSignals();
+let engineRecords=loadEngineRecords();
 
 const $=id=>document.getElementById(id);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -1375,6 +1388,100 @@ async function getMarket(){
 }
 
 /* TRACKER */
+function loadEngineRecords(){
+ try{
+  const d=JSON.parse(localStorage.getItem(ENGINE_SCORE_KEY)||"[]");
+  return Array.isArray(d)?d.slice(0,ENGINE_SCORE_MAX):[];
+ }catch(e){return [];}
+}
+
+function saveEngineRecords(){
+ try{localStorage.setItem(ENGINE_SCORE_KEY,JSON.stringify(engineRecords));}
+ catch(e){log("خطای ذخیره ارزیابی موتورها: "+e.message);}
+}
+
+function engineRecordKey(symbol,candleTime,engine){
+ return symbol+"|"+candleTime+"|"+engine;
+}
+
+function updateEngineScorecard(scanResults){
+ for(const r of scanResults){
+  const candles=r.candles?.Min5;
+  if(!Array.isArray(candles)||!candles.length)continue;
+  const base=candles[candles.length-1];
+  const baseTime=Number(base.time),basePrice=Number(base.close);
+  if(!Number.isFinite(baseTime)||!Number.isFinite(basePrice)||basePrice<=0)continue;
+
+  for(const sample of engineRecords){
+   if(sample.status!=="PENDING"||sample.symbol!==r.symbol)continue;
+   const targetTime=sample.candleTime+ENGINE_SCORE_HORIZON;
+   const future=candles.filter(c=>Number(c.time)>sample.candleTime&&Number(c.time)>=targetTime);
+   if(!future.length)continue;
+   const end=future.sort((a,b)=>Number(a.time)-Number(b.time))[0];
+   const path=candles.filter(c=>Number(c.time)>sample.candleTime&&Number(c.time)<=Number(end.time))
+    .sort((a,b)=>Number(a.time)-Number(b.time));
+   let prev=sample.candleTime,gap=false;
+   for(const c of path){
+    if(Number(c.time)-prev>450000){gap=true;break;}
+    prev=Number(c.time);
+   }
+   if(gap||!path.length){
+    sample.status="UNVERIFIED";
+    sample.reason="شکاف در تاریخچه کندل‌های ۵ دقیقه‌ای";
+    continue;
+   }
+   const close=Number(end.close);
+   if(!Number.isFinite(close)||close<=0)continue;
+   const long=sample.direction==="LONG";
+   const gross=(long?(close-sample.basePrice):(sample.basePrice-close))/sample.basePrice*100;
+   sample.netReturnPct=gross-(Number(sample.feeRate)||0)*200;
+   sample.mfe=Math.max(0,...path.map(c=>long?(Number(c.high)-sample.basePrice)/sample.basePrice*100:(sample.basePrice-Number(c.low))/sample.basePrice*100).filter(Number.isFinite));
+   sample.mae=Math.max(0,...path.map(c=>long?(sample.basePrice-Number(c.low))/sample.basePrice*100:(Number(c.high)-sample.basePrice)/sample.basePrice*100).filter(Number.isFinite));
+   sample.status="COMPLETE";
+   sample.completedAt=Date.now();
+   sample.exitPrice=close;
+  }
+
+  for(const engine of Object.keys(ENGINE_NAMES)){
+   const v=r.votes?.[engine];
+   if(!v||!["LONG","SHORT"].includes(v.direction))continue;
+   const key=engineRecordKey(r.symbol,baseTime,engine);
+   if(engineRecords.some(x=>x.key===key))continue;
+   engineRecords.unshift({
+    key,symbol:r.symbol,engine,direction:v.direction,candleTime:baseTime,
+    basePrice,feeRate:(Number($("fee").value)||FEE_DEFAULT)/100,
+    status:"PENDING",createdAt:Date.now()
+   });
+  }
+ }
+ engineRecords=engineRecords.slice(0,ENGINE_SCORE_MAX);
+ saveEngineRecords();
+ renderEngineScorecard();
+}
+
+function renderEngineScorecard(){
+ const body=$("engineScoreRows");
+ if(!body)return;
+ body.innerHTML=Object.keys(ENGINE_NAMES).map(engine=>{
+  const rows=engineRecords.filter(x=>x.engine===engine);
+  const done=rows.filter(x=>x.status==="COMPLETE");
+  const wins=done.filter(x=>Number(x.netReturnPct)>0).length;
+  const avg=k=>done.length?done.reduce((a,x)=>a+(Number(x[k])||0),0)/done.length:null;
+  const pending=rows.filter(x=>x.status==="PENDING").length;
+  const rate=done.length?wins/done.length*100:null;
+  return "<tr><td>"+escapeHTML(ENGINE_NAMES[engine])+"</td><td>"+done.length+"</td><td>"+wins+"</td><td>"+(rate===null?"—":fmt(rate,1)+"%")+"</td><td>"+(avg("netReturnPct")===null?"—":fmt(avg("netReturnPct"),3)+"%")+"</td><td>"+(avg("mfe")===null?"—":fmt(avg("mfe"),3)+"%")+"</td><td>"+(avg("mae")===null?"—":fmt(avg("mae"),3)+"%")+"</td><td>"+pending+"</td></tr>";
+ }).join("");
+}
+
+function exportEngineScoreCSV(){
+ const rows=[["symbol","engine","direction","candleTime","basePrice","status","netReturnPct","MFE","MAE","exitPrice","reason"]];
+ for(const x of engineRecords)rows.push([x.symbol,x.engine,x.direction,new Date(x.candleTime).toISOString(),x.basePrice,x.status,x.netReturnPct??"",x.mfe??"",x.mae??"",x.exitPrice??"",x.reason??""]);
+ const csv=rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
+ const url=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));
+ const a=document.createElement("a");a.href=url;a.download="shakil_engine_forward_test.csv";a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
 function loadTrackedSignals(){
  try{
   const d=JSON.parse(localStorage.getItem(TRACKER_KEY)||"[]");
@@ -1667,6 +1774,7 @@ async function updateTrackerFromResults(){
   trackNewSignal(r);
  }
 
+ updateEngineScorecard(results);
  saveTrackedSignals();
  renderTracker();
 }
@@ -2438,7 +2546,8 @@ $("clearAll").onclick=()=>{
  document.querySelectorAll("#engineChecks input").forEach(x=>x.checked=false);
 };
 
-$("refreshTracker").onclick=renderTracker;
+$("refreshTracker").onclick=()=>{renderTracker();renderEngineScorecard();};
+$("exportEngineScore").onclick=exportEngineScoreCSV;
 $("exportTracker").onclick=exportTrackerCSV;
 $("clearTracker").onclick=clearTracker;
 
@@ -2456,6 +2565,7 @@ window.addEventListener("resize",()=>{
 /* STARTUP */
 log("SHAKIL WHALE HUNTER BALANCED EDITION آماده است.");
 renderTracker();
+renderEngineScorecard();
 testConnection();
 
 </script>
