@@ -2386,7 +2386,9 @@ function buildNearSignalCandidates(source=results){
   const familyScore=r.familyCount>=3?20:14;
   const trendScore=trendAligned?25:0;
   const strengthScore=Math.round(Math.min(25,(strength/minStrength)*25));
+  const candleAligned=!confirm.candleDirection||confirm.candleDirection===direction;
   const setupMissing=!(confirm.breakout||confirm.pullback)||
+   confirm.bodyPass===false||!candleAligned||
    (confirm.diagnosticReasons||[]).some(x=>x.includes("نه شکست معتبر")||x.includes("پولبک EMA20 تشکیل نشده"));
   const triggerScore=confirm.trigger?(confirm.limitReachable?30:0):0;
   let proximityScore=Math.min(100,familyScore+trendScore+strengthScore+triggerScore);
@@ -2401,7 +2403,7 @@ function buildNearSignalCandidates(source=results){
   if(missedLimit)proximityScore=Math.min(proximityScore,54);
   let stage="ضعیف؛ هنوز دور از تأیید";
   if(missedLimit)stage=limitReason.includes("عبور")?"ماشه از دست رفته؛ ورود را تعقیب نکن":"ماشه تشکیل شد؛ فاصله Limit زیاد است";
-  else if(setupMissing)stage=confirm.pullback?"پولبک تشکیل شده؛ منتظر کندل تأییدی":confirm.breakout?"شکست تشکیل شده؛ منتظر کندل تأییدی":"منتظر شکست معتبر/پولبک EMA20";
+  else if(setupMissing)stage=confirm.pullback?(!candleAligned?"پولبک تشکیل شده؛ منتظر کندل تأییدی هم‌جهت":confirm.bodyPass===false?"پولبک تشکیل شده؛ منتظر بدنه کندل قوی‌تر":"پولبک تشکیل شده؛ منتظر تأیید نهایی"):confirm.breakout?(!candleAligned?"شکست تشکیل شده؛ منتظر کندل تأییدی هم‌جهت":"شکست تشکیل شده؛ منتظر تأیید نهایی"):"منتظر شکست معتبر/پولبک EMA20";
   else if(!trendAligned)stage="ضعیف؛ نیازمند تأیید روند";
   else if(strength<minStrength)stage="روند هم‌جهت؛ قدرت ناکافی";
   else if(proximityScore>=80&&confirm.ok&&confirm.limitReachable&&confirm.bodyPass)stage="بسیار نزدیک به ورود";
