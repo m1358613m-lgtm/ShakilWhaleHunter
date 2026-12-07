@@ -221,7 +221,7 @@ main,.page,.panel{min-width:0;max-width:100%}
 <div class="stat"><strong id="remoteLastScan" style="font-size:15px">در انتظار اولین اجرا</strong><span>آخرین اسکن خودکار GitHub</span></div>
 <div class="stat"><strong id="remoteNextScan" style="font-size:15px">هر ۱۵ دقیقه</strong><span>نوبت برنامه‌ریزی‌شده بعدی</span></div>
 <div class="stat"><strong id="remoteCountdown" style="font-size:15px">—</strong><span>زمان باقی‌مانده تا نوبت بعد</span></div>
-<div class="stat"><strong id="remoteSummary" style="font-size:15px">هنوز گزارشی نیست</strong><span>نتیجه آخرین اجرای مستقل</span></div>
+<div class="stat"><strong id="remoteSummary" style="font-size:15px">هنوز گزارشی نیست</strong><span id="remoteTriggerLabel">نتیجه آخرین اجرای مستقل</span></div>
 </div>
 <div class="small" id="remoteErrorSummary" style="margin-top:8px">اسکن مستقل هر ۱۵ دقیقه اجرا می‌شود؛ حتی اگر این صفحه یا گوشی بسته باشد. زمان شروع GitHub Actions ممکن است چند دقیقه تأخیر داشته باشد.</div>
 </div>
@@ -2097,6 +2097,7 @@ function clearTracker(){
 const REMOTE_STATUS_URL="https://raw.githubusercontent.com/m1358613m-lgtm/ShakilWhaleHunter/data-quality-fix/scheduled-status.json";
 
 let remoteScheduleData=null;
+let hasLocalScan=false;
 
 function localDateTime(value){
  if(!value)return "—";
@@ -2111,24 +2112,41 @@ async function loadRemoteScheduleStatus(){
   const data=await response.json();
   remoteScheduleData=data;
   $("remoteLastScan").textContent=localDateTime(data.scannedAt);
+  const triggerType=data.triggerType||
+   (data.eventName==="schedule"?"schedule":data.eventName==="workflow_dispatch"?"manual":data.eventName==="push"?"push":"other");
+  const triggerLabel=triggerType==="schedule"?"آخرین اسکن زمان‌بندی‌شده GitHub":
+   triggerType==="manual"?"آخرین اسکن دستی GitHub":
+   triggerType==="push"?"آخرین اجرای ناشی از تغییر کد GitHub":"آخرین اجرای مستقل GitHub";
+  const triggerEl=$("remoteTriggerLabel");
+  if(triggerEl)triggerEl.textContent=triggerLabel;
   const nextMs=data.nextScheduledAt?new Date(data.nextScheduledAt).getTime():NaN;
-  const stale=Number.isFinite(nextMs)&&nextMs<=Date.now();
-  $("remoteNextScan").textContent=stale?"عقب‌افتاده؛ منتظر گزارش اجرای بعدی":localDateTime(data.nextScheduledAt);
+  const overdueMs=Date.now()-nextMs;
+  const due=Number.isFinite(nextMs)&&overdueMs>=0;
+  const stale=due&&overdueMs>8*60*1000;
+  $("remoteNextScan").textContent=stale?"با تأخیر؛ منتظر گزارش اجرای بعدی":
+   due?"موعد اجرا رسیده؛ منتظر شروع GitHub Actions":localDateTime(data.nextScheduledAt);
   const ok=Number(data.successfulSymbols)||0;
   const errors=Number(data.errorCount)||0;
   const signals=Number(data.signalCount)||0;
   $("remoteSummary").textContent=(data.status==="success"?"موفق":"دارای خطا")+" | "+ok+" تحلیل";
+  const triggerText=triggerType==="schedule"?"زمان‌بندی‌شده":triggerType==="manual"?"دستی":
+   triggerType==="push"?"پس از تغییر کد":"نامشخص";
   $("remoteErrorSummary").textContent=
-   "منبع آمار: آخرین اجرای مستقل GitHub | نمادها: "+(data.requestedSymbols??15)+
+   "منبع آمار: آخرین اجرای مستقل GitHub | نوع اجرا: "+triggerText+
+   (data.runNumber?" | شماره اجرا: #"+data.runNumber:"")+
+   " | نمادها: "+(data.requestedSymbols??15)+
    " | تحلیل موفق: "+ok+" | خطا: "+errors+" | سیگنال: "+signals+
-   (stale?" | هشدار: زمان اجرای بعدی گذشته؛ فایل وضعیت هنوز با اجرای جدید به‌روزرسانی نشده است.":"")+
+   (due&&!stale?" | موعد نوبت رسیده؛ هنوز گزارش اجرای جدید منتشر نشده است.":
+    stale?" | هشدار: بیش از ۸ دقیقه از موعد گذشته و گزارش اجرای جدید منتشر نشده است.":"")+
    (data.errorDetails?.length?"\nخطاهای آخرین اجرا: "+data.errorDetails.slice(0,5).join(" ؛ "):"");
-  $("statSymbols").textContent=ok;
-  $("statSignals").textContent=signals;
-  $("statErrors").textContent=errors;
-  $("statFamilies").textContent="3";
-  if(Array.isArray(data.rows))renderRemoteResults(data.rows);
-  if(Array.isArray(data.nearCandidates))renderNearSignals(data.nearCandidates,"آخرین اسکن مستقل GitHub");
+  if(!hasLocalScan){
+   $("statSymbols").textContent=ok;
+   $("statSignals").textContent=signals;
+   $("statErrors").textContent=errors;
+   $("statFamilies").textContent="3";
+   if(Array.isArray(data.rows))renderRemoteResults(data.rows);
+   if(Array.isArray(data.nearCandidates))renderNearSignals(data.nearCandidates,"آخرین گزارش مستقل GitHub");
+  }
   updateRemoteCountdown();
  }catch(e){
   $("remoteLastScan").textContent="گزارش هنوز دریافت نشده";
@@ -2204,6 +2222,7 @@ async function scanMarket(){
   return;
  }
 
+ hasLocalScan=true;
  scanning=true;
  $("scanBtn").disabled=true;
  $("scanProgress").textContent="دریافت اطلاعات بازار...";
@@ -2865,9 +2884,9 @@ function nextQuarterHour(from=new Date()){
 
 function updateLocalScheduleDisplay(){
  const last=lastScanAt?new Date(lastScanAt).toLocaleString("fa-IR"):"—";
- const next=autoRunning?nextQuarterHour().toLocaleString("fa-IR"):"با شروع اسکن خودکار";
+ const next=autoRunning?"نوبت بعدی اسکن صفحه: "+nextQuarterHour().toLocaleString("fa-IR"):"اسکن خودکار صفحه: غیرفعال";
  const el=$("localScheduleStatus");
- if(el)el.textContent="آخرین اسکن این صفحه: "+last+" | نوبت بعدی خودکار: "+next;
+ if(el)el.textContent="آخرین اسکن همین صفحه: "+last+" | "+next;
 }
 
 function scheduleNextAuto(){
