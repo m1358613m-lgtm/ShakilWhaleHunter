@@ -7,12 +7,12 @@ const OUTPUT = "scheduled-status.json";
 function nextScheduledSlot(date = new Date()) {
   const d = new Date(date);
   d.setUTCSeconds(0, 0);
-  const nextMinute = (Math.floor((d.getUTCMinutes() - 2) / 5) + 1) * 5 + 2;
+  const nextMinute = (Math.floor(d.getUTCMinutes() / 5) + 1) * 5;
   if (nextMinute < 60) {
     d.setUTCMinutes(nextMinute);
   } else {
     d.setUTCHours(d.getUTCHours() + 1);
-    d.setUTCMinutes(2);
+    d.setUTCMinutes(0);
   }
   return d.toISOString();
 }
@@ -33,7 +33,7 @@ function nextScheduledSlot(date = new Date()) {
     runId: process.env.GITHUB_RUN_ID || null,
     runNumber: process.env.GITHUB_RUN_NUMBER || null,
     runAttempt: process.env.GITHUB_RUN_ATTEMPT || null,
-    schedule: "2,7,12,17,22,27,32,37,42,47,52,57 * * * * (UTC)",
+    schedule: "*/5 * * * * (UTC)",
     requestedSymbols: 15,
     status: "error",
     successfulSymbols: 0,
