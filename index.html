@@ -2386,7 +2386,7 @@ function buildNearSignalCandidates(source=results){
   const familyScore=r.familyCount>=3?20:14;
   const trendScore=trendAligned?25:0;
   const strengthScore=Math.round(Math.min(25,(strength/minStrength)*25));
-  const setupMissing=!confirm.trigger||confirm.breakout===false&&confirm.pullback===false||
+  const setupMissing=!(confirm.breakout||confirm.pullback)||
    (confirm.diagnosticReasons||[]).some(x=>x.includes("نه شکست معتبر")||x.includes("پولبک EMA20 تشکیل نشده"));
   const triggerScore=confirm.trigger?(confirm.limitReachable?30:0):0;
   let proximityScore=Math.min(100,familyScore+trendScore+strengthScore+triggerScore);
