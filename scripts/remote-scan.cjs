@@ -38,7 +38,7 @@ function nextQuarterHour(date = new Date()) {
     await page.waitForFunction(() => {
       const t = document.querySelector("#connection")?.innerText || "";
       return t.includes("متصل") || t.includes("خطا") || t.includes("خطای");
-    }, { timeout: 90000 });
+    }, undefined, { timeout: 90000 });
 
     await page.locator("#maxSymbols").fill("15");
     await page.locator("#minFamilies").selectOption("2");
@@ -48,7 +48,7 @@ function nextQuarterHour(date = new Date()) {
     await page.waitForFunction(() => {
       const t = document.querySelector("#scanStatus")?.innerText || "";
       return t.includes("پایان موفق") || t.includes("خطا:");
-    }, { timeout: 12 * 60 * 1000 });
+    }, undefined, { timeout: 12 * 60 * 1000 });
 
     const data = await page.evaluate(() => {
       const text = id => document.getElementById(id)?.innerText?.trim() || "";
