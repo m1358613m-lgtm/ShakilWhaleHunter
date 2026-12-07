@@ -1172,12 +1172,35 @@ function entryConfirmation(direction,c5,trendAligned,strength,minStrength,scalpV
  if(c5.length<30)return {ok:false,reason:"تعداد کندل ۵ دقیقه کافی نیست",...baseMetrics};
  const last=c5.at(-1),prior=c5.slice(-13,-1),a=atr(c5);
  if(!a)return {ok:false,reason:"ATR معتبر نیست",...baseMetrics};
- const body=Math.abs(last.close-last.open),ratio=body/a,e20=ema(c5.map(x=>x.close),20).at(-1);
+ const body=Math.abs(last.close-last.open),ratio=body/a;
+ const closeValues=c5.map(x=>x.close),ema20Series=ema(closeValues,20),e20=ema20Series.at(-1);
  const high=Math.max(...prior.map(x=>x.high)),low=Math.min(...prior.map(x=>x.low));
+ const pullbackLookback=3,pullbackTouchToleranceATR=.10,maxPullbackReclaimDistanceATR=.60;
+ const emaDistanceATR=Math.abs(last.close-e20)/a;
+ let pullbackTouchBarsAgo=null;
+ for(let offset=0;offset<pullbackLookback;offset++){
+  const index=c5.length-1-offset,bar=c5[index],barEma=ema20Series[index];
+  if(!Number.isFinite(barEma))continue;
+  const touched=direction==="LONG"
+   ?bar.low<=barEma+a*pullbackTouchToleranceATR
+   :direction==="SHORT"?bar.high>=barEma-a*pullbackTouchToleranceATR:false;
+  if(touched){pullbackTouchBarsAgo=offset;break;}
+ }
  let trigger=false,breakout=false,pullback=false,candleDirection="WAIT",aboveEma20=false,belowEma20=false;
- if(direction==="LONG"){breakout=last.close>high;pullback=last.low<=e20&&last.close>e20;aboveEma20=last.close>e20;candleDirection=last.close>last.open?"LONG":last.close<last.open?"SHORT":"WAIT";trigger=candleDirection==="LONG"&&aboveEma20&&(breakout||pullback);}
- else if(direction==="SHORT"){breakout=last.close<low;pullback=last.high>=e20&&last.close<e20;belowEma20=last.close<e20;candleDirection=last.close<last.open?"SHORT":last.close>last.open?"LONG":"WAIT";trigger=candleDirection==="SHORT"&&belowEma20&&(breakout||pullback);}
- const setupType=breakout?"BREAKOUT_RETEST":pullback?"EMA20_PULLBACK":"NONE";
+ if(direction==="LONG"){
+  breakout=last.close>high;
+  aboveEma20=last.close>e20;
+  pullback=pullbackTouchBarsAgo!==null&&aboveEma20&&emaDistanceATR<=maxPullbackReclaimDistanceATR;
+  candleDirection=last.close>last.open?"LONG":last.close<last.open?"SHORT":"WAIT";
+  trigger=candleDirection==="LONG"&&aboveEma20&&(breakout||pullback);
+ }else if(direction==="SHORT"){
+  breakout=last.close<low;
+  belowEma20=last.close<e20;
+  pullback=pullbackTouchBarsAgo!==null&&belowEma20&&emaDistanceATR<=maxPullbackReclaimDistanceATR;
+  candleDirection=last.close<last.open?"SHORT":last.close>last.open?"LONG":"WAIT";
+  trigger=candleDirection==="SHORT"&&belowEma20&&(breakout||pullback);
+ }
+ const setupType=breakout?"BREAKOUT":pullback?"EMA20_PULLBACK":"NONE";
  const referenceLevel=direction==="LONG"?(breakout?high:e20):(breakout?low:e20);
  const limitEntry=direction==="LONG"?referenceLevel+a*.05:referenceLevel-a*.05;
  const entryZone={low:referenceLevel-a*.15,high:referenceLevel+a*.15};
@@ -1186,7 +1209,7 @@ function entryConfirmation(direction,c5,trendAligned,strength,minStrength,scalpV
  const limitGapPct=marketValid?Math.abs(Number(marketPrice)-limitEntry)/Number(marketPrice)*100:null;
  const limitDistanceATR=marketValid?Math.abs(Number(marketPrice)-limitEntry)/a:Infinity;
  const limitReachable=limitSideValid&&limitDistanceATR<=1.5;
- const metrics={...baseMetrics,body,atr:a,ratio,ema20:e20,priorHigh:high,priorLow:low,breakout,pullback,trigger,requiredBodyATR:.25,setupType,referenceLevel,limitEntry,entryZone,limitGapPct,limitDistanceATR,limitReachable,candleOpen:last.open,candleClose:last.close,candleHigh:last.high,candleLow:last.low,candleDirection,aboveEma20,belowEma20,bodyPass:ratio>=.25,trendAligned,strength,minStrength,scalpDirection};
+ const metrics={...baseMetrics,body,atr:a,ratio,ema20:e20,emaDistanceATR,pullbackLookbackCandles:pullbackLookback,pullbackTouchBarsAgo,pullbackTouchToleranceATR,maxPullbackReclaimDistanceATR,priorHigh:high,priorLow:low,breakout,pullback,trigger,requiredBodyATR:.25,setupType,referenceLevel,limitEntry,entryZone,limitGapPct,limitDistanceATR,limitReachable,candleOpen:last.open,candleClose:last.close,candleHigh:last.high,candleLow:last.low,candleDirection,aboveEma20,belowEma20,bodyPass:ratio>=.25,trendAligned,strength,minStrength,scalpDirection};
  if(!trendAligned)return {ok:false,reason:"روند چندتایم‌فریمی با جهت موردنظر هم‌راستا نیست",...metrics};
  if(strength<minStrength)return {ok:false,reason:"قدرت روند کمتر از حداقل اجباری "+minStrength+" است",...metrics};
  if(scalpDirection!=="OFF"&&scalpDirection!==direction)return {ok:false,reason:"Precision Scalper جهت "+direction+" را تأیید نکرده است؛ "+(scalpVote?.reason||"شرط‌های ورود کامل نیستند"),...metrics};
@@ -2625,7 +2648,7 @@ function showDetails(r){
  html+=`<div class="cardrow"><b>محدوده تقریبی ورود</b><span>${fmtPrice(r.entryZone?.low,r.symbol)} تا ${fmtPrice(r.entryZone?.high,r.symbol)}</span></div>`;
  html+=`<div class="cardrow"><b>فاصله بازار تا Limit</b><span>${fmt(r.entryGapPct,3)}%</span></div>`;
  html+=`<div class="cardrow"><b>اعتبار انتظار سفارش</b><span>۶ کندل ۵ دقیقه‌ای؛ در صورت عدم لمس، منقضی می‌شود</span></div>`;
- html+=`<div class="cardrow"><b>نوع ستاپ</b><span>${r.entrySetupType==="BREAKOUT_RETEST"?"بازآزمایی شکست":"پولبک EMA20"}</span></div>`;
+ html+=`<div class="cardrow"><b>نوع ستاپ</b><span>${r.entrySetupType==="BREAKOUT"?"شکست معتبر":r.entrySetupType==="EMA20_PULLBACK"?"پولبک EMA20":"—"}</span></div>`;
  html+=`<div class="cardrow"><b>قدرت روند</b><span>${r.consensusDirection==="WAIT"?"قابل محاسبه نیست؛ جهت توافق‌شده وجود ندارد":r.strength+"/100"} | حداقل لازم: ${r.requiredStrength||MIN_TREND_STRENGTH}</span></div>`;
  html+=`<div class="cardrow"><b>قدرت ورود</b><span>${r.entryStrength}/100</span></div>`;
 
