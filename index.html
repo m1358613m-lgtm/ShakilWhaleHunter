@@ -265,6 +265,8 @@ MFE بیشترین حرکت مساعد و MAE بیشترین حرکت نامسا
 <button class="btn primary" id="testConnection">آزمایش اتصال</button>
 <button class="btn" id="clearLog">پاک‌کردن گزارش</button>
 </div>
+<h3>خطاهای اسکن اخیر</h3>
+<div id="scanErrors" class="log">هنوز اسکن انجام نشده است.</div>
 <h3>گزارش فنی</h3>
 <div id="log" class="log">برنامه آماده است.</div>
 </div>
@@ -321,7 +323,7 @@ const FAMILIES={
 const EVIDENCE_FAMILIES=["VOLUME","STRUCTURE","TREND"];
 
 let results=[],autoTimer=null,autoRunning=false,scanning=false;
-let connectionTesting=false,diagnostics=[],lastScanAt=null,lastMarketData=[];
+let connectionTesting=false,diagnostics=[],lastScanAt=null,lastMarketData=[],lastScanErrors=[];
 let chartInstance=null;
 let trackedSignals=loadTrackedSignals();
 let engineRecords=loadEngineRecords();
@@ -1227,6 +1229,21 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   diagnosticOnly:!consensusReady
  };
 
+ const entryChecks=[];
+ if(diagnosticDirection==="WAIT")entryChecks.push("جهت تشخیصی قابل تعیین نیست");
+ else{
+  if(!diagnosticTrendAligned)entryChecks.push("روند چندتایم‌فریمی هم‌جهت نیست");
+  if(strength<requiredStrength)entryChecks.push("قدرت روند "+strength+" کمتر از حداقل "+requiredStrength+" است");
+  if(votes.SCALP.direction!==diagnosticDirection)entryChecks.push("رأی SCALP="+votes.SCALP.direction+"؛ جهت لازم "+diagnosticDirection+" است");
+  if(Number.isFinite(confirm.ratio)&&confirm.ratio<.25)entryChecks.push("بدنه کندل کمتر از ۰٫۲۵ ATR است");
+  if(!confirm.breakout&&!confirm.pullback)entryChecks.push("نه شکست معتبر رخ داده و نه پولبک EMA20");
+  if(confirm.candleDirection&&confirm.candleDirection!==diagnosticDirection)entryChecks.push("جهت کندل بسته‌شده با جهت موردنظر هم‌خوان نیست");
+  if(diagnosticDirection==="LONG"&&!confirm.aboveEma20)entryChecks.push("قیمت زیر EMA20 بسته شده");
+  if(diagnosticDirection==="SHORT"&&!confirm.belowEma20)entryChecks.push("قیمت بالای EMA20 بسته شده");
+ }
+ confirm.diagnosticReasons=entryChecks;
+ confirm.diagnosticSummary=entryChecks.length?entryChecks.join("؛ "):"شرط‌های تشخیصی ماشه برقرارند";
+
  if(!consensusReady){
   confirm.ok=false;
   confirm.reason=
@@ -1984,6 +2001,8 @@ async function scanMarket(){
   });
 
   let errors=0;
+  lastScanErrors=analyzed.filter(x=>x&&x.error).map(x=>x.error);
+  $("scanErrors").textContent=lastScanErrors.length?lastScanErrors.map((x,i)=>(i+1)+". "+x).join("\n"):"در این اسکن خطای داده ثبت نشد.";
 
   results=analyzed.filter(x=>{
    if(x&&x.error){
@@ -2064,8 +2083,8 @@ function renderResults(){
   const l=r.levels;
 
   const agreement=
-   r.familyCount+" از "+r.activeFamilyCount+
-   " فعال | حداقل لازم: "+r.requiredFamilies;
+   r.familyCount+" خانواده هم‌جهت از ۳ خانواده مستقل | فعال: "+
+   r.activeFamilyCount+"/3 | حداقل لازم: "+r.requiredFamilies;
 
   return `<tr>
   <td>${escapeHTML(r.symbol)}</td>
@@ -2080,7 +2099,7 @@ function renderResults(){
   <td>${fmt(l.tp3)}</td>
   <td>${r.consensusDirection==="WAIT"?"—":r.strength+"/100"}</td>
   <td class="reason">${escapeHTML(r.reason)}</td>
-  <td class="reason">${escapeHTML(r.confirm.reason)}</td>
+  <td class="reason">${escapeHTML(r.confirm.diagnosticSummary||r.confirm.reason)}</td>
   <td><button class="btn" onclick="showSymbol(${i})">جزئیات</button></td>
   </tr>`;
  }).join("");
@@ -2129,7 +2148,7 @@ function showDetails(r){
  html+=`<div class="cardrow"><b>قدرت روند</b><span>${r.consensusDirection==="WAIT"?"قابل محاسبه نیست؛ جهت توافق‌شده وجود ندارد":r.strength+"/100"} | حداقل لازم: ${r.requiredStrength||MIN_TREND_STRENGTH}</span></div>`;
  html+=`<div class="cardrow"><b>قدرت ورود</b><span>${r.entryStrength}/100</span></div>`;
 
- html+=`<div class="cardrow"><b>توافق خانواده‌های مستقل</b><span>${r.familyCount} از ${r.activeFamilyCount} خانواده فعال | حداقل لازم: ${r.requiredFamilies}</span></div>`;
+ html+=`<div class="cardrow"><b>توافق خانواده‌های مستقل</b><span>${r.familyCount} خانواده هم‌جهت از ۳ خانواده مستقل | فعال: ${r.activeFamilyCount}/3 | حداقل لازم: ${r.requiredFamilies}</span></div>`;
 
  html+=`<div class="cardrow"><b>تصمیم نهایی</b><span>${escapeHTML(r.reason)}</span></div>`;
 
@@ -2158,6 +2177,7 @@ function showDetails(r){
   ${metric("تأیید شرایط فنی ورود (روند + SCALP + بدنه + کندل)",r.confirm.triggerOk?"تأیید":"رد")}
   ${metric("رأی Precision Scalper",r.confirm.scalpDirection||"—")}
   ${metric("علت رأی SCALP",r.confirm.scalpReason||"—")}
+  ${metric("همه دلایل رد ماشه",r.confirm.diagnosticSummary||r.confirm.reason)}
   ${metric("EMA9",r.confirm.scalpEma9)}
   ${metric("EMA20 موتور SCALP",r.confirm.scalpEma20)}
   ${metric("شرط EMA",r.confirm.emaBull?"LONG":r.confirm.emaBear?"SHORT":"WAIT")}
