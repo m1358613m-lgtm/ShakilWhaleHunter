@@ -2541,7 +2541,7 @@ function renderNearSignals(source=results,sourceLabel="آخرین اسکن"){
   sourceLabel+" | "+candidates.length+
   " نامزد رتبه‌بندی‌شده؛ امتیاز فقط نزدیکی به فیلترهاست و احتمال موفقیت نیست. هیچ‌کدام سیگنال ورود محسوب نمی‌شوند.";
  if(!candidates.length){
-  body.innerHTML='<tr><td colspan="9">در این اسکن نامزدی با حداقل دو خانواده هم‌جهت و بدون تعارض پیدا نشد.</td></tr>';
+  body.innerHTML='<tr><td colspan="9">در این اسکن فرصت نزدیکی به ورود پیدا نشد. نمادهای دارای توافق ۲ از ۳ نیز اگر بیش از ۱ ATR از سطح شکست یا EMA20 فاصله داشته باشند، تا نزدیک‌شدن قیمت در این فهرست نمایش داده نمی‌شوند؛ این موضوع به معنی نبود توافق خانواده‌ها نیست.</td></tr>';
   return;
  }
  body.innerHTML=candidates.map(c=>`<tr>
