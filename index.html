@@ -1937,14 +1937,14 @@ function renderTracker(){
 
   if(["TP1","TP2","TP3"].includes(r.status))cls="tracker-tp";
   if(r.status==="SL")cls="tracker-sl";
-  if(r.status==="EXPIRED")cls="tracker-expired";
+  if(r.status==="EXPIRED"||r.status==="NOT_FILLED")cls="tracker-expired";
   if(r.status==="AMBIGUOUS"||r.status==="UNVERIFIED")cls="tracker-ambiguous";
 
   const ret=r.status==="ACTIVE"?
    netReturnPct(r,r.current):
    Number(r.realizedPct)||0;
 
-  const late=r.status==="WAITING_LIMIT"?'<span class="wait">در انتظار Limit</span>':r.status==="ACTIVE"&&r.lateEntry?'<span class="late">ورود دیرهنگام</span>':'<span class="good">مناسب</span>';
+  const late=r.status==="WAITING_LIMIT"?'<span class="wait">در انتظار Limit</span>':r.status==="NOT_FILLED"?'<span class="late">سفارش اجرا نشد</span>':r.status==="ACTIVE"&&r.lateEntry?'<span class="late">ورود دیرهنگام</span>':'<span class="good">مناسب</span>';
 
   return `<tr>
   <td>${escapeHTML(r.symbol)}</td>
@@ -2343,10 +2343,11 @@ function showDetails(r){
   `<div class="cardrow"><b>نماد / جهت</b><span class="${sideClass(r.status)}">${escapeHTML(r.symbol)} / ${escapeHTML(r.status)}</span></div>`;
 
  html+=`<div class="cardrow"><b>قیمت لحظه‌ای بازار</b><span>${fmt(r.signalPrice)}</span></div>`;
- html+=`<div class="cardrow"><b>قیمت Limit پیشنهادی</b><span>${fmt(r.levels?.entry)}</span></div>`;
- html+=`<div class="cardrow"><b>ناحیه ورود</b><span>${fmt(r.entryZone?.low)} تا ${fmt(r.entryZone?.high)}</span></div>`;
- html+=`<div class="cardrow"><b>قیمت لحظه‌ای بازار</b><span>${fmt(r.signalPrice)}</span></div>`;
+ html+=`<div class="cardrow"><b>قیمت فعلی بازار (صرفاً اطلاع)</b><span>${fmt(r.signalPrice)}</span></div>`;
+ html+=`<div class="cardrow"><b>قیمت سفارش Limit پیشنهادی</b><span>${fmt(r.levels?.entry)}</span></div>`;
+ html+=`<div class="cardrow"><b>محدوده تقریبی پولبک</b><span>${fmt(r.entryZone?.low)} تا ${fmt(r.entryZone?.high)}</span></div>`;
  html+=`<div class="cardrow"><b>فاصله بازار تا Limit</b><span>${fmt(r.entryGapPct,3)}%</span></div>`;
+ html+=`<div class="cardrow"><b>اعتبار انتظار سفارش</b><span>۶ کندل ۵ دقیقه‌ای؛ در صورت عدم لمس، منقضی می‌شود</span></div>`;
  html+=`<div class="cardrow"><b>نوع ستاپ</b><span>${r.entrySetupType==="BREAKOUT_RETEST"?"بازآزمایی شکست":"پولبک EMA20"}</span></div>`;
  html+=`<div class="cardrow"><b>قدرت روند</b><span>${r.consensusDirection==="WAIT"?"قابل محاسبه نیست؛ جهت توافق‌شده وجود ندارد":r.strength+"/100"} | حداقل لازم: ${r.requiredStrength||MIN_TREND_STRENGTH}</span></div>`;
  html+=`<div class="cardrow"><b>قدرت ورود</b><span>${r.entryStrength}/100</span></div>`;
