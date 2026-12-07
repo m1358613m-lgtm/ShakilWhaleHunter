@@ -2085,17 +2085,23 @@ async function loadRemoteScheduleStatus(){
   const data=await response.json();
   remoteScheduleData=data;
   $("remoteLastScan").textContent=localDateTime(data.scannedAt);
-  $("remoteNextScan").textContent=localDateTime(data.nextScheduledAt);
+  const nextMs=data.nextScheduledAt?new Date(data.nextScheduledAt).getTime():NaN;
+  const stale=Number.isFinite(nextMs)&&nextMs<=Date.now();
+  $("remoteNextScan").textContent=stale?"عقب‌افتاده؛ منتظر گزارش اجرای بعدی":localDateTime(data.nextScheduledAt);
   const ok=Number(data.successfulSymbols)||0;
   const errors=Number(data.errorCount)||0;
   const signals=Number(data.signalCount)||0;
   $("remoteSummary").textContent=(data.status==="success"?"موفق":"دارای خطا")+" | "+ok+" تحلیل";
   $("remoteErrorSummary").textContent=
-   "نمادها: "+(data.requestedSymbols??15)+
-   " | تحلیل موفق: "+ok+
-   " | خطا: "+errors+
-   " | سیگنال: "+signals+
+   "منبع آمار: آخرین اجرای مستقل GitHub | نمادها: "+(data.requestedSymbols??15)+
+   " | تحلیل موفق: "+ok+" | خطا: "+errors+" | سیگنال: "+signals+
+   (stale?" | هشدار: زمان اجرای بعدی گذشته؛ فایل وضعیت هنوز با اجرای جدید به‌روزرسانی نشده است.":"")+
    (data.errorDetails?.length?"\nخطاهای آخرین اجرا: "+data.errorDetails.slice(0,5).join(" ؛ "):"");
+  $("statSymbols").textContent=ok;
+  $("statSignals").textContent=signals;
+  $("statErrors").textContent=errors;
+  $("statFamilies").textContent="3";
+  if(Array.isArray(data.rows))renderRemoteResults(data.rows);
   if(Array.isArray(data.nearCandidates))renderNearSignals(data.nearCandidates,"آخرین اسکن مستقل GitHub");
   updateRemoteCountdown();
  }catch(e){
@@ -2105,6 +2111,21 @@ async function loadRemoteScheduleStatus(){
  }
 }
 
+function renderRemoteResults(rows){
+ const body=$("results");
+ if(!body)return;
+ if(!rows.length){body.innerHTML='<tr><td colspan="14">اسکن مستقل هنوز نتیجه‌ای منتشر نکرده است.</td></tr>';return;}
+ body.innerHTML=rows.map(row=>{
+  const v=Array.isArray(row)?row:[];
+  const direction=String(v[1]||"WAIT"),votes=String(v[3]||"");
+  const parts=votes.split(" | ").filter(x=>/:LONG|:SHORT|:CONFLICT/.test(x));
+  const hasLong=parts.some(x=>x.endsWith(":LONG")),hasShort=parts.some(x=>x.endsWith(":SHORT"));
+  const reason=hasLong&&hasShort?"تعارض: "+parts.join(" در برابر "):String(v[11]||"");
+  const cells=[v[0],direction,v[2],votes,v[4],v[5],v[6],v[7],v[8],v[9],v[10],reason,v[12],"اسکن مستقل GitHub"];
+  return "<tr>"+cells.map((value,i)=>"<td class='"+(i===1?sideClass(direction):i===11?"reason":"")+"'>"+escapeHTML(String(value??"—"))+"</td>").join("")+"</tr>";
+ }).join("");
+}
+ 
 function updateRemoteCountdown(){
  const target=remoteScheduleData?.nextScheduledAt;
  if(!target){$("remoteCountdown").textContent="—";return;}
