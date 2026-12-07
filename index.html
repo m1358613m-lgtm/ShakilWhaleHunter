@@ -1345,15 +1345,16 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
 
  if(conflict){
   const conflictParts=[];
-  const innerConflicts=evidence.filter(x=>x.direction==="CONFLICT");
-  innerConflicts.forEach(x=>{
+  const familyEntries=Object.entries(families);
+  const innerConflicts=familyEntries.filter(([name,x])=>x.direction==="CONFLICT");
+  innerConflicts.forEach(([name,x])=>{
    const longIds=x.votes.filter(v=>v.direction==="LONG").map(v=>v.id).join("+");
    const shortIds=x.votes.filter(v=>v.direction==="SHORT").map(v=>v.id).join("+");
-   conflictParts.push(x.name+": "+(longIds||"—")+" LONG در برابر "+(shortIds||"—")+" SHORT");
+   conflictParts.push(name+" ("+(longIds||"—")+" LONG در برابر "+(shortIds||"—")+" SHORT)");
   });
   if(longs>0&&shorts>0){
-   const longNames=evidence.filter(x=>x.direction==="LONG").map(x=>x.name+":LONG").join("، ");
-   const shortNames=evidence.filter(x=>x.direction==="SHORT").map(x=>x.name+":SHORT").join("، ");
+   const longNames=familyEntries.filter(([name,x])=>x.direction==="LONG").map(([name])=>name+":LONG").join("، ");
+   const shortNames=familyEntries.filter(([name,x])=>x.direction==="SHORT").map(([name])=>name+":SHORT").join("، ");
    conflictParts.push("تعارض بین خانواده‌ها: "+longNames+" در برابر "+shortNames);
   }
   reason="CONFLICT: "+(conflictParts.join("؛ ")||"رأی‌های جهت‌دار معتبر با یکدیگر ناسازگارند.");
@@ -2133,8 +2134,12 @@ function renderRemoteResults(rows){
   const v=Array.isArray(row)?row:[];
   const direction=String(v[1]||"WAIT"),votes=String(v[3]||"");
   const parts=votes.split(" | ").filter(x=>/:LONG|:SHORT|:CONFLICT/.test(x));
-  const hasLong=parts.some(x=>x.endsWith(":LONG")),hasShort=parts.some(x=>x.endsWith(":SHORT"));
-  const reason=hasLong&&hasShort?"تعارض: "+parts.join(" در برابر "):String(v[11]||"");
+  const longParts=parts.filter(x=>x.endsWith(":LONG"));
+  const shortParts=parts.filter(x=>x.endsWith(":SHORT"));
+  const hasLong=longParts.length>0,hasShort=shortParts.length>0;
+  const reason=hasLong&&hasShort
+   ?"CONFLICT: تعارض بین خانواده‌ها: "+longParts.join("، ")+" در برابر "+shortParts.join("، ")
+   :String(v[11]||"");
   const cells=[v[0],direction,v[2],votes,v[4],v[5],v[6],v[7],v[8],v[9],v[10],reason,v[12],"اسکن مستقل GitHub"];
   return "<tr>"+cells.map((value,i)=>"<td class='"+(i===1?sideClass(direction):i===11?"reason":"")+"'>"+escapeHTML(String(value??"—"))+"</td>").join("")+"</tr>";
  }).join("");
