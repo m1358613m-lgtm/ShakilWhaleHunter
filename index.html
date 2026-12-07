@@ -1817,7 +1817,7 @@ function tickerPrice(symbol){
 
 async function updateTrackerFromResults(){
  const resultMap=new Map(results.map(r=>[r.symbol,r]));
- const active=trackedSignals.filter(x=>x.status==="ACTIVE");
+ const active=trackedSignals.filter(x=>["ACTIVE","WAITING_LIMIT"].includes(x.status));
  const missing=active.filter(x=>!resultMap.has(x.symbol));
 
  const extra=await mapLimit(missing,2,async r=>{
