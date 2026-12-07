@@ -1657,6 +1657,12 @@ function trackNewSignal(r){
  log("سیگنال جدید ثبت شد: "+r.symbol+" "+r.status);
 }
 
+function trackedMAE(r){
+ const measured=Math.max(0,Math.abs(Number(r.mae)||0));
+ if(r.status!=="SL"||!Number.isFinite(Number(r.entry))||Number(r.entry)<=0||!Number.isFinite(Number(r.sl)))return measured;
+ return Math.max(measured,Math.abs(Number(r.entry)-Number(r.sl))/Number(r.entry)*100);
+}
+
 function favorableMove(r,p){
  return r.side==="LONG"?
   (p-r.entry)/r.entry*100:
@@ -2003,7 +2009,7 @@ function exportTrackerCSV(){
   r.status,
   r.realizedPct,
   r.mfe,
-  Math.abs(r.mae),
+  trackedMAE(r),
   r.entryGapPct??"",
   r.entryLimitPct??LATE_ENTRY_LIMIT,
   r.familyVotes?.VOLUME??"",
@@ -2245,10 +2251,14 @@ function buildNearSignalCandidates(source=results){
   const familyScore=r.familyCount>=3?20:14;
   const trendScore=trendAligned?25:0;
   const strengthScore=Math.round(Math.min(25,(strength/minStrength)*25));
+  const setupMissing=!confirm.trigger||confirm.breakout===false&&confirm.pullback===false||
+   (confirm.diagnosticReasons||[]).some(x=>x.includes("نه شکست معتبر")||x.includes("پولبک EMA20 تشکیل نشده"));
   const triggerScore=confirm.trigger?10+(confirm.limitReachable?10:0)+(confirm.bodyPass?10:0):0;
-  const proximityScore=Math.min(100,familyScore+trendScore+strengthScore+triggerScore);
+  let proximityScore=Math.min(100,familyScore+trendScore+strengthScore+triggerScore);
+  if(setupMissing)proximityScore=Math.min(proximityScore,69);
   let stage="ضعیف؛ هنوز دور از تأیید";
-  if(proximityScore>=80)stage="بسیار نزدیک به ورود";
+  if(setupMissing)stage="منتظر شکست معتبر/پولبک EMA20";
+  else if(proximityScore>=80&&confirm.ok&&confirm.limitReachable&&confirm.bodyPass)stage="بسیار نزدیک به ورود";
   else if(proximityScore>=60)stage="در حال تکمیل؛ چند فیلتر باقی است";
   else if(trendAligned&&strength<minStrength)stage="روند هم‌جهت؛ قدرت ناکافی";
   else if(!trendAligned)stage="ضعیف؛ نیازمند تأیید روند";
@@ -2273,8 +2283,11 @@ function buildNearSignalCandidates(source=results){
 }
 
 function renderNearSignals(source=results,sourceLabel="آخرین اسکن"){
- const candidates=source.length&&source[0]?.agreement?
-  source:buildNearSignalCandidates(source);
+ const candidates=(source.length&&source[0]?.agreement?
+  source:buildNearSignalCandidates(source)).map(c=>{
+   const missingSetup=(c.blockers||"").includes("نه شکست معتبر رخ داده و نه پولبک EMA20");
+   return missingSetup?{...c,proximityScore:Math.min(Number(c.proximityScore)||0,69),priority:Math.min(Number(c.priority)||0,69),stage:"منتظر شکست معتبر/پولبک EMA20"}:c;
+  });
  const body=$("nearSignalRows");
  if(!body)return;
  $("nearSignalSummary").textContent=
