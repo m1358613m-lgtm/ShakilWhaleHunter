@@ -126,6 +126,46 @@ footer{border-top:1px solid #202c3d;margin-top:12px}
  h1{font-size:19px}
 }
 
+
+/* SHAKIL MOBILE UX FIX — CSS ONLY; trading logic unchanged */
+h1{display:block;line-height:1.4;padding-block:2px;overflow:visible;overflow-wrap:normal}
+header{padding-top:clamp(20px,5vw,30px)}
+nav{direction:rtl;display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#8d713b #111a26;scroll-padding-inline:12px}
+nav button{flex:0 0 auto;scroll-snap-align:start}
+nav::-webkit-scrollbar{height:5px}
+nav::-webkit-scrollbar-track{background:#111a26;border-radius:8px}
+nav::-webkit-scrollbar-thumb{background:#8d713b;border-radius:8px}
+main,.page,.panel{min-width:0;max-width:100%}
+.tablewrap{display:block;width:100%;max-width:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#a18142 #111a26}
+.tablewrap::-webkit-scrollbar{height:7px}
+.tablewrap::-webkit-scrollbar-track{background:#111a26;border-radius:8px}
+.tablewrap::-webkit-scrollbar-thumb{background:linear-gradient(90deg,#80602c,#e4bd66);border-radius:8px}
+.tablewrap table{width:max-content;min-width:100%;table-layout:auto}
+.tablewrap th,.tablewrap td{white-space:nowrap}
+.tablewrap td.reason{white-space:normal;min-width:260px;max-width:360px;overflow-wrap:anywhere}
+#dashboard .tablewrap tbody td:nth-child(4){white-space:normal;min-width:210px;max-width:300px;line-height:1.9;overflow-wrap:anywhere}
+#nearSignalRows td:last-child{white-space:normal;min-width:260px;max-width:360px;line-height:1.9;overflow-wrap:anywhere}
+.tablewrap th:first-child,.tablewrap td:first-child{position:sticky;right:0;z-index:1;background:#111a26}
+.tablewrap thead th:first-child{z-index:3;background:#1b2737}
+@media(max-width:600px){
+ header{padding:22px 13px 16px}
+ h1{font-size:clamp(19px,5.5vw,23px);line-height:1.45;letter-spacing:.15px}
+ .sub{font-size:10px;letter-spacing:.65px;line-height:1.7}
+ nav{padding:9px 10px;gap:7px;scroll-snap-type:x proximity}
+ nav button{min-height:42px;padding:10px 13px;font-size:11px}
+ main{width:100%;padding:9px 8px}
+ .panel{padding:12px 10px}
+ .tablewrap{margin-inline:0;border-radius:10px}
+ .tablewrap th,.tablewrap td{padding:9px 9px;font-size:11px}
+ .tablewrap table{min-width:1050px}
+ #dashboard .tablewrap tbody td:nth-child(4){min-width:230px}
+ #nearSignalRows td:last-child{min-width:290px}
+}
+@media(max-width:360px){
+ h1{font-size:19px}
+ .tablewrap table{min-width:1000px}
+}
+
 </style>
 </head>
 <body>
