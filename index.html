@@ -1763,6 +1763,7 @@ function updateTrackerRecord(r,candles,livePrice){
  if(hasHistory){
   for(const c of pending){
    if(r.status==="WAITING_LIMIT"){
+     if(Number(c.time)-Number(r.candleTime)>6*TF.Min5.ms){r.status="NOT_FILLED";r.closedAt=Date.now();r.realizedPct=0;r.reason="سفارش Limit تا پایان ۶ کندل پنج‌دقیقه‌ای لمس نشد؛ منقضی شد.";break;}
     const high=Number(c.high),low=Number(c.low),touched=low<=r.entry&&high>=r.entry;
     if(touched){
      const slHit=r.side==="LONG"?low<=r.sl:high>=r.sl,targetHit=r.side==="LONG"?high>=r.tp1:low<=r.tp1;
