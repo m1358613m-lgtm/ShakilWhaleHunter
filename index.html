@@ -127,6 +127,15 @@ footer{text-align:center;color:var(--muted);padding:18px;font-size:10px;line-hei
 </div>
 
 <div class="panel">
+<h2>ردیاب فرصت‌های نزدیک به ورود</h2>
+<div class="small" id="nearSignalSummary">پس از هر اسکن، نمادهایی با حداقل دو خانواده هم‌جهت و بدون تعارض در این بخش رتبه‌بندی می‌شوند. این موارد هنوز سیگنال ورود نیستند.</div>
+<div class="tablewrap"><table class="tracker-table">
+<thead><tr><th>نماد</th><th>جهت</th><th>توافق</th><th>قدرت روند</th><th>رأی روند</th><th>رأی SCALP</th><th>وضعیت فرصت</th><th>شرط‌های باقی‌مانده</th></tr></thead>
+<tbody id="nearSignalRows"><tr><td colspan="8">در انتظار اولین اسکن</td></tr></tbody>
+</table></div>
+</div>
+
+<div class="panel">
 <h2>نتیجه اسکن و رأی خانواده‌ها</h2>
 <div class="small">برای مشاهده جزئیات هر نماد، روی دکمه جزئیات آن کلیک کن.</div>
 <div class="tablewrap"><table>
@@ -1358,6 +1367,7 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   entryGapPct,
   families,
   votes,
+  conflict,
   familyCount,
   requiredFamilies,
   activeFamilyCount,
@@ -1968,6 +1978,7 @@ async function loadRemoteScheduleStatus(){
    " | خطا: "+errors+
    " | سیگنال: "+signals+
    (data.errorDetails?.length?"\nخطاهای آخرین اجرا: "+data.errorDetails.slice(0,5).join(" ؛ "):"");
+  if(Array.isArray(data.nearCandidates))renderNearSignals(data.nearCandidates,"آخرین اسکن مستقل GitHub");
   updateRemoteCountdown();
  }catch(e){
   $("remoteLastScan").textContent="گزارش هنوز دریافت نشده";
@@ -2082,6 +2093,7 @@ async function scanMarket(){
    return rank(b)-rank(a)||b.strength-a.strength;
   });
 
+  renderNearSignals(results,"اسکن همین صفحه");
   lastScanAt=Date.now();
   updateLocalScheduleDisplay();
 
@@ -2126,6 +2138,68 @@ async function scanMarket(){
 
   if(autoRunning)scheduleNextAuto();
  }
+}
+
+function buildNearSignalCandidates(source=results){
+ return source.filter(r=>
+  r&&!r.error&&
+  r.activeFamilyCount===3&&
+  r.familyCount>=2&&
+  !r.conflict&&
+  ["LONG","SHORT"].includes(r.consensusDirection)
+ ).map(r=>{
+  const direction=r.consensusDirection;
+  const trendDirection=r.votes?.TREND?.direction||"WAIT";
+  const trendAligned=trendDirection===direction;
+  const strength=Number(r.strength)||0;
+  let stage="در انتظار تأیید روند";
+  let priority=1;
+  if(trendAligned&&strength>=60){
+   stage=r.confirm?.ok?"توافق برقرار؛ فیلترهای نهایی باقی‌اند":"نزدیک به ماشه ورود";
+   priority=3;
+  }else if(trendAligned){
+   stage="روند هم‌جهت؛ قدرت ناکافی";
+   priority=2;
+  }
+  const blockers=[...(r.confirm?.diagnosticReasons||[])];
+  if(r.reason&&r.status==="WAIT"&&!blockers.some(x=>r.reason.includes(x)))blockers.push(r.reason);
+  if(!blockers.length&&r.status==="WAIT")blockers.push(r.confirm?.reason||"فیلتر نهایی هنوز تأیید نشده است");
+  return {
+   symbol:r.symbol,
+   direction,
+   agreement:r.familyCount+"/3",
+   strength,
+   trendDirection,
+   scalpDirection:r.votes?.SCALP?.direction||"WAIT",
+   stage,
+   priority,
+   blockers:blockers.join("؛ ")||"در انتظار تأیید نهایی"
+  };
+ }).sort((a,b)=>b.priority-a.priority||b.strength-a.strength);
+}
+
+function renderNearSignals(source=results,sourceLabel="آخرین اسکن"){
+ const candidates=buildNearSignalCandidates(source);
+ const body=$("nearSignalRows");
+ if(!body)return;
+ $("nearSignalSummary").textContent=
+  sourceLabel+" | "+candidates.length+
+  " فرصت نزدیک؛ هیچ‌کدام تا تأیید تمام فیلترها سیگنال ورود محسوب نمی‌شوند.";
+ if(!candidates.length){
+  body.innerHTML='<tr><td colspan="8">در این اسکن نامزدی با حداقل دو خانواده هم‌جهت و بدون تعارض پیدا نشد.</td></tr>';
+  return;
+ }
+ body.innerHTML=candidates.map(c=>`<tr>
+  <td>${escapeHTML(c.symbol)}</td>
+  <td class="${sideClass(c.direction)}">${escapeHTML(c.direction)}</td>
+  <td>${escapeHTML(c.agreement)}</td>
+  <td>${c.strength}/100</td>
+  <td>${escapeHTML(c.trendDirection)}</td>
+  <td>${escapeHTML(c.scalpDirection)}</td>
+  <td class="wait">${escapeHTML(c.stage)}</td>
+  <td class="reason">${escapeHTML(c.blockers)}</td>
+ </tr>`).join("");
+ return candidates;
 }
 
 function renderResults(){
