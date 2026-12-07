@@ -2179,7 +2179,8 @@ function buildNearSignalCandidates(source=results){
 }
 
 function renderNearSignals(source=results,sourceLabel="آخرین اسکن"){
- const candidates=buildNearSignalCandidates(source);
+ const candidates=source.length&&source[0]?.agreement?
+  source:buildNearSignalCandidates(source);
  const body=$("nearSignalRows");
  if(!body)return;
  $("nearSignalSummary").textContent=
