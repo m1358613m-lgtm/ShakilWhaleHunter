@@ -1353,8 +1353,9 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
    conflictParts.push(name+" ("+(longIds||"—")+" LONG در برابر "+(shortIds||"—")+" SHORT)");
   });
   if(longs>0&&shorts>0){
-   const longNames=familyEntries.filter(([name,x])=>x.direction==="LONG").map(([name])=>name+":LONG").join("، ");
-   const shortNames=familyEntries.filter(([name,x])=>x.direction==="SHORT").map(([name])=>name+":SHORT").join("، ");
+   const familyNames=["VOLUME","STRUCTURE","TREND"];
+   const longNames=familyNames.filter(name=>families[name]?.direction==="LONG").map(name=>name+":LONG").join("، ");
+   const shortNames=familyNames.filter(name=>families[name]?.direction==="SHORT").map(name=>name+":SHORT").join("، ");
    conflictParts.push("تعارض بین خانواده‌ها: "+longNames+" در برابر "+shortNames);
   }
   reason="CONFLICT: "+(conflictParts.join("؛ ")||"رأی‌های جهت‌دار معتبر با یکدیگر ناسازگارند.");
