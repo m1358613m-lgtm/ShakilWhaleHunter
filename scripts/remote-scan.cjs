@@ -62,7 +62,7 @@ function nextQuarterHour(date = new Date()) {
       const nearCandidates = [...document.querySelectorAll("#nearSignalRows tr")].map(tr => {
         const c = [...tr.querySelectorAll("td")].map(td => td.innerText.trim());
         if (c.length < 8 || !c[0] || c[0].includes("در این اسکن")) return null;
-        const strength = Number((c[3] || "").replace(/[^0-9.]/g, ""));
+        const strength = Number((c[3] || "").split("/")[0].replace(/[^0-9.]/g, ""));
         return {
           symbol: c[0],
           direction: c[1],
