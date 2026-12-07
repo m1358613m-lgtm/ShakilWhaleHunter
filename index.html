@@ -1326,6 +1326,13 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
  confirm.diagnosticReasons=entryChecks;
  confirm.diagnosticSummary=entryChecks.length?entryChecks.join("؛ "):"شرط‌های تشخیصی ماشه برقرارند";
 
+ // Fail-safe: a rejected diagnostic condition must never coexist with an approved signal.
+ const limitRejectedByDiagnostics=entryChecks.some(x=>x.includes("قیمت بازار از ناحیه Limit عبور کرده"));
+ if(limitRejectedByDiagnostics){
+  confirm.ok=false;
+  confirm.reason="قیمت بازار از ناحیه Limit عبور کرده؛ ورود معتبر نیست و نباید تعقیب شود.";
+ }
+
  if(!consensusReady){
   confirm.ok=false;
   confirm.reason=
