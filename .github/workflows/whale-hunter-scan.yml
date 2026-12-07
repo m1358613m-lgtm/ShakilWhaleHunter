@@ -1,6 +1,10 @@
 name: SHAKIL WHALE HUNTER scheduled scan
 
 on:
+  push:
+    paths:
+      - ".github/workflows/whale-hunter-scan.yml"
+      - "scripts/remote-scan.cjs"
   schedule:
     - cron: "*/15 * * * *"
   workflow_dispatch:
