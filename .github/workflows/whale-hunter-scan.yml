@@ -1,0 +1,62 @@
+name: SHAKIL WHALE HUNTER scheduled scan
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: shakil-whale-hunter-scheduled-scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout workflow branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install browser automation
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+
+      - name: Run 15-symbol market scan
+        run: node scripts/remote-scan.cjs
+        env:
+          PAGES_URL: https://m1358613m-lgtm.github.io/ShakilWhaleHunter/
+
+      - name: Publish latest scan report to Pages branch
+        if: always()
+        uses: actions/checkout@v4
+        with:
+          ref: data-quality-fix
+          path: pages
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Update published scan report
+        if: always()
+        run: |
+          if [ ! -f scheduled-status.json ]; then
+            printf '{"status":"error","error":"Scheduled scan did not create a report","scannedAt":"%s"}\n' "$(date -u +%FT%TZ)" > scheduled-status.json
+          fi
+          cp scheduled-status.json pages/scheduled-status.json
+          cd pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add scheduled-status.json
+          if git diff --cached --quiet; then
+            echo "No report changes to publish."
+          else
+            git commit -m "Update scheduled market scan report"
+            git push
+          fi
