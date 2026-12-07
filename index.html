@@ -2358,16 +2358,21 @@ function buildNearSignalCandidates(source=results){
   const strengthScore=Math.round(Math.min(25,(strength/minStrength)*25));
   const setupMissing=!confirm.trigger||confirm.breakout===false&&confirm.pullback===false||
    (confirm.diagnosticReasons||[]).some(x=>x.includes("نه شکست معتبر")||x.includes("پولبک EMA20 تشکیل نشده"));
-  const triggerScore=confirm.trigger?10+(confirm.limitReachable?10:0)+(confirm.bodyPass?10:0):0;
+  const triggerScore=confirm.trigger?(confirm.limitReachable?30:0):0;
   let proximityScore=Math.min(100,familyScore+trendScore+strengthScore+triggerScore);
   if(setupMissing)proximityScore=Math.min(proximityScore,69);
+  const missedLimit=!!confirm.trigger&&!confirm.limitReachable;
+  const limitReason=String(confirm.reason||r.reason||"");
+  if(missedLimit)proximityScore=Math.min(proximityScore,54);
   let stage="ضعیف؛ هنوز دور از تأیید";
-  if(setupMissing)stage="منتظر شکست معتبر/پولبک EMA20";
+  if(missedLimit)stage=limitReason.includes("عبور")?"ماشه از دست رفته؛ ورود را تعقیب نکن":"ماشه تشکیل شد؛ فاصله Limit زیاد است";
+  else if(setupMissing)stage="منتظر شکست معتبر/پولبک EMA20";
+  else if(!trendAligned)stage="ضعیف؛ نیازمند تأیید روند";
+  else if(strength<minStrength)stage="روند هم‌جهت؛ قدرت ناکافی";
   else if(proximityScore>=80&&confirm.ok&&confirm.limitReachable&&confirm.bodyPass)stage="بسیار نزدیک به ورود";
   else if(proximityScore>=60)stage="در حال تکمیل؛ چند فیلتر باقی است";
-  else if(trendAligned&&strength<minStrength)stage="روند هم‌جهت؛ قدرت ناکافی";
-  else if(!trendAligned)stage="ضعیف؛ نیازمند تأیید روند";
   const blockers=[...(confirm.diagnosticReasons||[])];
+  if(missedLimit&&!blockers.some(x=>x.includes("Limit")))blockers.unshift(limitReason||"ماشه تشکیل شده اما ورود از محدوده Limit خارج است؛ قیمت را تعقیب نکن");
   if(!trendAligned&&!blockers.some(x=>x.includes("روند")))blockers.unshift("رأی روند با جهت توافق خانواده‌ها هم‌جهت نیست");
   if(strength<minStrength&&!blockers.some(x=>x.includes("قدرت روند")))blockers.push("قدرت روند "+strength+" کمتر از حداقل "+minStrength+" است");
   if(r.reason&&r.status==="WAIT"&&!blockers.some(x=>r.reason.includes(x)))blockers.push(r.reason);
