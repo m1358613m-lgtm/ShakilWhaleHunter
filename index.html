@@ -2411,9 +2411,11 @@ function buildNearSignalCandidates(source=results){
    stage,
    proximityScore,
    priority:proximityScore,
+   missedLimit,
    blockers:blockers.join("؛ ")||"در انتظار تأیید نهایی"
   };
- }).sort((a,b)=>b.proximityScore-a.proximityScore||b.strength-a.strength);
+ }).filter(candidate=>!candidate.missedLimit)
+ .sort((a,b)=>b.proximityScore-a.proximityScore||b.strength-a.strength);
 }
 
 /* SETUP TRACKER v1 — browser-persistent opportunity lifecycle */
