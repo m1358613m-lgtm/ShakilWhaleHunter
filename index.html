@@ -1344,7 +1344,19 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
  let rewardRisk=null;
 
  if(conflict){
-  reason="CONFLICT: حداقل یک رأی مخالف معتبر بین خانواده‌ها یا موتورهای هم‌خانواده وجود دارد.";
+  const conflictParts=[];
+  const innerConflicts=evidence.filter(x=>x.direction==="CONFLICT");
+  innerConflicts.forEach(x=>{
+   const longIds=x.votes.filter(v=>v.direction==="LONG").map(v=>v.id).join("+");
+   const shortIds=x.votes.filter(v=>v.direction==="SHORT").map(v=>v.id).join("+");
+   conflictParts.push(x.name+": "+(longIds||"—")+" LONG در برابر "+(shortIds||"—")+" SHORT");
+  });
+  if(longs>0&&shorts>0){
+   const longNames=evidence.filter(x=>x.direction==="LONG").map(x=>x.name+":LONG").join("، ");
+   const shortNames=evidence.filter(x=>x.direction==="SHORT").map(x=>x.name+":SHORT").join("، ");
+   conflictParts.push("تعارض بین خانواده‌ها: "+longNames+" در برابر "+shortNames);
+  }
+  reason="CONFLICT: "+(conflictParts.join("؛ ")||"رأی‌های جهت‌دار معتبر با یکدیگر ناسازگارند.");
 
  }else if(!allFamiliesActive){
   reason="NO SETUP: هر سه خانواده مستقل حجم، ساختار و روند باید فعال باشند.";
