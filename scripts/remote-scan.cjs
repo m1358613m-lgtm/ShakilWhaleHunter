@@ -5,15 +5,14 @@ const PAGE_URL = process.env.PAGES_URL || "https://m1358613m-lgtm.github.io/Shak
 const OUTPUT = "scheduled-status.json";
 
 function nextScheduledSlot(date = new Date()) {
-  const slots = [7, 22, 37, 52];
   const d = new Date(date);
   d.setUTCSeconds(0, 0);
-  const next = slots.find(minute => minute > d.getUTCMinutes());
-  if (next !== undefined) {
-    d.setUTCMinutes(next);
+  const nextMinute = (Math.floor(d.getUTCMinutes() / 10) + 1) * 10 + 3;
+  if (nextMinute < 60) {
+    d.setUTCMinutes(nextMinute);
   } else {
     d.setUTCHours(d.getUTCHours() + 1);
-    d.setUTCMinutes(slots[0]);
+    d.setUTCMinutes(3);
   }
   return d.toISOString();
 }
@@ -34,7 +33,7 @@ function nextScheduledSlot(date = new Date()) {
     runId: process.env.GITHUB_RUN_ID || null,
     runNumber: process.env.GITHUB_RUN_NUMBER || null,
     runAttempt: process.env.GITHUB_RUN_ATTEMPT || null,
-    schedule: "7,22,37,52 * * * * (UTC)",
+    schedule: "3,13,23,33,43,53 * * * * (UTC)",
     requestedSymbols: 15,
     status: "error",
     successfulSymbols: 0,
