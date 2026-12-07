@@ -547,7 +547,12 @@ async function api(url,timeout=REQUEST_TIMEOUT){
    });
 
    if(!response.ok){
-    const err=new Error("HTTP "+response.status);
+    let detail="";
+    try{
+     const body=await response.text();
+     detail=String(body||"").replace(/\s+/g," ").trim().slice(0,240);
+    }catch(_){}
+    const err=new Error("HTTP "+response.status+(detail?" | "+detail:""));
     err.retryable=response.status===429||response.status>=500;
     throw err;
    }
