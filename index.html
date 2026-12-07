@@ -1983,7 +1983,7 @@ function renderTracker(){
   <td class="${cls}" title="${escapeHTML(r.reason||"")}">${escapeHTML(statusLabel)}</td>
   <td class="${ret>=0?"good":"bad"}">${fmt(ret,3)}%</td>
   <td class="good">${fmt(Math.max(0,r.mfe),3)}%</td>
-  <td class="bad">${fmt(Math.abs(r.mae),3)}%</td>
+  <td class="bad">${fmt(trackedMAE(r),3)}%</td>
   <td>${late}</td>
   </tr>`;
  }).join("");
