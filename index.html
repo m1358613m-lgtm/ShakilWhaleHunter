@@ -2390,14 +2390,18 @@ function buildNearSignalCandidates(source=results){
    (confirm.diagnosticReasons||[]).some(x=>x.includes("نه شکست معتبر")||x.includes("پولبک EMA20 تشکیل نشده"));
   const triggerScore=confirm.trigger?(confirm.limitReachable?30:0):0;
   let proximityScore=Math.min(100,familyScore+trendScore+strengthScore+triggerScore);
-  if(setupMissing)proximityScore=Math.min(proximityScore,49);
+  if(setupMissing){
+   const setupProgress=confirm.breakout?12:confirm.pullback?10:0;
+   const distanceBonus=Number.isFinite(distanceToSetupATR)?Math.round((1-Math.min(1,distanceToSetupATR))*8):0;
+   proximityScore=Math.min(59,30+setupProgress+distanceBonus);
+  }
   const limitEvidence=[confirm.reason,r.reason,confirm.diagnosticSummary,...(confirm.diagnosticReasons||[])].filter(Boolean).join("؛ ");
   const missedLimit=(!!confirm.trigger&&!confirm.limitReachable)||/قیمت بازار از ناحیه Limit عبور کرده|عبور از ناحیه Limit/.test(limitEvidence);
   const limitReason=String((confirm.diagnosticReasons||[]).find(x=>/Limit|عبور/.test(x))||confirm.reason||r.reason||"");
   if(missedLimit)proximityScore=Math.min(proximityScore,54);
   let stage="ضعیف؛ هنوز دور از تأیید";
   if(missedLimit)stage=limitReason.includes("عبور")?"ماشه از دست رفته؛ ورود را تعقیب نکن":"ماشه تشکیل شد؛ فاصله Limit زیاد است";
-  else if(setupMissing)stage="منتظر شکست معتبر/پولبک EMA20";
+  else if(setupMissing)stage=confirm.pullback?"پولبک تشکیل شده؛ منتظر کندل تأییدی":confirm.breakout?"شکست تشکیل شده؛ منتظر کندل تأییدی":"منتظر شکست معتبر/پولبک EMA20";
   else if(!trendAligned)stage="ضعیف؛ نیازمند تأیید روند";
   else if(strength<minStrength)stage="روند هم‌جهت؛ قدرت ناکافی";
   else if(proximityScore>=80&&confirm.ok&&confirm.limitReachable&&confirm.bodyPass)stage="بسیار نزدیک به ورود";
