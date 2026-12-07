@@ -62,6 +62,70 @@ footer{text-align:center;color:var(--muted);padding:18px;font-size:10px;line-hei
 .tracker-ambiguous{color:var(--yellow);font-weight:bold}
 .late{color:var(--yellow);font-weight:bold}
 .metric{display:inline-block;background:#0b111a;border:1px solid var(--line);border-radius:7px;padding:7px;margin:3px}
+
+/* SHAKIL UI polish — presentation only */
+:root{--bg:#080b11;--panel:#101722;--panel2:#172131;--line:#263448;--gold:#edc566;--text:#eef2f8;--muted:#9aa9bd;--green:#32d69a;--red:#ff7180;--yellow:#ffd16b;--blue:#70c8ff}
+body{font-size:13px;line-height:1.65;background:radial-gradient(ellipse at 50% -18%,#1c2635 0%,#0a0e15 48%,#080b11 100%);background-attachment:fixed}
+header{padding:22px clamp(14px,3vw,34px) 18px;background:linear-gradient(115deg,rgba(27,34,47,.98),rgba(10,14,22,.98));border-bottom:1px solid rgba(237,197,102,.28);box-shadow:0 10px 28px #0005}
+h1{font-size:clamp(20px,3vw,27px);letter-spacing:.35px;text-shadow:0 0 22px #edc56622}
+.sub{letter-spacing:1.1px;font-weight:700}
+.status{border-radius:11px;padding:10px 13px;background:linear-gradient(100deg,#111a27,#0c131d);border-color:#34445a}
+nav{padding:10px clamp(8px,2vw,24px);gap:8px;background:rgba(9,13,20,.96);border-bottom:1px solid #293648;backdrop-filter:blur(12px)}
+nav button,.btn{border-radius:10px;padding:10px 15px;font-weight:700;transition:background .18s,border-color .18s,transform .18s;min-height:40px}
+nav button:hover,.btn:hover{border-color:var(--gold);transform:translateY(-1px)}
+nav button.active,.btn.primary{background:linear-gradient(135deg,#59451f,#302616);border-color:var(--gold);color:#ffe8b0;box-shadow:0 4px 16px #edc56618}
+main{padding:clamp(10px,2vw,20px);max-width:1580px}
+.panel{background:linear-gradient(145deg,rgba(18,26,38,.98),rgba(13,19,29,.98));border:1px solid #2a394d;border-radius:15px;padding:clamp(12px,2vw,18px);margin-bottom:15px;box-shadow:0 8px 24px #0003}
+h2{font-size:15px;display:flex;align-items:center;gap:9px;margin-bottom:15px}
+h2:before{content:"";width:3px;height:18px;border-radius:5px;background:var(--gold);box-shadow:0 0 12px #edc56655}
+h3{font-size:13px}
+.grid{gap:12px}
+label{font-weight:700}
+input,select{border-radius:9px;min-height:40px;border-color:#34445a;background:#0a111b}
+input:focus,select:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px #edc56620}
+.actions{gap:9px}
+.stats{gap:10px}
+.stat{position:relative;overflow:hidden;background:linear-gradient(145deg,#121d2b,#0b121c);border:1px solid #2b3a4e;border-radius:12px;padding:14px;min-height:76px}
+.stat:after{content:"";position:absolute;inset:0 auto 0 0;width:2px;background:linear-gradient(180deg,var(--gold),transparent);opacity:.65}
+.stat strong{font-size:clamp(19px,2.4vw,25px);line-height:1.35;color:#f0ca70}
+.stat span{font-weight:600;letter-spacing:.1px}
+.tablewrap{border:1px solid #2b394c;border-radius:11px;scrollbar-color:#58677c #111a26;scrollbar-width:thin}
+table{font-size:11.5px}
+th{background:#1b2737;color:#f1ce7b;font-weight:700;white-space:nowrap;border-bottom:1px solid #4a3c22}
+td{line-height:1.7}
+tbody tr:nth-child(even){background:#ffffff05}
+tbody tr:hover{background:#d8b45b12}
+.long,.good{color:#45e0a7}.short,.bad{color:#ff7886}
+.wait,.warn{color:#ffd16b}
+.small{line-height:1.9}
+.check{border-radius:10px;background:linear-gradient(135deg,#121c29,#0c131d);border-color:#2b3a4e}
+details{border-radius:10px;border-color:#33445a}
+summary{font-weight:700}
+.progress{height:8px;background:#273448}
+.progress span{background:linear-gradient(90deg,#9e762b,#f3d17e);box-shadow:0 0 12px #edc56655}
+.metric{border-radius:9px;border-color:#35455a;background:#111b29}
+.log{border-color:#2e4056;background:#080e17}
+footer{border-top:1px solid #202c3d;margin-top:12px}
+@media(max-width:600px){
+ body{font-size:12px}
+ header{padding:17px 12px 14px}
+ nav{gap:6px;padding:8px}
+ nav button{padding:9px 11px;font-size:11px;min-height:38px}
+ main{padding:9px}
+ .panel{padding:12px;border-radius:12px;margin-bottom:11px}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .stats{gap:8px}
+ .stat{padding:11px;min-height:70px}
+ .stat strong{font-size:20px}
+ .actions .btn{flex:1 1 auto;padding:10px 9px}
+ th,td{padding:8px 6px}
+ .tablewrap{margin-inline:-2px}
+}
+@media(max-width:360px){
+ .grid,.stats{grid-template-columns:1fr}
+ h1{font-size:19px}
+}
+
 </style>
 </head>
 <body>
