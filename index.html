@@ -2164,7 +2164,6 @@ async function loadRemoteScheduleStatus(){
    if(Array.isArray(data.nearCandidates))renderNearSignals(data.nearCandidates,"آخرین گزارش مستقل GitHub");
   }
   updateRemoteCountdown();
-renderSetupTracker();
  }catch(e){
   $("remoteLastScan").textContent="گزارش هنوز دریافت نشده";
   $("remoteSummary").textContent="در انتظار اجرا";
@@ -3079,6 +3078,7 @@ window.addEventListener("resize",()=>{
 log("SHAKIL WHALE HUNTER BALANCED EDITION آماده است.");
 renderTracker();
 renderEngineScorecard();
+renderSetupTracker();
 loadRemoteScheduleStatus();
 setInterval(updateRemoteCountdown,1000);
 setInterval(loadRemoteScheduleStatus,60000);
