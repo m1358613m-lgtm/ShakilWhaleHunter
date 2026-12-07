@@ -59,19 +59,31 @@ function nextQuarterHour(date = new Date()) {
       const rows = [...document.querySelectorAll("#results tr")].map(tr =>
         [...tr.querySelectorAll("td")].map(td => td.innerText.trim())
       ).filter(row => row.length);
+      const nearHeaders = [...document.querySelectorAll("#nearSignalRows")][0]
+        ?.closest("table")?.querySelectorAll("thead th");
+      const nearHeaderNames = [...(nearHeaders || [])].map(th => th.innerText.trim());
+      const nearIndex = name => nearHeaderNames.indexOf(name);
       const nearCandidates = [...document.querySelectorAll("#nearSignalRows tr")].map(tr => {
         const c = [...tr.querySelectorAll("td")].map(td => td.innerText.trim());
         if (c.length < 8 || !c[0] || c[0].includes("در این اسکن")) return null;
-        const strength = Number((c[3] || "").split("/")[0].replace(/[^0-9.]/g, ""));
+        const cell = name => {
+          const i = nearIndex(name);
+          return i >= 0 ? (c[i] || "") : "";
+        };
+        const numeric = value => {
+          const n = Number(String(value || "").split("/")[0].replace(/[^0-9.]/g, ""));
+          return Number.isFinite(n) ? n : 0;
+        };
         return {
-          symbol: c[0],
-          direction: c[1],
-          agreement: c[2],
-          strength: Number.isFinite(strength) ? strength : 0,
-          trendDirection: c[4],
-          scalpDirection: c[5],
-          stage: c[6],
-          blockers: c[7]
+          symbol: cell("نماد") || c[0],
+          direction: cell("جهت") || c[1],
+          agreement: cell("توافق") || c[2],
+          proximityScore: numeric(cell("امتیاز نزدیکی")),
+          strength: numeric(cell("قدرت روند")),
+          trendDirection: cell("رأی روند"),
+          scalpDirection: cell("رأی SCALP"),
+          stage: cell("وضعیت فرصت"),
+          blockers: cell("شرط‌های باقی‌مانده")
         };
       }).filter(Boolean);
       const errorText = text("scanErrors");
