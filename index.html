@@ -245,6 +245,20 @@ main,.page,.panel{min-width:0;max-width:100%}
 </table></div>
 </div>
 
+<div class="panel" id="setupTrackerPanel">
+<h2>ردیاب هوشمند فرصت‌ها | Setup Tracker</h2>
+<div class="small" id="setupTrackerSummary">تغییر وضعیت نامزدها، فاصله تا سطح شکست یا EMA20 و علت خروج از فهرست؛ داده‌ها روی همین مرورگر ذخیره می‌شوند.</div>
+<div class="tablewrap"><table class="tracker-table">
+<thead><tr><th>نماد</th><th>جهت</th><th>وضعیت تغییر</th><th>توافق</th><th>امتیاز نزدیکی</th><th>قدرت روند</th><th>فاصله تا سطح ماشه</th><th>وضعیت EMA20</th><th>شرط‌های باقی‌مانده</th></tr></thead>
+<tbody id="setupTrackerRows"><tr><td colspan="9">در انتظار اولین اسکن</td></tr></tbody>
+</table></div>
+<h3 style="margin:16px 0 8px;color:var(--gold)">آخرین تغییرات فرصت‌ها</h3>
+<div class="tablewrap"><table class="tracker-table">
+<thead><tr><th>زمان</th><th>نماد</th><th>رویداد</th><th>توضیح</th></tr></thead>
+<tbody id="setupTrackerHistory"><tr><td colspan="4">هنوز تغییری ثبت نشده است.</td></tr></tbody>
+</table></div>
+</div>
+
 <div class="panel">
 <h2>نتیجه اسکن و رأی خانواده‌ها</h2>
 <div class="small">برای مشاهده جزئیات هر نماد، روی دکمه جزئیات آن کلیک کن.</div>
@@ -474,6 +488,8 @@ let connectionTesting=false,diagnostics=[],lastScanAt=null,lastMarketData=[],las
 let chartInstance=null;
 let trackedSignals=loadTrackedSignals();
 let engineRecords=loadEngineRecords();
+const SETUP_TRACKER_KEY="shakil_setup_tracker_v1";
+let setupTracker=loadSetupTracker();
 
 const $=id=>document.getElementById(id);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -2148,6 +2164,7 @@ async function loadRemoteScheduleStatus(){
    if(Array.isArray(data.nearCandidates))renderNearSignals(data.nearCandidates,"آخرین گزارش مستقل GitHub");
   }
   updateRemoteCountdown();
+renderSetupTracker();
  }catch(e){
   $("remoteLastScan").textContent="گزارش هنوز دریافت نشده";
   $("remoteSummary").textContent="در انتظار اجرا";
@@ -2276,6 +2293,7 @@ async function scanMarket(){
   });
 
   renderNearSignals(results,"اسکن همین صفحه");
+  updateSetupTracker(results);
   lastScanAt=Date.now();
   updateLocalScheduleDisplay();
 
@@ -2368,6 +2386,100 @@ function buildNearSignalCandidates(source=results){
    blockers:blockers.join("؛ ")||"در انتظار تأیید نهایی"
   };
  }).sort((a,b)=>b.proximityScore-a.proximityScore||b.strength-a.strength);
+}
+
+/* SETUP TRACKER v1 — browser-persistent opportunity lifecycle */
+function loadSetupTracker(){
+ try{
+  const x=JSON.parse(localStorage.getItem(SETUP_TRACKER_KEY)||"{}");
+  return {active:x.active&&typeof x.active==="object"?x.active:{},history:Array.isArray(x.history)?x.history.slice(0,120):[],lastScanAt:Number(x.lastScanAt)||null};
+ }catch(e){return {active:{},history:[],lastScanAt:null};}
+}
+function saveSetupTracker(){
+ try{localStorage.setItem(SETUP_TRACKER_KEY,JSON.stringify(setupTracker));}
+ catch(e){log("ذخیره Setup Tracker ناموفق بود: "+e.message);}
+}
+function setupAgreementValue(value){
+ const m=String(value||"").match(/(\d+)\s*\/\s*3/);
+ return m?Number(m[1]):0;
+}
+function setupEvent(time,symbol,event,detail){
+ setupTracker.history.unshift({time,symbol,event,detail});
+ setupTracker.history=setupTracker.history.slice(0,120);
+}
+function setupDisappearanceReason(r){
+ if(!r)return "در فهرست نمادهای این اسکن نیست؛ علت قطعی مشخص نیست";
+ if(r.conflict)return "تعارض رأی خانواده‌ها";
+ if(Number(r.familyCount||0)<2)return "توافق خانواده‌ها به کمتر از ۲ رسید";
+ if(!["LONG","SHORT"].includes(r.consensusDirection))return "جهت توافقی از بین رفت";
+ const c=r.confirm||{},reasons=c.diagnosticReasons||[];
+ if(!c.trigger)return reasons.slice(0,2).join("؛ ")||"شرط ماشه ورود دیگر برقرار نیست";
+ if(!c.limitReachable)return "فاصله Limit از بازار بیش از حد مجاز است";
+ return r.reason||"از شرایط نامزد نزدیک خارج شد";
+}
+function updateSetupTracker(scanResults){
+ const now=Date.now(),bySymbol=new Map(scanResults.map(r=>[r.symbol,r]));
+ const candidates=buildNearSignalCandidates(scanResults),nextActive={};
+ for(const c of candidates){
+  const r=bySymbol.get(c.symbol),confirm=r?.confirm||{};
+  const price=Number(r?.signalPrice||r?.price),reference=Number(confirm.referenceLevel),ema=Number(confirm.ema20),atrValue=Number(confirm.atr);
+  const levelGapPct=Number.isFinite(price)&&price>0&&Number.isFinite(reference)?Math.abs(price-reference)/price*100:null;
+  const levelGapATR=Number.isFinite(atrValue)&&atrValue>0&&Number.isFinite(price)&&price>0&&Number.isFinite(reference)?Math.abs(price-reference)/atrValue:null;
+  const emaGapPct=Number.isFinite(price)&&price>0&&Number.isFinite(ema)?Math.abs(price-ema)/price*100:null;
+  const previous=setupTracker.active[c.symbol],agreement=setupAgreementValue(c.agreement);
+  let change="ثابت";
+  if(!previous)change="فرصه جدید";
+  else if(previous.direction!==c.direction)change="تغییر جهت";
+  else{
+   const scoreDelta=Number(c.proximityScore)-Number(previous.proximityScore);
+   const agreeDelta=agreement-Number(previous.agreementValue||0);
+   const gapDelta=(Number.isFinite(levelGapPct)?levelGapPct:Infinity)-(Number.isFinite(previous.levelGapPct)?previous.levelGapPct:Infinity);
+   if(agreeDelta>0||scoreDelta>=3||(gapDelta<=-.05&&Number.isFinite(gapDelta)))change="تقویت";
+   else if(agreeDelta<0||scoreDelta<=-3||(gapDelta>=.05&&Number.isFinite(gapDelta)))change="تضعیف";
+  }
+  const item={
+   symbol:c.symbol,direction:c.direction,agreement:c.agreement,agreementValue:agreement,
+   proximityScore:Number(c.proximityScore)||0,strength:Number(c.strength)||0,
+   trendDirection:c.trendDirection,stage:c.stage,blockers:c.blockers,
+   levelGapPct,levelGapATR,referenceType:confirm.breakout?"سطح شکست":confirm.pullback?"پولبک EMA20":"سطح EMA20",
+   emaGapPct,emaSide:Number.isFinite(price)&&Number.isFinite(ema)?(price>ema?"قیمت بالای EMA20":price<ema?"قیمت زیر EMA20":"روی EMA20"):"نامشخص",
+   breakout:!!confirm.breakout,pullback:!!confirm.pullback,trigger:!!confirm.trigger,
+   change,lastSeen:now,scanCount:(Number(previous?.scanCount)||0)+1
+  };
+  if(change!=="ثابت"){
+   const detail=change==="فرصه جدید"?"نامزد برای نخستین بار شناسایی شد":
+    change==="تغییر جهت"?"جهت فرصت نسبت به اسکن قبل تغییر کرد":
+    change==="تقویت"?"توافق، امتیاز یا نزدیکی به سطح ماشه بهتر شد":
+    "توافق، امتیاز یا نزدیکی به سطح ماشه ضعیف‌تر شد";
+   setupEvent(now,c.symbol,change,detail+" | "+item.agreement+" | امتیاز "+item.proximityScore);
+  }
+  nextActive[c.symbol]=item;
+ }
+ for(const [symbol,previous] of Object.entries(setupTracker.active||{})){
+  if(nextActive[symbol])continue;
+  setupEvent(now,symbol,"خروج از فهرست",setupDisappearanceReason(bySymbol.get(symbol)));
+ }
+ setupTracker.active=nextActive;
+ setupTracker.lastScanAt=now;
+ saveSetupTracker();
+ renderSetupTracker();
+}
+function renderSetupTracker(){
+ const rows=$("setupTrackerRows"),history=$("setupTrackerHistory"),summary=$("setupTrackerSummary");
+ if(!rows||!history||!summary)return;
+ const active=Object.values(setupTracker.active||{}).sort((a,b)=>b.proximityScore-a.proximityScore);
+ summary.textContent="نامزدهای فعال: "+active.length+" | رویدادهای ثبت‌شده: "+setupTracker.history.length+
+  " | آخرین ثبت: "+(setupTracker.lastScanAt?new Date(setupTracker.lastScanAt).toLocaleString("fa-IR"):"—")+
+  " | تاریخچه فقط در همین مرورگر ذخیره می‌شود.";
+ if(!active.length)rows.innerHTML='<tr><td colspan="9">در این اسکن نامزد فعالی وجود ندارد؛ خروج نامزدهای قبلی در تاریخچه ثبت می‌شود.</td></tr>';
+ else rows.innerHTML=active.map(x=>{
+  const gap=Number.isFinite(x.levelGapPct)?x.levelGapPct.toFixed(3)+"% ("+(Number.isFinite(x.levelGapATR)?x.levelGapATR.toFixed(2)+" ATR":"—")+")":"—";
+  const ema=(x.emaSide||"نامشخص")+(Number.isFinite(x.emaGapPct)?" | فاصله "+x.emaGapPct.toFixed(3)+"%":"")+
+   (x.pullback?" | پولبک تشکیل شد":x.breakout?" | شکست تشکیل شد":" | پولبک/شکست هنوز نیست");
+  return "<tr><td>"+escapeHTML(x.symbol)+"</td><td class='"+sideClass(x.direction)+"'>"+escapeHTML(x.direction)+"</td><td>"+escapeHTML(x.change)+"</td><td>"+escapeHTML(x.agreement)+"</td><td>"+x.proximityScore+"/100</td><td>"+x.strength+"/100</td><td>"+escapeHTML(x.referenceType)+" | "+escapeHTML(gap)+"</td><td>"+escapeHTML(ema)+"</td><td class='reason'>"+escapeHTML(x.blockers)+"</td></tr>";
+ }).join("");
+ if(!setupTracker.history.length)history.innerHTML='<tr><td colspan="4">هنوز تغییری ثبت نشده است.</td></tr>';
+ else history.innerHTML=setupTracker.history.slice(0,20).map(x=>"<tr><td>"+escapeHTML(new Date(x.time).toLocaleString("fa-IR"))+"</td><td>"+escapeHTML(x.symbol)+"</td><td>"+escapeHTML(x.event)+"</td><td class='reason'>"+escapeHTML(x.detail)+"</td></tr>").join("");
 }
 
 function renderNearSignals(source=results,sourceLabel="آخرین اسکن"){
