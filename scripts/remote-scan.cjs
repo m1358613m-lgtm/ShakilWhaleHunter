@@ -59,6 +59,21 @@ function nextQuarterHour(date = new Date()) {
       const rows = [...document.querySelectorAll("#results tr")].map(tr =>
         [...tr.querySelectorAll("td")].map(td => td.innerText.trim())
       ).filter(row => row.length);
+      const nearCandidates = [...document.querySelectorAll("#nearSignalRows tr")].map(tr => {
+        const c = [...tr.querySelectorAll("td")].map(td => td.innerText.trim());
+        if (c.length < 8 || !c[0] || c[0].includes("در این اسکن")) return null;
+        const strength = Number((c[3] || "").replace(/[^0-9.]/g, ""));
+        return {
+          symbol: c[0],
+          direction: c[1],
+          agreement: c[2],
+          strength: Number.isFinite(strength) ? strength : 0,
+          trendDirection: c[4],
+          scalpDirection: c[5],
+          stage: c[6],
+          blockers: c[7]
+        };
+      }).filter(Boolean);
       const errorText = text("scanErrors");
       const errors = errorText && !errorText.includes("خطای داده ثبت نشد")
         ? errorText.split("\n").filter(Boolean) : [];
@@ -70,6 +85,7 @@ function nextQuarterHour(date = new Date()) {
         errorCount: Number(text("statErrors")) || errors.length,
         signalCount: Number(text("statSignals")) || 0,
         errorDetails: errors.slice(0, 20),
+        nearCandidates: nearCandidates.slice(0, 15),
         rows: rows.slice(0, 15).map(r => r.slice(0, 13))
       };
     });
