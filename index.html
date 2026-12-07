@@ -1317,6 +1317,8 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   if(scalpEnabled&&votes.SCALP.direction!==diagnosticDirection)entryChecks.push("رأی SCALP="+votes.SCALP.direction+"؛ جهت لازم "+diagnosticDirection+" است");
   if(Number.isFinite(confirm.ratio)&&confirm.ratio<.25)entryChecks.push("بدنه کندل کمتر از ۰٫۲۵ ATR است");
   if(!confirm.breakout&&!confirm.pullback)entryChecks.push("نه شکست معتبر رخ داده و نه پولبک EMA20");
+  if(confirm.trigger&&!confirm.limitSideValid)entryChecks.push("ماشه کندلی تشکیل شده، اما قیمت بازار از ناحیه Limit عبور کرده؛ ورود معتبر نیست و نباید تعقیب شود");
+  else if(confirm.trigger&&!confirm.limitReachable)entryChecks.push("ماشه کندلی تشکیل شده، اما Limit بیش از ۱٫۵ ATR از بازار فاصله دارد؛ ورود معتبر نیست");
   if(confirm.candleDirection&&confirm.candleDirection!==diagnosticDirection)entryChecks.push("جهت کندل بسته‌شده با جهت موردنظر هم‌خوان نیست");
   if(diagnosticDirection==="LONG"&&!confirm.aboveEma20)entryChecks.push("قیمت زیر EMA20 بسته شده");
   if(diagnosticDirection==="SHORT"&&!confirm.belowEma20)entryChecks.push("قیمت بالای EMA20 بسته شده");
