@@ -268,7 +268,7 @@ main,.page,.panel{min-width:0;max-width:100%}
 <div class="check"><label><input type="checkbox" value="LIQ" checked> Liquidity Hunter</label></div>
 <div class="check"><label><input type="checkbox" value="SMC" checked> Smart Money / ICT</label></div>
 <div class="check"><label><input type="checkbox" value="TREND" checked> Trend Hunter</label></div>
-<div class="check"><label><input type="checkbox" value="SCALP" checked> Precision Scalper</label></div>
+<div class="check"><label><input type="checkbox" value="SCALP"> Precision Scalper (اختیاری / دستی)</label></div>
 </div>
 <div class="actions">
 <button class="btn" id="selectAll">انتخاب همه</button>
@@ -278,7 +278,7 @@ main,.page,.panel{min-width:0;max-width:100%}
 خانواده حجم = Whale + Order Flow<br>
 خانواده ساختار = Liquidity + Smart Money<br>
 خانواده روند = Trend Hunter<br>
-Precision Scalper فقط تأییدکننده ورود است و رأی مستقل به توافق اضافه نمی‌کند.
+Precision Scalper به‌صورت پیش‌فرض خاموش است؛ هر زمان خواستی از همین گزینه دستی فعالش کن. در حالت خاموش، ماشه ورود با شروط کندل بسته‌شده و فیلترهای اصلی بررسی می‌شود. SCALP رأی مستقل به توافق خانواده‌ها اضافه نمی‌کند.
 </p>
 <p class="small">
 برای منطق ۲ از ۳، هر سه خانواده مستقل باید فعال باشند؛ اما لازم نیست هر سه خانواده رأی جهت‌دار بدهند.
@@ -1208,7 +1208,7 @@ function entryConfirmation(direction,c5,trendAligned,strength,minStrength,scalpV
   return {ok:false,reason:"قدرت روند کمتر از حداقل اجباری "+minStrength+" است",...metrics};
  }
 
- if(scalpDirection!==direction){
+ if(scalpDirection!=="OFF"&&scalpDirection!==direction){
   return {
    ok:false,
    reason:"Precision Scalper جهت "+direction+" را تأیید نکرده است؛ "+(scalpVote?.reason||"شرط‌های ورود کامل نیستند"),
@@ -1239,7 +1239,9 @@ function entryConfirmation(direction,c5,trendAligned,strength,minStrength,scalpV
 
  return {
   ok:true,
-  reason:"روند، Precision Scalper و ماشه کندل بسته‌شده ۵ دقیقه تأیید شدند",
+  reason:scalpDirection==="OFF"?
+   "روند و ماشه کندل بسته‌شده ۵ دقیقه تأیید شدند؛ SCALP دستی خاموش است":
+   "روند، Precision Scalper و ماشه کندل بسته‌شده ۵ دقیقه تأیید شدند",
   ...metrics
  };
 }
@@ -1350,8 +1352,7 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   direction:
   ["LONG","SHORT"].includes(votes.TREND.direction)?
    votes.TREND.direction:
-   ["LONG","SHORT"].includes(votes.SCALP.direction)?
-    votes.SCALP.direction:"WAIT";
+   "WAIT";
 
  const diagnosticTrendAligned=diagnosticDirection!=="WAIT"&&
   votes.TREND.direction===diagnosticDirection;
@@ -1378,7 +1379,7 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
  else{
   if(!diagnosticTrendAligned)entryChecks.push("روند چندتایم‌فریمی هم‌جهت نیست");
   if(strength<requiredStrength)entryChecks.push("قدرت روند "+strength+" کمتر از حداقل "+requiredStrength+" است");
-  if(votes.SCALP.direction!==diagnosticDirection)entryChecks.push("رأی SCALP="+votes.SCALP.direction+"؛ جهت لازم "+diagnosticDirection+" است");
+  if(scalpEnabled&&votes.SCALP.direction!==diagnosticDirection)entryChecks.push("رأی SCALP="+votes.SCALP.direction+"؛ جهت لازم "+diagnosticDirection+" است");
   if(Number.isFinite(confirm.ratio)&&confirm.ratio<.25)entryChecks.push("بدنه کندل کمتر از ۰٫۲۵ ATR است");
   if(!confirm.breakout&&!confirm.pullback)entryChecks.push("نه شکست معتبر رخ داده و نه پولبک EMA20");
   if(confirm.candleDirection&&confirm.candleDirection!==diagnosticDirection)entryChecks.push("جهت کندل بسته‌شده با جهت موردنظر هم‌خوان نیست");
@@ -1419,9 +1420,6 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
 
  }else if(strength<requiredStrength){
   reason="NO SETUP: قدرت روند "+strength+" است و از حداقل "+requiredStrength+" کمتر است.";
-
- }else if(!scalpEnabled){
-  reason="NO SETUP: برای تأیید زمان ورود، موتور Precision Scalper باید فعال باشد.";
 
  }else{
   if(!confirm.ok){
@@ -1473,7 +1471,8 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
    }else{
     status=direction;
     reason="سیگنال "+direction+
-     ": توافق ۲ از ۳ خانواده، روند قوی، SCALP، کندل بسته‌شده و نسبت سود به زیان تأیید شدند.";
+      (scalpEnabled?": توافق ۲ از ۳ خانواده، روند قوی، SCALP، کندل بسته‌شده و نسبت سود به زیان تأیید شدند.":
+       ": توافق ۲ از ۳ خانواده، روند قوی، ماشه کندل بسته‌شده و نسبت سود به زیان تأیید شدند؛ SCALP خاموش است.");
    }
   }
  }
@@ -2183,14 +2182,6 @@ async function scanMarket(){
 
  if(requiredFamilies<2||requiredFamilies>3){
   $("scanProgress").textContent="حد نصاب خانواده‌ها باید ۲ یا ۳ باشد.";
-  return;
- }
-
- if(!enabled.includes("SCALP")){
-  $("scanProgress").textContent=
-   "برای تأیید زمان ورود، موتور Precision Scalper را فعال کن.";
-
-  log("اسکن آغاز نشد: موتور SCALP برای تأیید ورود غیرفعال است.");
   return;
  }
 
