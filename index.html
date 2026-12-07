@@ -2245,7 +2245,7 @@ function buildNearSignalCandidates(source=results){
   const familyScore=r.familyCount>=3?20:14;
   const trendScore=trendAligned?25:0;
   const strengthScore=Math.round(Math.min(25,(strength/minStrength)*25));
-  const triggerScore=(confirm.trigger?10:0)+(confirm.limitReachable?10:0)+(confirm.bodyPass?10:0);
+  const triggerScore=confirm.trigger?10+(confirm.limitReachable?10:0)+(confirm.bodyPass?10:0):0;
   const proximityScore=Math.min(100,familyScore+trendScore+strengthScore+triggerScore);
   let stage="ضعیف؛ هنوز دور از تأیید";
   if(proximityScore>=80)stage="بسیار نزدیک به ورود";
