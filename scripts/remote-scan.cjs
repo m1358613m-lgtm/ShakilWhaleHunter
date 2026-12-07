@@ -1,0 +1,87 @@
+const { chromium } = require("playwright");
+const fs = require("node:fs");
+
+const PAGE_URL = process.env.PAGES_URL || "https://m1358613m-lgtm.github.io/ShakilWhaleHunter/";
+const OUTPUT = "scheduled-status.json";
+
+function nextQuarterHour(date = new Date()) {
+  const d = new Date(date);
+  d.setUTCSeconds(0, 0);
+  d.setUTCMinutes(Math.ceil((d.getUTCMinutes() + 1) / 15) * 15);
+  return d.toISOString();
+}
+
+(async () => {
+  const startedAt = new Date();
+  let browser;
+  const report = {
+    scannedAt: startedAt.toISOString(),
+    nextScheduledAt: nextQuarterHour(),
+    schedule: "*/15 * * * * (UTC)",
+    requestedSymbols: 15,
+    status: "error",
+    successfulSymbols: 0,
+    errorCount: 0,
+    signalCount: 0,
+    errorDetails: [],
+    rows: [],
+    error: null
+  };
+
+  try {
+    browser = await chromium.launch({ headless: true });
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    page.setDefaultTimeout(30000);
+
+    await page.goto(PAGE_URL, { waitUntil: "domcontentloaded", timeout: 90000 });
+    await page.locator("#connection").waitFor({ state: "visible", timeout: 90000 });
+    await page.waitForFunction(() => {
+      const t = document.querySelector("#connection")?.innerText || "";
+      return t.includes("متصل") || t.includes("خطا") || t.includes("خطای");
+    }, { timeout: 90000 });
+
+    await page.locator("#maxSymbols").fill("15");
+    await page.locator("#minFamilies").selectOption("2");
+    await page.locator("#scanInterval").fill("900");
+
+    await page.locator("#scanBtn").click();
+    await page.waitForFunction(() => {
+      const t = document.querySelector("#scanStatus")?.innerText || "";
+      return t.includes("پایان موفق") || t.includes("خطا:");
+    }, { timeout: 12 * 60 * 1000 });
+
+    const data = await page.evaluate(() => {
+      const text = id => document.getElementById(id)?.innerText?.trim() || "";
+      const rows = [...document.querySelectorAll("#results tr")].map(tr =>
+        [...tr.querySelectorAll("td")].map(td => td.innerText.trim())
+      ).filter(row => row.length);
+      const errorText = text("scanErrors");
+      const errors = errorText && !errorText.includes("خطای داده ثبت نشد")
+        ? errorText.split("\n").filter(Boolean) : [];
+      return {
+        scanStatus: text("scanStatus"),
+        scanProgress: text("scanProgress"),
+        requestedSymbols: Number(text("statSymbols")) || 15,
+        successfulSymbols: rows.filter(r => r.length > 1 && !r.join(" ").includes("داده‌ای برای نمایش")).length,
+        errorCount: Number(text("statErrors")) || errors.length,
+        signalCount: Number(text("statSignals")) || 0,
+        errorDetails: errors.slice(0, 20),
+        rows: rows.slice(0, 15).map(r => r.slice(0, 13))
+      };
+    });
+
+    Object.assign(report, data);
+    report.scannedAt = new Date().toISOString();
+    report.nextScheduledAt = nextQuarterHour();
+    report.status = data.scanStatus.includes("پایان موفق") ? "success" : "error";
+  } catch (error) {
+    report.error = String(error?.stack || error);
+    report.errorDetails = [String(error?.message || error)];
+  } finally {
+    if (browser) await browser.close().catch(() => {});
+    fs.writeFileSync(OUTPUT, JSON.stringify(report, null, 2) + "\n");
+  }
+})().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
