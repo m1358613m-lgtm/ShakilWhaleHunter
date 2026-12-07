@@ -218,7 +218,7 @@ main,.page,.panel{min-width:0;max-width:100%}
 <div class="panel">
 <h2>زمان‌بندی اسکن مستقل</h2>
 <div class="grid">
-<div class="stat"><strong id="remoteLastScan" style="font-size:15px">در انتظار اولین اجرا</strong><span>آخرین اسکن خودکار GitHub</span></div>
+<div class="stat"><strong id="remoteLastScan" style="font-size:15px">در انتظار اولین اجرا</strong><span id="remoteLastScanLabel">آخرین اسکن مستقل GitHub</span></div>
 <div class="stat"><strong id="remoteNextScan" style="font-size:15px">هر ۱۵ دقیقه</strong><span>نوبت برنامه‌ریزی‌شده بعدی</span></div>
 <div class="stat"><strong id="remoteCountdown" style="font-size:15px">—</strong><span>زمان باقی‌مانده تا نوبت بعد</span></div>
 <div class="stat"><strong id="remoteSummary" style="font-size:15px">هنوز گزارشی نیست</strong><span id="remoteTriggerLabel">نتیجه آخرین اجرای مستقل</span></div>
@@ -2156,6 +2156,8 @@ async function loadRemoteScheduleStatus(){
   const triggerLabel=triggerType==="schedule"?"آخرین اسکن زمان‌بندی‌شده GitHub":
    triggerType==="manual"?"آخرین اسکن دستی GitHub":
    triggerType==="push"?"آخرین اجرای ناشی از تغییر کد GitHub":"آخرین اجرای مستقل GitHub";
+  const lastScanLabel=$("remoteLastScanLabel");
+  if(lastScanLabel)lastScanLabel.textContent=triggerLabel;
   const triggerEl=$("remoteTriggerLabel");
   if(triggerEl)triggerEl.textContent=triggerLabel;
   const nextMs=data.nextScheduledAt?new Date(data.nextScheduledAt).getTime():NaN;
