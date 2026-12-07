@@ -2361,7 +2361,7 @@ function buildNearSignalCandidates(source=results){
   const triggerScore=confirm.trigger?(confirm.limitReachable?30:0):0;
   let proximityScore=Math.min(100,familyScore+trendScore+strengthScore+triggerScore);
   if(setupMissing)proximityScore=Math.min(proximityScore,49);
-  const limitEvidence=[confirm.reason,r.reason,...(confirm.diagnosticReasons||[])].filter(Boolean).join("؛ ");
+  const limitEvidence=[confirm.reason,r.reason,confirm.diagnosticSummary,...(confirm.diagnosticReasons||[])].filter(Boolean).join("؛ ");
   const missedLimit=(!!confirm.trigger&&!confirm.limitReachable)||/قیمت بازار از ناحیه Limit عبور کرده|عبور از ناحیه Limit/.test(limitEvidence);
   const limitReason=String((confirm.diagnosticReasons||[]).find(x=>/Limit|عبور/.test(x))||confirm.reason||r.reason||"");
   if(missedLimit)proximityScore=Math.min(proximityScore,54);
