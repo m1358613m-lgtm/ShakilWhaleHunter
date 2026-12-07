@@ -92,7 +92,7 @@ footer{text-align:center;color:var(--muted);padding:18px;font-size:10px;line-hei
 <option value="2" selected>2 از 3</option>
 <option value="3">3 از 3</option>
 </select></div>
-<div><label>فاصله اسکن خودکار (ثانیه)</label><input id="scanInterval" type="number" min="60" max="1800" value="180"></div>
+<div><label>فاصله اسکن خودکار</label><input id="scanInterval" type="number" min="900" max="1800" step="900" value="900"><div class="small">۱۵ دقیقه؛ هم‌تراز با دقیقه‌های ۰۰، ۱۵، ۳۰ و ۴۵</div></div>
 <div><label>حداقل قدرت روند</label><input id="minStrength" type="number" min="60" max="90" value="60"></div>
 </div>
 <div class="actions">
@@ -102,6 +102,18 @@ footer{text-align:center;color:var(--muted);padding:18px;font-size:10px;line-hei
 </div>
 <div class="small" id="scanProgress">آماده اسکن</div>
 <div class="progress"><span id="progressBar"></span></div>
+<div class="small" id="localScheduleStatus" style="margin-top:10px">آخرین اسکن این صفحه: — | اسکن بعدی: —</div>
+</div>
+
+<div class="panel">
+<h2>زمان‌بندی اسکن مستقل</h2>
+<div class="grid">
+<div class="stat"><strong id="remoteLastScan" style="font-size:15px">در انتظار اولین اجرا</strong><span>آخرین اسکن خودکار GitHub</span></div>
+<div class="stat"><strong id="remoteNextScan" style="font-size:15px">هر ۱۵ دقیقه</strong><span>نوبت برنامه‌ریزی‌شده بعدی</span></div>
+<div class="stat"><strong id="remoteCountdown" style="font-size:15px">—</strong><span>زمان باقی‌مانده تا نوبت بعد</span></div>
+<div class="stat"><strong id="remoteSummary" style="font-size:15px">هنوز گزارشی نیست</strong><span>نتیجه آخرین اجرای مستقل</span></div>
+</div>
+<div class="small" id="remoteErrorSummary" style="margin-top:8px">اسکن مستقل هر ۱۵ دقیقه اجرا می‌شود؛ حتی اگر این صفحه یا گوشی بسته باشد. زمان شروع GitHub Actions ممکن است چند دقیقه تأخیر داشته باشد.</div>
 </div>
 
 <div class="panel">
@@ -1927,6 +1939,54 @@ function clearTracker(){
  log("سوابق عملکرد سیگنال‌ها و موتورها پاک شدند.");
 }
 
+
+const REMOTE_STATUS_URL="https://raw.githubusercontent.com/m1358613m-lgtm/ShakilWhaleHunter/data-quality-fix/scheduled-status.json";
+
+let remoteScheduleData=null;
+
+function localDateTime(value){
+ if(!value)return "—";
+ const d=new Date(value);
+ return Number.isNaN(d.getTime())?"—":d.toLocaleString("fa-IR");
+}
+
+async function loadRemoteScheduleStatus(){
+ try{
+  const response=await fetch(REMOTE_STATUS_URL+"?v="+Date.now(),{cache:"no-store"});
+  if(!response.ok)throw new Error("HTTP "+response.status);
+  const data=await response.json();
+  remoteScheduleData=data;
+  $("remoteLastScan").textContent=localDateTime(data.scannedAt);
+  $("remoteNextScan").textContent=localDateTime(data.nextScheduledAt);
+  const ok=Number(data.successfulSymbols)||0;
+  const errors=Number(data.errorCount)||0;
+  const signals=Number(data.signalCount)||0;
+  $("remoteSummary").textContent=(data.status==="success"?"موفق":"دارای خطا")+" | "+ok+" تحلیل";
+  $("remoteErrorSummary").textContent=
+   "نمادها: "+(data.requestedSymbols??15)+
+   " | تحلیل موفق: "+ok+
+   " | خطا: "+errors+
+   " | سیگنال: "+signals+
+   (data.errorDetails?.length?"\nخطاهای آخرین اجرا: "+data.errorDetails.slice(0,5).join(" ؛ "):"");
+  updateRemoteCountdown();
+ }catch(e){
+  $("remoteLastScan").textContent="گزارش هنوز دریافت نشده";
+  $("remoteSummary").textContent="در انتظار اجرا";
+  $("remoteErrorSummary").textContent="گزارش اسکن مستقل هنوز منتشر نشده یا در دسترس نیست: "+e.message;
+ }
+}
+
+function updateRemoteCountdown(){
+ const target=remoteScheduleData?.nextScheduledAt;
+ if(!target){$("remoteCountdown").textContent="—";return;}
+ const ms=new Date(target).getTime()-Date.now();
+ if(!Number.isFinite(ms)){$("remoteCountdown").textContent="—";return;}
+ if(ms<=0){$("remoteCountdown").textContent="در انتظار شروع اجرا";return;}
+ const total=Math.floor(ms/1000);
+ const h=Math.floor(total/3600),m=Math.floor((total%3600)/60),sec=total%60;
+ $("remoteCountdown").textContent=(h?h+"ساعت ":"")+(m?m+"دقیقه ":"")+sec+"ثانیه";
+}
+
 /* SCAN CONTROL */
 async function scanMarket(){
  if(scanning){
@@ -2023,6 +2083,7 @@ async function scanMarket(){
   });
 
   lastScanAt=Date.now();
+  updateLocalScheduleDisplay();
 
   renderResults();
   updateSymbolSelect();
@@ -2510,26 +2571,32 @@ async function testConnection(){
 }
 
 /* AUTO SCAN */
+function nextQuarterHour(from=new Date()){
+ const next=new Date(from);
+ next.setSeconds(0,0);
+ const minute=next.getMinutes();
+ next.setMinutes(Math.ceil((minute+1)/15)*15);
+ return next;
+}
+
+function updateLocalScheduleDisplay(){
+ const last=lastScanAt?new Date(lastScanAt).toLocaleString("fa-IR"):"—";
+ const next=autoRunning?nextQuarterHour().toLocaleString("fa-IR"):"با شروع اسکن خودکار";
+ const el=$("localScheduleStatus");
+ if(el)el.textContent="آخرین اسکن این صفحه: "+last+" | نوبت بعدی خودکار: "+next;
+}
+
 function scheduleNextAuto(){
  clearTimeout(autoTimer);
-
  if(!autoRunning)return;
-
- const seconds=Math.max(
-  60,
-  Math.min(1800,Number($("scanInterval").value)||180)
- );
-
+ const next=nextQuarterHour();
+ const delay=Math.max(1000,next.getTime()-Date.now());
+ updateLocalScheduleDisplay();
  autoTimer=setTimeout(async()=>{
   if(!autoRunning)return;
-
-  if(!scanning&&!connectionTesting){
-   await scanMarket();
-  }else{
-   scheduleNextAuto();
-  }
-
- },seconds*1000);
+  if(!scanning&&!connectionTesting)await scanMarket();
+  else scheduleNextAuto();
+ },delay);
 }
 
 function startAuto(){
@@ -2538,7 +2605,8 @@ function startAuto(){
  autoRunning=true;
  $("autoBtn").textContent="اسکن خودکار فعال است";
 
- log("اسکن خودکار فعال شد.");
+ log("اسکن خودکار فعال شد؛ زمان‌بندی روی دقیقه‌های ۰۰، ۱۵، ۳۰ و ۴۵ تنظیم شد.");
+ updateLocalScheduleDisplay();
 
  if(!scanning&&!connectionTesting){
   scanMarket();
@@ -2555,6 +2623,7 @@ function stopAuto(){
  $("autoBtn").textContent="شروع اسکن خودکار";
 
  log("اسکن خودکار متوقف شد.");
+ updateLocalScheduleDisplay();
 }
 
 /* EVENTS */
@@ -2595,6 +2664,10 @@ window.addEventListener("resize",()=>{
 log("SHAKIL WHALE HUNTER BALANCED EDITION آماده است.");
 renderTracker();
 renderEngineScorecard();
+loadRemoteScheduleStatus();
+setInterval(updateRemoteCountdown,1000);
+setInterval(loadRemoteScheduleStatus,60000);
+setInterval(updateLocalScheduleDisplay,1000);
 testConnection();
 
 </script>
