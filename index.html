@@ -127,6 +127,12 @@ footer{border-top:1px solid #202c3d;margin-top:12px}
 }
 
 
+/* PERIODIC TRACKER SUMMARY — presentation only */
+.tracker-period-panel{border-color:#65512d;background:linear-gradient(145deg,#151d2a,#101722)}
+.tracker-period-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.tracker-period-grid .stat{min-width:0}
+.tracker-period-grid .stat strong{font-size:clamp(17px,3vw,23px)}
+.tracker-period-panel .small{margin:12px 2px 0}
 /* SHAKIL MOBILE UX FIX — CSS ONLY; trading logic unchanged */
 h1{display:block;line-height:1.4;padding-block:2px;overflow:visible;overflow-wrap:normal}
 header{padding-top:clamp(20px,5vw,30px)}
@@ -328,6 +334,19 @@ SCALP رأی مستقل نیست؛ فقط زمان ورود را تأیید می
 <div class="stat"><strong id="trackLosses">0</strong><span>حد ضرر ثبت‌شده</span></div>
 <div class="stat"><strong id="trackNet">0%</strong><span>بازده خالص فرضی</span></div>
 <div class="stat"><strong id="trackAmbiguous">0</strong><span>نتایج مبهم</span></div>
+</div>
+<div class="panel tracker-period-panel">
+<h2>خلاصه عملکرد دوره‌ای</h2>
+<div class="stats tracker-period-grid">
+<div class="stat"><strong id="trackAllWinRate">—</strong><span>درصد موفقیت کل</span></div>
+<div class="stat"><strong id="trackTodayCount">0</strong><span>معاملات بسته‌شده امروز</span></div>
+<div class="stat"><strong id="trackTodayWinRate">—</strong><span>درصد موفقیت امروز</span></div>
+<div class="stat"><strong id="trackTodayNet">0%</strong><span>بازده خالص امروز</span></div>
+<div class="stat"><strong id="trackWeekCount">0</strong><span>معاملات بسته‌شده این هفته</span></div>
+<div class="stat"><strong id="trackWeekWinRate">—</strong><span>درصد موفقیت این هفته</span></div>
+<div class="stat"><strong id="trackWeekNet">0%</strong><span>بازده خالص این هفته</span></div>
+</div>
+<p class="small">محاسبه بر اساس سیگنال‌های بسته‌شده و نتیجه فرضی آن‌هاست. موارد مبهم و تأییدنشده از درصد موفقیت و بازده دوره‌ای کنار گذاشته می‌شوند؛ نتایج هنوز واقعی یا تضمین‌شده نیستند.</p>
 </div>
 <div class="actions">
 <button class="btn" id="refreshTracker">به‌روزرسانی</button>
@@ -1954,6 +1973,36 @@ function renderTracker(){
  $("trackLosses").textContent=losses;
  $("trackAmbiguous").textContent=ambiguous;
  $("trackNet").textContent=fmt(net,2)+"%";
+
+ // Period summaries use locally stored, closed and verifiable signal outcomes only.
+ const validClosed=trackedSignals.filter(x=>
+  ["TP1","TP2","TP3","SL","EXPIRED"].includes(x.status)&&
+  Number.isFinite(Number(x.closedAt))&&
+  Number.isFinite(Number(x.realizedPct))
+ );
+ const now=new Date();
+ const dayStart=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime();
+ const weekStartDate=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+ const mondayOffset=(weekStartDate.getDay()+6)%7;
+ weekStartDate.setDate(weekStartDate.getDate()-mondayOffset);
+ const weekStart=weekStartDate.getTime();
+ const summarizePeriod=rows=>{
+  const wins=rows.filter(x=>Number(x.realizedPct)>0).length;
+  const net=rows.reduce((sum,x)=>sum+(Number(x.realizedPct)||0),0);
+  return {count:rows.length,rate:rows.length?wins/rows.length*100:null,net};
+ };
+ const allSummary=summarizePeriod(validClosed);
+ const todaySummary=summarizePeriod(validClosed.filter(x=>Number(x.closedAt)>=dayStart));
+ const weekSummary=summarizePeriod(validClosed.filter(x=>Number(x.closedAt)>=weekStart));
+ $("trackAllWinRate").textContent=allSummary.rate===null?"—":fmt(allSummary.rate,1)+"%";
+ $("trackTodayCount").textContent=todaySummary.count;
+ $("trackTodayWinRate").textContent=todaySummary.rate===null?"—":fmt(todaySummary.rate,1)+"%";
+ $("trackTodayNet").textContent=fmt(todaySummary.net,2)+"%";
+ $("trackWeekCount").textContent=weekSummary.count;
+ $("trackWeekWinRate").textContent=weekSummary.rate===null?"—":fmt(weekSummary.rate,1)+"%";
+ $("trackWeekNet").textContent=fmt(weekSummary.net,2)+"%";
+ $("trackTodayNet").className=todaySummary.net>=0?"good":"bad";
+ $("trackWeekNet").className=weekSummary.net>=0?"good":"bad";
 
  const body=$("trackerRows");
 
