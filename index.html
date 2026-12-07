@@ -252,9 +252,9 @@ main,.page,.panel{min-width:0;max-width:100%}
 <thead><tr>
 <th>نماد</th><th>جهت</th><th>توافق خانواده</th><th>رأی خانواده‌ها</th>
 <th>قیمت بازار</th><th>قیمت Limit / تشخیصی</th><th>SL</th><th>TP1</th><th>TP2</th><th>TP3</th>
-<th>قدرت روند</th><th>علت تصمیم</th><th>تأیید ورود</th><th>جزئیات</th>
+<th>قدرت روند</th><th>علت تصمیم</th><th>تأیید ورود</th><th>مراحل تصمیم</th><th>جزئیات</th>
 </tr></thead>
-<tbody id="results"><tr><td colspan="14" class="muted">هنوز اسکن انجام نشده است.</td></tr></tbody>
+<tbody id="results"><tr><td colspan="15" class="muted">هنوز اسکن انجام نشده است.</td></tr></tbody>
 </table></div>
 </div>
 </section>
@@ -1440,6 +1440,9 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   familyCount,
   requiredFamilies,
   activeFamilyCount,
+  allFamiliesActive,
+  consensusReady,
+  trendAligned,
   strength,
   requiredStrength,
   entryStrength,
@@ -2130,7 +2133,7 @@ async function loadRemoteScheduleStatus(){
 function renderRemoteResults(rows){
  const body=$("results");
  if(!body)return;
- if(!rows.length){body.innerHTML='<tr><td colspan="14">اسکن مستقل هنوز نتیجه‌ای منتشر نکرده است.</td></tr>';return;}
+ if(!rows.length){body.innerHTML='<tr><td colspan="15">اسکن مستقل هنوز نتیجه‌ای منتشر نکرده است.</td></tr>';return;}
  body.innerHTML=rows.map(row=>{
   const v=Array.isArray(row)?row:[];
   const direction=String(v[1]||"WAIT"),votes=String(v[3]||"");
@@ -2141,7 +2144,9 @@ function renderRemoteResults(rows){
   const reason=hasLong&&hasShort
    ?"CONFLICT: تعارض بین خانواده‌ها: "+longParts.join("، ")+" در برابر "+shortParts.join("، ")
    :String(v[11]||"");
-  const cells=[v[0],direction,v[2],votes,v[4],v[5],v[6],v[7],v[8],v[9],v[10],reason,v[12],"اسکن مستقل GitHub"];
+  const familyCount=Number((String(v[2]||"").match(/^(\d+)/)||[])[1]||0);
+  const stageText=decisionStageText({status:direction,reason,familyCount,requiredFamilies:2,activeFamilyCount:3,confirm:{diagnosticSummary:String(v[12]||""),reason:String(v[12]||""),trendAligned:!reason.includes("روند چندتایم‌فریمی"),trigger:!String(v[12]||"").includes("شکست معتبر")&&!String(v[12]||"").includes("نه شکست"),bodyPass:!String(v[12]||"").includes("۰٫۲۵ ATR"),limitSideValid:!String(v[12]||"").includes("عبور کرده"),limitReachable:!String(v[12]||"").includes("بیش از ۱٫۵ ATR")}});
+  const cells=[v[0],direction,v[2],votes,v[4],v[5],v[6],v[7],v[8],v[9],v[10],reason,v[12],stageText,"اسکن مستقل GitHub"];
   return "<tr>"+cells.map((value,i)=>"<td class='"+(i===1?sideClass(direction):i===11?"reason":"")+"'>"+escapeHTML(String(value??"—"))+"</td>").join("")+"</tr>";
  }).join("");
 }
@@ -2374,11 +2379,32 @@ function hasLimitCandidate(r){
   (!r.confirm?.scalpDirection||r.confirm.scalpDirection==="OFF"||r.confirm.scalpDirection===r.confirm.diagnosticDirection);
 }
 
+function decisionStageText(r){
+ const c=r.confirm||{},reason=String(r.reason||""),diagnostic=String(c.diagnosticSummary||c.reason||"");
+ const conflict=!!r.conflict||String(r.status||"").includes("CONFLICT")||reason.includes("CONFLICT");
+ const active=Number(r.activeFamilyCount??3),count=Number(r.familyCount??0),required=Number(r.requiredFamilies??2);
+ let stage1="۱ توافق خانواده‌ها: تأیید";
+ if(conflict)stage1="۱ توافق خانواده‌ها: رد؛ تعارض جهت";
+ else if(active<3)stage1="۱ توافق خانواده‌ها: رد؛ خانواده غیرفعال";
+ else if(count<required)stage1="۱ توافق خانواده‌ها: رد؛ اجماع ناکافی";
+ let stage2="۲ آمادگی ماشه: تأیید";
+ if(conflict||active<3||count<required)stage2="۲ آمادگی ماشه: بررسی نشد";
+ else if(c.trendAligned===false||reason.includes("روند چندتایم‌فریمی")||reason.includes("قدرت روند"))stage2="۲ آمادگی ماشه: رد؛ فیلتر روند";
+ else if(c.bodyPass===false||c.trigger===false||reason.includes("شرایط تشکیل ناحیه ورود")||diagnostic.includes("شکست معتبر")||diagnostic.includes("کندل نزولی")||diagnostic.includes("کندل صعودی")||diagnostic.includes("EMA20"))stage2="۲ آمادگی ماشه: رد؛ شرط کندل/شکست/پولبک";
+ let stage3="۳ اعتبار Limit و ریسک: تأیید";
+ if(conflict||active<3||count<required||stage2!=="۲ آمادگی ماشه: تأیید")stage3="۳ اعتبار Limit و ریسک: بررسی نشد";
+ else if(c.limitSideValid===false||reason.includes("قیمت بازار از ناحیه Limit عبور کرده")||diagnostic.includes("قیمت بازار از ناحیه Limit عبور کرده"))stage3="۳ اعتبار Limit و ریسک: رد؛ قیمت عبور کرده";
+ else if(c.limitReachable===false||reason.includes("بیش از ۱٫۵ ATR")||diagnostic.includes("بیش از ۱٫۵ ATR"))stage3="۳ اعتبار Limit و ریسک: رد؛ فاصله زیاد";
+ else if(reason.includes("نسبت سود به زیان")||reason.includes("کارمزد")||diagnostic.includes("سود خالص هدف اول")||diagnostic.includes("نسبت سود به زیان"))stage3="۳ اعتبار Limit و ریسک: رد؛ نسبت سود/هزینه";
+ else if(String(r.status||"")==="WAIT"&&!c.ok)stage3="۳ اعتبار Limit و ریسک: رد؛ فیلتر نهایی";
+ return stage1+" | "+stage2+" | "+stage3;
+}
+
 function renderResults(){
  const body=$("results");
 
  if(!results.length){
-  body.innerHTML='<tr><td colspan="14">داده‌ای برای نمایش وجود ندارد.</td></tr>';
+  body.innerHTML='<tr><td colspan="15">داده‌ای برای نمایش وجود ندارد.</td></tr>';
   return;
  }
 
@@ -2407,6 +2433,7 @@ function renderResults(){
   <td>${r.consensusDirection==="WAIT"?"—":r.strength+"/100"}</td>
   <td class="reason">${escapeHTML(r.reason)}</td>
   <td class="reason">${escapeHTML(r.confirm.diagnosticSummary||r.confirm.reason)}</td>
+  <td class="reason">${escapeHTML(decisionStageText(r))}</td>
   <td><button class="btn" onclick="showSymbol(${i})">جزئیات</button></td>
   </tr>`;
  }).join("");
