@@ -6,7 +6,7 @@ on:
       - ".github/workflows/whale-hunter-scan.yml"
       - "scripts/remote-scan.cjs"
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
 
 permissions:
