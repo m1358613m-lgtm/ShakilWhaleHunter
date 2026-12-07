@@ -334,6 +334,9 @@ SCALP رأی مستقل نیست؛ فقط زمان ورود را تأیید می
 <div class="stat"><strong id="trackLosses">0</strong><span>حد ضرر ثبت‌شده</span></div>
 <div class="stat"><strong id="trackNet">0%</strong><span>بازده خالص فرضی</span></div>
 <div class="stat"><strong id="trackAmbiguous">0</strong><span>نتایج مبهم</span></div>
+<div class="stat"><strong id="trackFilled">0</strong><span>ورودهای اجراشده</span></div>
+<div class="stat"><strong id="trackNotFilled">0</strong><span>Limit اجرا‌نشده</span></div>
+<div class="stat"><strong id="trackClosedValid">0</strong><span>نتایج بسته معتبر</span></div>
 </div>
 <div class="panel tracker-period-panel">
 <h2>خلاصه عملکرد دوره‌ای</h2>
@@ -1624,6 +1627,12 @@ function trackNewSignal(r){
   signalPrice:r.signalPrice,
   entryGapPct:Number(r.entryGapPct)||0,
   entryLimitPct:LATE_ENTRY_LIMIT,
+  familyVotes:{
+   VOLUME:(r.familyVotes?.VOLUME||r.votes?.WHALE?.direction||r.votes?.FLOW?.direction||"WAIT"),
+   STRUCTURE:(r.familyVotes?.STRUCTURE||r.votes?.LIQ?.direction||r.votes?.SMC?.direction||"WAIT"),
+   TREND:(r.familyVotes?.TREND||r.votes?.TREND?.direction||"WAIT"),
+   SCALP:(r.votes?.SCALP?.direction||"OFF")
+  },
   feeRate:(Number($("fee").value)||FEE_DEFAULT)/100,
   entry:vals[0],
   sl:vals[1],
@@ -1885,12 +1894,16 @@ function renderTracker(){
  const ambiguous=trackedSignals.filter(x=>
   ["AMBIGUOUS","UNVERIFIED"].includes(x.status)
  ).length;
-
- const completed=trackedSignals.filter(x=>
-  ["TP1","TP2","TP3","SL","EXPIRED","AMBIGUOUS","UNVERIFIED"].includes(x.status)
+ const filled=trackedSignals.filter(x=>
+  ["ACTIVE","TP1","TP2","TP3","SL","EXPIRED"].includes(x.status)
+ ).length;
+ const notFilled=trackedSignals.filter(x=>x.status==="NOT_FILLED").length;
+ const validClosed=trackedSignals.filter(x=>
+  ["TP1","TP2","TP3","SL","EXPIRED"].includes(x.status)&&
+  Number.isFinite(Number(x.closedAt))&&
+  Number.isFinite(Number(x.realizedPct))
  );
-
- const net=completed.reduce((sum,x)=>
+ const net=validClosed.reduce((sum,x)=>
   sum+(Number(x.realizedPct)||0),0
  );
 
@@ -1899,14 +1912,12 @@ function renderTracker(){
  $("trackWins").textContent=wins;
  $("trackLosses").textContent=losses;
  $("trackAmbiguous").textContent=ambiguous;
+ $("trackFilled").textContent=filled;
+ $("trackNotFilled").textContent=notFilled;
+ $("trackClosedValid").textContent=validClosed.length;
  $("trackNet").textContent=fmt(net,2)+"%";
 
- // Period summaries use locally stored, closed and verifiable signal outcomes only.
- const validClosed=trackedSignals.filter(x=>
-  ["TP1","TP2","TP3","SL","EXPIRED"].includes(x.status)&&
-  Number.isFinite(Number(x.closedAt))&&
-  Number.isFinite(Number(x.realizedPct))
- );
+ // Period summaries include only filled and verifiable closed outcomes.
  const now=new Date();
  const dayStart=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime();
  const weekStartDate=new Date(now.getFullYear(),now.getMonth(),now.getDate());
@@ -1975,7 +1986,7 @@ function renderTracker(){
 function exportTrackerCSV(){
  const headers=[
   "symbol","side","createdAt","signalPrice","entry","current",
-  "stop","tp1","tp2","tp3","status","netReturnPct","MFE","MAE","initialEntryGapPct","entryLimitPct","reason"
+  "stop","tp1","tp2","tp3","status","netReturnPct","MFE","MAE","initialEntryGapPct","entryLimitPct","volumeFamily","structureFamily","trendFamily","scalpVote","filledAt","closedAt","reason"
  ];
 
  const rows=trackedSignals.map(r=>[
@@ -1995,6 +2006,12 @@ function exportTrackerCSV(){
   Math.abs(r.mae),
   r.entryGapPct??"",
   r.entryLimitPct??LATE_ENTRY_LIMIT,
+  r.familyVotes?.VOLUME??"",
+  r.familyVotes?.STRUCTURE??"",
+  r.familyVotes?.TREND??"",
+  r.familyVotes?.SCALP??"",
+  r.filledAt?new Date(r.filledAt).toISOString():"",
+  r.closedAt?new Date(r.closedAt).toISOString():"",
   r.reason||""
  ]);
 
