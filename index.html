@@ -2360,7 +2360,7 @@ function buildNearSignalCandidates(source=results){
    (confirm.diagnosticReasons||[]).some(x=>x.includes("نه شکست معتبر")||x.includes("پولبک EMA20 تشکیل نشده"));
   const triggerScore=confirm.trigger?(confirm.limitReachable?30:0):0;
   let proximityScore=Math.min(100,familyScore+trendScore+strengthScore+triggerScore);
-  if(setupMissing)proximityScore=Math.min(proximityScore,69);
+  if(setupMissing)proximityScore=Math.min(proximityScore,49);
   const missedLimit=!!confirm.trigger&&!confirm.limitReachable;
   const limitReason=String(confirm.reason||r.reason||"");
   if(missedLimit)proximityScore=Math.min(proximityScore,54);
@@ -2490,7 +2490,7 @@ function renderNearSignals(source=results,sourceLabel="آخرین اسکن"){
  const candidates=(source.length&&source[0]?.agreement?
   source:buildNearSignalCandidates(source)).map(c=>{
    const missingSetup=(c.blockers||"").includes("نه شکست معتبر رخ داده و نه پولبک EMA20");
-   return missingSetup?{...c,proximityScore:Math.min(Number(c.proximityScore)||0,69),priority:Math.min(Number(c.priority)||0,69),stage:"منتظر شکست معتبر/پولبک EMA20"}:c;
+   return missingSetup?{...c,proximityScore:Math.min(Number(c.proximityScore)||0,49),priority:Math.min(Number(c.priority)||0,49),stage:"منتظر شکست معتبر/پولبک EMA20"}:c;
   });
  const body=$("nearSignalRows");
  if(!body)return;
