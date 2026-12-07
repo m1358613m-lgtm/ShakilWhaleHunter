@@ -494,6 +494,15 @@ function fmt(n,d=6){
  return Number(n).toLocaleString("en-US",{maximumFractionDigits:d});
 }
 
+// Price precision fallback for symbols whose exchange tick metadata is unavailable.
+// Keep enough decimals for low-priced contracts without changing stored calculations.
+function fmtPrice(value,symbol){
+ if(value===null||value===undefined||!Number.isFinite(Number(value)))return "—";
+ const n=Math.abs(Number(value));
+ const digits=n===0?8:n<0.000001?12:n<0.0001?10:n<0.01?9:n<1?8:n<100?6:n<10000?4:2;
+ return Number(value).toLocaleString("en-US",{minimumFractionDigits:0,maximumFractionDigits:digits,useGrouping:true});
+}
+
 function sideClass(s){
  return s==="LONG"?"long":s==="SHORT"?"short":"wait";
 }
@@ -1974,12 +1983,12 @@ function renderTracker(){
   <td>${escapeHTML(r.symbol)}</td>
   <td class="${sideClass(r.side)}">${r.side}</td>
   <td>${new Date(r.createdAt).toLocaleString("fa-IR")}</td>
-  <td>${fmt(r.entry)}</td>
-  <td>${fmt(r.current)}</td>
-  <td>${fmt(r.sl)}</td>
-  <td>${fmt(r.tp1)}</td>
-  <td>${fmt(r.tp2)}</td>
-  <td>${fmt(r.tp3)}</td>
+  <td>${fmtPrice(r.entry,r.symbol)}</td>
+  <td>${fmtPrice(r.current,r.symbol)}</td>
+  <td>${fmtPrice(r.sl,r.symbol)}</td>
+  <td>${fmtPrice(r.tp1,r.symbol)}</td>
+  <td>${fmtPrice(r.tp2,r.symbol)}</td>
+  <td>${fmtPrice(r.tp3,r.symbol)}</td>
   <td class="${cls}" title="${escapeHTML(r.reason||"")}">${escapeHTML(statusLabel)}</td>
   <td class="${ret>=0?"good":"bad"}">${fmt(ret,3)}%</td>
   <td class="good">${fmt(Math.max(0,r.mfe),3)}%</td>
@@ -1992,7 +2001,7 @@ function renderTracker(){
 function exportTrackerCSV(){
  const headers=[
   "symbol","side","createdAt","signalPrice","entry","current",
-  "stop","tp1","tp2","tp3","status","netReturnPct","MFE","MAE","initialEntryGapPct","entryLimitPct","volumeFamily","structureFamily","trendFamily","scalpVote","filledAt","closedAt","reason"
+  "stop","tp1","tp2","tp3","status","netReturnPct","signalPriceDisplay","entryDisplay","currentDisplay","stopDisplay","tp1Display","tp2Display","tp3Display","MFE","MAE","initialEntryGapPct","entryLimitPct","volumeFamily","structureFamily","trendFamily","scalpVote","filledAt","closedAt","reason"
  ];
 
  const rows=trackedSignals.map(r=>[
@@ -2018,7 +2027,14 @@ function exportTrackerCSV(){
   r.familyVotes?.SCALP??"",
   r.filledAt?new Date(r.filledAt).toISOString():"",
   r.closedAt?new Date(r.closedAt).toISOString():"",
-  r.reason||""
+  r.reason||"",
+  fmtPrice(r.signalPrice,r.symbol),
+  fmtPrice(r.entry,r.symbol),
+  fmtPrice(r.current,r.symbol),
+  fmtPrice(r.sl,r.symbol),
+  fmtPrice(r.tp1,r.symbol),
+  fmtPrice(r.tp2,r.symbol),
+  fmtPrice(r.tp3,r.symbol)
  ]);
 
  const csv=[headers,...rows]
@@ -2341,12 +2357,12 @@ function renderResults(){
   <td class="${sideClass(r.status)}">${escapeHTML(r.status)}</td>
   <td>${escapeHTML(agreement)}</td>
   <td title="${escapeHTML(familyText)}">${escapeHTML(familyText)}</td>
-  <td>${fmt(r.signalPrice)}</td>
-  <td>${fmt(l.entry??(hasLimitCandidate(r)?r.confirm.limitEntry:null))}${hasLimitCandidate(r)?' <small class="wait">تشخیصی</small>':""}</td>
-  <td>${fmt(l.sl)}</td>
-  <td>${fmt(l.tp1)}</td>
-  <td>${fmt(l.tp2)}</td>
-  <td>${fmt(l.tp3)}</td>
+  <td>${fmtPrice(r.signalPrice,r.symbol)}</td>
+  <td>${fmtPrice(l.entry??(hasLimitCandidate(r)?r.confirm.limitEntry:null),r.symbol)}${hasLimitCandidate(r)?' <small class="wait">تشخیصی</small>':""}</td>
+  <td>${fmtPrice(l.sl,r.symbol)}</td>
+  <td>${fmtPrice(l.tp1,r.symbol)}</td>
+  <td>${fmtPrice(l.tp2,r.symbol)}</td>
+  <td>${fmtPrice(l.tp3,r.symbol)}</td>
   <td>${r.consensusDirection==="WAIT"?"—":r.strength+"/100"}</td>
   <td class="reason">${escapeHTML(r.reason)}</td>
   <td class="reason">${escapeHTML(r.confirm.diagnosticSummary||r.confirm.reason)}</td>
@@ -2392,10 +2408,10 @@ function showDetails(r){
  let html=
   `<div class="cardrow"><b>نماد / جهت</b><span class="${sideClass(r.status)}">${escapeHTML(r.symbol)} / ${escapeHTML(r.status)}</span></div>`;
 
- html+=`<div class="cardrow"><b>قیمت لحظه‌ای بازار</b><span>${fmt(r.signalPrice)}</span></div>`;
+ html+=`<div class="cardrow"><b>قیمت لحظه‌ای بازار</b><span>${fmtPrice(r.signalPrice,r.symbol)}</span></div>`;
  html+=`<div class="cardrow"><b>قیمت فعلی بازار (صرفاً اطلاع)</b><span>${fmt(r.signalPrice)}</span></div>`;
- html+=`<div class="cardrow"><b>${hasLimitCandidate(r)?"قیمت Limit بالقوه (تشخیصی؛ هنوز سیگنال نیست)":"قیمت سفارش Limit پیشنهادی"}</b><span>${fmt(r.levels?.entry??(hasLimitCandidate(r)?r.confirm.limitEntry:null))}</span></div>`;
- html+=`<div class="cardrow"><b>محدوده تقریبی ورود</b><span>${fmt(r.entryZone?.low)} تا ${fmt(r.entryZone?.high)}</span></div>`;
+ html+=`<div class="cardrow"><b>${hasLimitCandidate(r)?"قیمت Limit بالقوه (تشخیصی؛ هنوز سیگنال نیست)":"قیمت سفارش Limit پیشنهادی"}</b><span>${fmtPrice(r.levels?.entry??(hasLimitCandidate(r)?r.confirm.limitEntry:null),r.symbol)}</span></div>`;
+ html+=`<div class="cardrow"><b>محدوده تقریبی ورود</b><span>${fmtPrice(r.entryZone?.low,r.symbol)} تا ${fmtPrice(r.entryZone?.high,r.symbol)}</span></div>`;
  html+=`<div class="cardrow"><b>فاصله بازار تا Limit</b><span>${fmt(r.entryGapPct,3)}%</span></div>`;
  html+=`<div class="cardrow"><b>اعتبار انتظار سفارش</b><span>۶ کندل ۵ دقیقه‌ای؛ در صورت عدم لمس، منقضی می‌شود</span></div>`;
  html+=`<div class="cardrow"><b>نوع ستاپ</b><span>${r.entrySetupType==="BREAKOUT_RETEST"?"بازآزمایی شکست":"پولبک EMA20"}</span></div>`;
