@@ -1454,6 +1454,12 @@ function updateEngineScorecard(scanResults){
    });
   }
  }
+ for(const sample of engineRecords){
+  if(sample.status==="PENDING"&&Date.now()-sample.createdAt>12*60*60*1000){
+   sample.status="UNVERIFIED";
+   sample.reason="نماد در بازه ارزیابی دوباره در اسکن‌ها دیده نشد؛ داده کافی برای نتیجه‌گیری وجود ندارد.";
+  }
+ }
  engineRecords=engineRecords.slice(0,ENGINE_SCORE_MAX);
  saveEngineRecords();
  renderEngineScorecard();
@@ -1896,9 +1902,12 @@ function clearTracker(){
  if(!confirm("تمام سوابق عملکرد از حافظه این مرورگر پاک شوند؟"))return;
 
  trackedSignals=[];
+ engineRecords=[];
  saveTrackedSignals();
+ saveEngineRecords();
  renderTracker();
- log("سوابق ردیاب پاک شدند.");
+ renderEngineScorecard();
+ log("سوابق عملکرد سیگنال‌ها و موتورها پاک شدند.");
 }
 
 /* SCAN CONTROL */
