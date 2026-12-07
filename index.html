@@ -251,7 +251,7 @@ main,.page,.panel{min-width:0;max-width:100%}
 <div class="tablewrap"><table>
 <thead><tr>
 <th>نماد</th><th>جهت</th><th>توافق خانواده</th><th>رأی خانواده‌ها</th>
-<th>قیمت لحظه‌ای</th><th>ورود پیشنهادی</th><th>SL</th><th>TP1</th><th>TP2</th><th>TP3</th>
+<th>قیمت بازار</th><th>قیمت Limit / تشخیصی</th><th>SL</th><th>TP1</th><th>TP2</th><th>TP3</th>
 <th>قدرت روند</th><th>علت تصمیم</th><th>تأیید ورود</th><th>جزئیات</th>
 </tr></thead>
 <tbody id="results"><tr><td colspan="14" class="muted">هنوز اسکن انجام نشده است.</td></tr></tbody>
@@ -1945,6 +1945,7 @@ function renderTracker(){
    netReturnPct(r,r.current):
    Number(r.realizedPct)||0;
 
+  const statusLabel=({WAITING_LIMIT:"در انتظار Limit",NOT_FILLED:"سفارش اجرا نشد",ACTIVE:"فعال؛ Limit لمس شد",AMBIGUOUS:"مبهم",UNVERIFIED:"تأییدنشده"})[r.status]||r.status;
   const late=r.status==="WAITING_LIMIT"?'<span class="wait">در انتظار Limit</span>':r.status==="NOT_FILLED"?'<span class="late">سفارش اجرا نشد</span>':r.status==="ACTIVE"&&r.lateEntry?'<span class="late">ورود دیرهنگام</span>':'<span class="good">مناسب</span>';
 
   return `<tr>
@@ -1957,7 +1958,7 @@ function renderTracker(){
   <td>${fmt(r.tp1)}</td>
   <td>${fmt(r.tp2)}</td>
   <td>${fmt(r.tp3)}</td>
-  <td class="${cls}" title="${escapeHTML(r.reason||"")}">${escapeHTML(r.status)}</td>
+  <td class="${cls}" title="${escapeHTML(r.reason||"")}">${escapeHTML(statusLabel)}</td>
   <td class="${ret>=0?"good":"bad"}">${fmt(ret,3)}%</td>
   <td class="good">${fmt(Math.max(0,r.mfe),3)}%</td>
   <td class="bad">${fmt(Math.abs(r.mae),3)}%</td>
@@ -2268,6 +2269,12 @@ function renderNearSignals(source=results,sourceLabel="آخرین اسکن"){
  return candidates;
 }
 
+function hasLimitCandidate(r){
+ return r.status==="WAIT"&&!r.conflict&&r.confirm?.trigger&&r.confirm?.limitReachable&&
+  r.confirm?.bodyPass&&r.confirm?.trendAligned&&r.confirm?.strength>=r.confirm?.minStrength&&
+  (!r.confirm?.scalpDirection||r.confirm.scalpDirection==="OFF"||r.confirm.scalpDirection===r.confirm.diagnosticDirection);
+}
+
 function renderResults(){
  const body=$("results");
 
@@ -2293,7 +2300,7 @@ function renderResults(){
   <td>${escapeHTML(agreement)}</td>
   <td title="${escapeHTML(familyText)}">${escapeHTML(familyText)}</td>
   <td>${fmt(r.signalPrice)}</td>
-  <td>${fmt(l.entry)}</td>
+  <td>${fmt(l.entry??(hasLimitCandidate(r)?r.confirm.limitEntry:null))}${hasLimitCandidate(r)?' <small class="wait">تشخیصی</small>':""}</td>
   <td>${fmt(l.sl)}</td>
   <td>${fmt(l.tp1)}</td>
   <td>${fmt(l.tp2)}</td>
@@ -2345,8 +2352,8 @@ function showDetails(r){
 
  html+=`<div class="cardrow"><b>قیمت لحظه‌ای بازار</b><span>${fmt(r.signalPrice)}</span></div>`;
  html+=`<div class="cardrow"><b>قیمت فعلی بازار (صرفاً اطلاع)</b><span>${fmt(r.signalPrice)}</span></div>`;
- html+=`<div class="cardrow"><b>قیمت سفارش Limit پیشنهادی</b><span>${fmt(r.levels?.entry)}</span></div>`;
- html+=`<div class="cardrow"><b>محدوده تقریبی پولبک</b><span>${fmt(r.entryZone?.low)} تا ${fmt(r.entryZone?.high)}</span></div>`;
+ html+=`<div class="cardrow"><b>${hasLimitCandidate(r)?"قیمت Limit بالقوه (تشخیصی؛ هنوز سیگنال نیست)":"قیمت سفارش Limit پیشنهادی"}</b><span>${fmt(r.levels?.entry??(hasLimitCandidate(r)?r.confirm.limitEntry:null))}</span></div>`;
+ html+=`<div class="cardrow"><b>محدوده تقریبی ورود</b><span>${fmt(r.entryZone?.low)} تا ${fmt(r.entryZone?.high)}</span></div>`;
  html+=`<div class="cardrow"><b>فاصله بازار تا Limit</b><span>${fmt(r.entryGapPct,3)}%</span></div>`;
  html+=`<div class="cardrow"><b>اعتبار انتظار سفارش</b><span>۶ کندل ۵ دقیقه‌ای؛ در صورت عدم لمس، منقضی می‌شود</span></div>`;
  html+=`<div class="cardrow"><b>نوع ستاپ</b><span>${r.entrySetupType==="BREAKOUT_RETEST"?"بازآزمایی شکست":"پولبک EMA20"}</span></div>`;
