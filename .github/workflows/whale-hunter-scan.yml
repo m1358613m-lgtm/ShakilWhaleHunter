@@ -51,7 +51,7 @@ jobs:
         if: always()
         run: |
           if [ ! -f scheduled-status.json ]; then
-            printf '{"status":"error","error":"Scheduled scan did not create a report","scannedAt":"%s"}\\n' "$(date -u +%FT%TZ)" > scheduled-status.json
+            printf '{"status":"error","error":"Scheduled scan did not create a report","scannedAt":"%s"}\n' "$(date -u +%FT%TZ)" > scheduled-status.json
           fi
           cp scheduled-status.json pages/scheduled-status.json
           cd pages
