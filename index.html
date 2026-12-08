@@ -62,6 +62,15 @@ footer{text-align:center;color:var(--muted);padding:18px;font-size:10px;line-hei
 .tracker-ambiguous{color:var(--yellow);font-weight:bold}
 .late{color:var(--yellow);font-weight:bold}
 .metric{display:inline-block;background:#0b111a;border:1px solid var(--line);border-radius:7px;padding:7px;margin:3px}
+.custom-trend-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:10px 0 14px}
+.custom-trend-card{background:#0b131e;border:1px solid #33445a;border-radius:11px;padding:11px;min-width:0}
+.custom-trend-card strong{display:block;color:var(--gold);font-size:18px;margin:3px 0}
+.custom-trend-card .progress{margin-top:7px}
+.custom-engine-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.custom-engine{background:#0c1420;border:1px solid #2b3a4e;border-radius:10px;padding:10px;min-width:0}
+.custom-engine p{margin:6px 0 0;line-height:1.8}
+@media(max-width:420px){.custom-trend-grid,.custom-engine-grid{grid-template-columns:1fr}}
+
 
 /* SHAKIL UI polish — presentation only */
 :root{--bg:#080b11;--panel:#101722;--panel2:#172131;--line:#263448;--gold:#edc566;--text:#eef2f8;--muted:#9aa9bd;--green:#32d69a;--red:#ff7180;--yellow:#ffd16b;--blue:#70c8ff}
@@ -184,6 +193,7 @@ main,.page,.panel{min-width:0;max-width:100%}
 
 <nav>
 <button class="active" data-page="dashboard">داشبورد</button>
+<button data-page="custom">تحلیل ارز دلخواه</button>
 <button data-page="scanner">اسکنر و موتورها</button>
 <button data-page="details">جزئیات تحلیل</button>
 <button data-page="tracker">ردیاب عملکرد</button>
@@ -270,6 +280,20 @@ main,.page,.panel{min-width:0;max-width:100%}
 </tr></thead>
 <tbody id="results"><tr><td colspan="15" class="muted">هنوز اسکن انجام نشده است.</td></tr></tbody>
 </table></div>
+</div>
+</section>
+
+<section class="page" id="custom">
+<div class="panel">
+<h2>تحلیل مستقل ارز دلخواه</h2>
+<p class="small">نماد قرارداد فیوچرز USDT را وارد کن؛ این تحلیل جدا از اسکن اصلی انجام می‌شود و نتایج اسکن بازار را تغییر نمی‌دهد.</p>
+<div class="grid">
+<div><label for="customSymbol">نماد ارز</label><input id="customSymbol" type="text" placeholder="مثلاً BTC یا BTC_USDT" autocomplete="off" autocapitalize="characters"></div>
+<div><label>نوع تحلیل</label><input value="۶ موتور + قدرت روند ۴ تایم‌فریم" readonly></div>
+</div>
+<div class="actions"><button class="btn primary" id="customScanBtn">تحلیل ارز</button></div>
+<div class="small" id="customScanStatus">آماده دریافت داده‌های تازه از MEXC</div>
+<div id="customAnalysisOutput" class="small" style="margin-top:12px">نماد موردنظر را وارد کن و دکمه تحلیل ارز را بزن.</div>
 </div>
 </section>
 
@@ -483,7 +507,7 @@ const FAMILIES={
 
 const EVIDENCE_FAMILIES=["VOLUME","STRUCTURE","TREND"];
 
-let results=[],autoTimer=null,autoRunning=false,scanning=false;
+let results=[],autoTimer=null,autoRunning=false,scanning=false,customScanning=false;
 let connectionTesting=false,diagnostics=[],lastScanAt=null,lastMarketData=[],lastScanErrors=[];
 let chartInstance=null;
 let trackedSignals=loadTrackedSignals();
@@ -2624,6 +2648,98 @@ function renderResults(){
  }).join("");
 }
 
+function timeframeTrendStrength(candles){
+ const z=ind(candles);
+ if(!Number.isFinite(z.ema20)||!Number.isFinite(z.ema50)||!Number.isFinite(z.ema20prev)||!Number.isFinite(z.atr)||z.atr<=0){
+  return {direction:"WAIT",strength:0,reason:"داده کافی نیست"};
+ }
+ let direction="WAIT";
+ if(z.close>z.ema20&&z.ema20>z.ema50)direction="LONG";
+ else if(z.close<z.ema20&&z.ema20<z.ema50)direction="SHORT";
+ if(direction==="WAIT"){
+  const partialUp=z.close>z.ema20||z.ema20>z.ema50;
+  const partialDown=z.close<z.ema20||z.ema20<z.ema50;
+  const slope=z.ema20-z.ema20prev;
+  direction=partialUp&&!partialDown&&slope>0?"LONG":
+   partialDown&&!partialUp&&slope<0?"SHORT":"WAIT";
+ }
+ if(direction==="WAIT")return {direction,strength:0,reason:"هم‌راستایی کافی EMA و شیب دیده نشد"};
+ let score=0;
+ if(direction==="LONG"&&z.close>z.ema20||direction==="SHORT"&&z.close<z.ema20)score+=35;
+ if(direction==="LONG"&&z.ema20>z.ema50||direction==="SHORT"&&z.ema20<z.ema50)score+=35;
+ const slope=z.ema20-z.ema20prev;
+ if(direction==="LONG"&&slope>0||direction==="SHORT"&&slope<0)score+=20;
+ if(direction==="LONG"&&z.rsi>50&&z.rsi<75||direction==="SHORT"&&z.rsi<50&&z.rsi>25)score+=10;
+ return {direction,strength:Math.max(0,Math.min(100,score)),reason:"ترکیب جایگاه قیمت، ترتیب EMA20/EMA50، شیب EMA20 و RSI"};
+}
+
+async function scanCustomSymbol(){
+ const input=$("customSymbol").value.trim().toUpperCase().replace(/\\s+/g,"");
+ if(!input){$("customScanStatus").textContent="ابتدا نماد ارز را وارد کن.";return;}
+ if(scanning||connectionTesting||customScanning){
+  $("customScanStatus").textContent="درخواست دیگری در حال اجراست؛ پس از پایان دوباره تلاش کن.";
+  return;
+ }
+ const enabled=activeEngines();
+ if(activeEvidenceFamilies().length!==3){
+  $("customScanStatus").textContent="برای تحلیل متعادل، هر سه خانواده مستقل حجم، ساختار و روند باید فعال باشند.";
+  return;
+ }
+ let symbol=input;
+ if(symbol.endsWith("USDT")&&!symbol.endsWith("_USDT"))symbol=symbol.slice(0,-4)+"_USDT";
+ if(!symbol.includes("_"))symbol+="_USDT";
+ if(!/^[A-Z0-9]+_USDT$/.test(symbol)){
+  $("customScanStatus").textContent="فرمت نماد معتبر نیست؛ مانند BTC یا BTC_USDT وارد کن.";
+  return;
+ }
+ customScanning=true;
+ $("customScanBtn").disabled=true;
+ $("customScanStatus").textContent="در حال بررسی قرارداد و دریافت کندل‌های بسته‌شده برای "+symbol+"...";
+ $("customAnalysisOutput").innerHTML="";
+ try{
+  const tickers=parseArray(await api(API_BASE+"/ticker"));
+  const ticker=tickers.find(x=>(x.symbol||x.contractCode)===symbol);
+  if(!ticker)throw new Error("قرارداد "+symbol+" در بازار فیوچرز USDT صرافی MEXC پیدا نشد.");
+  const details=parseArray(await api(API_BASE+"/detail"));
+  const detail=details.find(x=>x.symbol===symbol);
+  if(details.length&&!detail)throw new Error("نماد در فهرست قراردادهای فعال تأیید نشد.");
+  const requiredFamilies=Number($("minFamilies").value)||2;
+  const analysis=await analyzeSymbol(symbol,ticker,enabled,requiredFamilies);
+  renderCustomAnalysis(analysis);
+  $("customScanStatus").textContent="تحلیل "+symbol+" کامل شد | "+new Date().toLocaleString("fa-IR")+" | داده‌ها فقط از کندل‌های بسته‌شده";
+  log("تحلیل مستقل ارز دلخواه کامل شد: "+symbol+" | "+analysis.status+" | قدرت روند "+analysis.strength+"/100");
+ }catch(e){
+  $("customScanStatus").textContent="تحلیل انجام نشد: "+(e.message||String(e));
+  $("customAnalysisOutput").innerHTML='<div class="cardrow"><b>وضعیت</b><span class="warn">'+escapeHTML(e.message||String(e))+'</span></div>';
+  log("خطای تحلیل ارز دلخواه: "+(e.message||String(e)));
+ }finally{
+  customScanning=false;
+  $("customScanBtn").disabled=false;
+ }
+}
+
+function renderCustomAnalysis(r){
+ const timeframes=[
+  ["Hour4","۴ ساعته"],["Min60","۱ ساعته"],["Min15","۱۵ دقیقه"],["Min5","۵ دقیقه"]
+ ];
+ let html='<div class="panel"><h2>خلاصه تحلیل '+escapeHTML(r.symbol)+'</h2>';
+ html+='<div class="stats"><div class="stat"><strong class="'+sideClass(r.status)+'">'+escapeHTML(r.status)+'</strong><span>تصمیم نهایی</span></div><div class="stat"><strong>'+r.familyCount+'/3</strong><span>خانواده هم‌جهت</span></div><div class="stat"><strong>'+r.strength+'/100</strong><span>قدرت روند کلی</span></div><div class="stat"><strong>'+escapeHTML(fmtPrice(r.signalPrice,r.symbol))+'</strong><span>قیمت بازار</span></div></div>';
+ html+='<h3>قدرت روند در تایم‌فریم‌ها</h3><div class="custom-trend-grid">';
+ for(const [tf,label] of timeframes){
+  const z=timeframeTrendStrength(r.candles[tf]);
+  const color=z.direction==="LONG"?"var(--green)":z.direction==="SHORT"?"var(--red)":"var(--yellow)";
+  html+='<div class="custom-trend-card"><span>'+label+'</span><strong style="color:'+color+'">'+z.strength+'٪ · '+z.direction+'</strong><div class="progress"><span style="width:'+z.strength+'%;background:'+color+'"></span></div><p class="small">'+escapeHTML(z.reason)+'</p></div>';
+ }
+ html+='</div><h3>خروجی همه موتورهای تحلیل</h3><div class="custom-engine-grid">';
+ for(const id of ["WHALE","FLOW","LIQ","SMC","TREND","SCALP"]){
+  const v=r.votes[id]||{direction:"OFF",reason:"نتیجه در دسترس نیست",score:0};
+  html+='<div class="custom-engine"><b>'+escapeHTML(ENGINE_NAMES[id])+'</b><div class="'+sideClass(v.direction)+'">'+escapeHTML(v.direction)+(v.direction==="OFF"?"":" · "+fmt(v.score||0,0)+"/100")+'</div><p class="small">'+escapeHTML(v.reason||"—")+'</p></div>';
+ }
+ html+='</div><h3>جمع‌بندی تصمیم</h3><p>'+escapeHTML(r.reason)+'</p></div>';
+ $("customAnalysisOutput").innerHTML=html;
+ showDetails(r,"customAnalysisOutput");
+}
+
 function updateSymbolSelect(){
  $("detailSymbol").innerHTML=
   results.map(r=>
@@ -2657,7 +2773,7 @@ function metric(label,value,d=5){
  }</b></span>`;
 }
 
-function showDetails(r){
+function showDetails(r,targetId="detailOutput"){
  let html=
   `<div class="cardrow"><b>نماد / جهت</b><span class="${sideClass(r.status)}">${escapeHTML(r.symbol)} / ${escapeHTML(r.status)}</span></div>`;
 
@@ -2722,6 +2838,13 @@ function showDetails(r){
   <p class="small">تأیید الگوی کندلی به‌تنهایی مجوز ورود نیست؛ توافق خانواده‌ها، شرایط فنی کامل، اعتبار قیمت، فاصله ورود و نسبت سود به زیان نیز باید تأیید شوند.</p>`;
  }
 
+ html+="<h3>قدرت روند مستقل در تایم‌فریم‌ها</h3><div class='custom-trend-grid'>";
+ for(const [tf,label] of [["Hour4","۴ ساعته"],["Min60","۱ ساعته"],["Min15","۱۵ دقیقه"],["Min5","۵ دقیقه"]]){
+  const z=timeframeTrendStrength(r.candles[tf]);
+  const color=z.direction==="LONG"?"var(--green)":z.direction==="SHORT"?"var(--red)":"var(--yellow)";
+  html+=`<div class="custom-trend-card"><span>${label}</span><strong style="color:${color}">${z.strength}٪ · ${z.direction}</strong><div class="progress"><span style="width:${z.strength}%;background:${color}"></span></div><p class="small">${escapeHTML(z.reason)}</p></div>`;
+ }
+ html+="</div>";
  html+="<h3>رأی خانواده‌ها</h3>";
 
  for(const [name,f] of Object.entries(r.families)){
@@ -2829,7 +2952,7 @@ function showDetails(r){
   </div>`;
  }
 
- $("detailOutput").innerHTML=html;
+ $(targetId).innerHTML=html;
 }
 
 $("loadDetail").onclick=async()=>{
@@ -3094,6 +3217,8 @@ document.querySelectorAll("nav button").forEach(btn=>{
 });
 
 $("scanBtn").onclick=scanMarket;
+$("customScanBtn").onclick=scanCustomSymbol;
+$("customSymbol").addEventListener("keydown",e=>{if(e.key==="Enter")scanCustomSymbol();});
 $("autoBtn").onclick=startAuto;
 $("stopBtn").onclick=stopAuto;
 $("testConnection").onclick=testConnection;
