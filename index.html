@@ -1246,6 +1246,7 @@ function entryConfirmation(direction,c5,trendAligned,strength,minStrength,scalpV
  if(!trigger){const why=[];if(direction==="LONG"){if(!aboveEma20)why.push("بسته‌شدن زیر EMA20");if(candleDirection!=="LONG")why.push("کندل صعودی نیست");}else{if(!belowEma20)why.push("بسته‌شدن بالای EMA20");if(candleDirection!=="SHORT")why.push("کندل نزولی نیست");}if(!breakout&&!pullback)why.push("شکست معتبر یا پولبک EMA20 تشکیل نشده");return {ok:false,reason:"شرایط تشکیل ناحیه ورود کامل نیست: "+why.join("؛ "),...metrics};}
  if(!limitSideValid)return {ok:false,reason:"قیمت بازار از ناحیه Limit عبور کرده؛ ورود را تعقیب نکن. منتظر ساختار تازه بمان.",...metrics};
  if(!limitReachable)return {ok:false,reason:"قیمت Limit بیش از ۱٫۵ ATR از بازار فاصله دارد؛ سفارش فعلاً ارزش انتظار ندارد.",...metrics};
+ if(!Number.isFinite(limitGapPct)||limitGapPct>LATE_ENTRY_LIMIT)return {ok:false,reason:"فاصله قیمت بازار تا ورود Limit برابر "+fmt(limitGapPct,3)+"٪ است؛ از سقف مجاز "+fmt(LATE_ENTRY_LIMIT,2)+"٪ بیشتر است. ورود تعقیب نشود.",...metrics};
  return {ok:true,reason:scalpDirection==="OFF"?"ناحیه Limit با شکست/پولبک تأیید شد؛ SCALP دستی خاموش است":"ناحیه Limit با شکست/پولبک و Precision Scalper تأیید شد",...metrics};
 }
 
