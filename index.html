@@ -514,7 +514,7 @@ const EVIDENCE_FAMILIES=["VOLUME","STRUCTURE","TREND"];
 
 let results=[],autoTimer=null,autoRunning=false,scanning=false,customScanning=false,lastCustomAnalysis=null;
 let connectionTesting=false,diagnostics=[],lastScanAt=null,lastMarketData=[],lastScanErrors=[];
-let chartInstance=null;
+let chartInstance=null,chartContainerId="chart";
 let trackedSignals=loadTrackedSignals();
 let engineRecords=loadEngineRecords();
 const SETUP_TRACKER_KEY="shakil_setup_tracker_v1";
@@ -2976,6 +2976,7 @@ $("loadDetail").onclick=async()=>{
 
 /* CHART */
 async function loadChart(symbol,tf,analysis=null,targetId="chart"){
+ chartContainerId=targetId;
  const el=$(targetId);
 
  el.innerHTML="<div class='small'>در حال دریافت کندل‌های بسته‌شده...</div>";
@@ -3276,8 +3277,8 @@ $("clearLog").onclick=()=>{
 };
 
 window.addEventListener("resize",()=>{
- if(chartInstance&&$("chart").clientWidth){
-  chartInstance.applyOptions({width:$("chart").clientWidth});
+ if(chartInstance&&$(chartContainerId)?.clientWidth){
+  chartInstance.applyOptions({width:$(chartContainerId).clientWidth});
  }
 });
 
