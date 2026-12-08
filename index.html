@@ -294,6 +294,10 @@ main,.page,.panel{min-width:0;max-width:100%}
 <div class="actions"><button class="btn primary" id="customScanBtn">تحلیل ارز</button></div>
 <div class="small" id="customScanStatus">آماده دریافت داده‌های تازه از MEXC</div>
 <div id="customAnalysisOutput" class="small" style="margin-top:12px">نماد موردنظر را وارد کن و دکمه تحلیل ارز را بزن.</div>
+<h3 style="margin-top:18px">نمودار قیمت و سطوح معامله</h3>
+<div class="grid"><div><label for="customChartTf">تایم‌فریم نمودار</label><select id="customChartTf"><option value="Min5">۵ دقیقه</option><option value="Min15" selected>۱۵ دقیقه</option><option value="Min60">۱ ساعت</option><option value="Hour4">۴ ساعت</option></select></div></div>
+<div id="customChart" style="height:320px;margin-top:10px"></div>
+<div class="small">خطوط ENTRY، SL و TP فقط در صورت صدور سیگنال معتبر نمایش داده می‌شوند.</div>
 </div>
 </section>
 
@@ -507,7 +511,7 @@ const FAMILIES={
 
 const EVIDENCE_FAMILIES=["VOLUME","STRUCTURE","TREND"];
 
-let results=[],autoTimer=null,autoRunning=false,scanning=false,customScanning=false;
+let results=[],autoTimer=null,autoRunning=false,scanning=false,customScanning=false,lastCustomAnalysis=null;
 let connectionTesting=false,diagnostics=[],lastScanAt=null,lastMarketData=[],lastScanErrors=[];
 let chartInstance=null;
 let trackedSignals=loadTrackedSignals();
@@ -2705,7 +2709,9 @@ async function scanCustomSymbol(){
   if(details.length&&!detail)throw new Error("نماد در فهرست قراردادهای فعال تأیید نشد.");
   const requiredFamilies=Number($("minFamilies").value)||2;
   const analysis=await analyzeSymbol(symbol,ticker,enabled,requiredFamilies);
+  lastCustomAnalysis=analysis;
   renderCustomAnalysis(analysis);
+  await loadChart(symbol,$("customChartTf").value,analysis,"customChart");
   $("customScanStatus").textContent="تحلیل "+symbol+" کامل شد | "+new Date().toLocaleString("fa-IR")+" | داده‌ها فقط از کندل‌های بسته‌شده";
   log("تحلیل مستقل ارز دلخواه کامل شد: "+symbol+" | "+analysis.status+" | قدرت روند "+analysis.strength+"/100");
  }catch(e){
@@ -2964,12 +2970,12 @@ $("loadDetail").onclick=async()=>{
  }
 
  showDetails(r);
- await loadChart(r.symbol,$("detailTf").value);
+ await loadChart(r.symbol,$("detailTf").value,r,"chart");
 };
 
 /* CHART */
-async function loadChart(symbol,tf){
- const el=$("chart");
+async function loadChart(symbol,tf,analysis=null,targetId="chart"){
+ const el=$(targetId);
 
  el.innerHTML="<div class='small'>در حال دریافت کندل‌های بسته‌شده...</div>";
 
@@ -3023,6 +3029,32 @@ async function loadChart(symbol,tf){
   });
 
   series.setData(candles);
+  const levels=analysis?.levels;
+  const approved=analysis&&["LONG","SHORT"].includes(analysis.status)&&
+   levels&&[levels.entry,levels.sl,levels.tp1,levels.tp2,levels.tp3].every(v=>Number.isFinite(Number(v))&&Number(v)>0);
+  if(approved){
+   const lineDefs=[
+    ["entry","ENTRY","#f5c451"],
+    ["sl","SL","#ff6474"],
+    ["tp1","TP1","#21c987"],
+    ["tp2","TP2","#21c987"],
+    ["tp3","TP3","#21c987"]
+   ];
+   for(const [key,title,color] of lineDefs){
+    const value=Number(levels[key]);
+    series.createPriceLine({
+     price:value,
+     color,
+     lineWidth:key==="entry"?2:1,
+     lineStyle:key==="entry"?0:2,
+     axisLabelVisible:true,
+     title:title+" "+fmtPrice(value,symbol)
+    });
+   }
+   log("سطوح ENTRY، SL و TP روی نمودار "+symbol+" نمایش داده شدند.");
+  }else if(analysis){
+   log("برای "+symbol+" سیگنال معتبر وجود ندارد؛ سطوح فرضی روی نمودار رسم نشدند.");
+  }
   chartInstance.timeScale().fitContent();
 
   log("نمودار "+symbol+" "+tf+" بارگذاری شد.");
@@ -3219,6 +3251,7 @@ document.querySelectorAll("nav button").forEach(btn=>{
 $("scanBtn").onclick=scanMarket;
 $("customScanBtn").onclick=scanCustomSymbol;
 $("customSymbol").addEventListener("keydown",e=>{if(e.key==="Enter")scanCustomSymbol();});
+$("customChartTf").onchange=()=>{if(lastCustomAnalysis)loadChart(lastCustomAnalysis.symbol,$("customChartTf").value,lastCustomAnalysis,"customChart");};
 $("autoBtn").onclick=startAuto;
 $("stopBtn").onclick=stopAuto;
 $("testConnection").onclick=testConnection;
