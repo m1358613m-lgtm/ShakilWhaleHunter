@@ -5,7 +5,7 @@
  * "shakil" market-data proxy Worker).
  *
  * Cloudflare Worker settings:
- *   Cron Trigger: */5 * * * *
+ *   Cron Trigger: every 5 minutes
  *   Secret: GH_TOKEN = GitHub fine-grained PAT with Actions: Read and write
  *   Variables:
  *     GH_OWNER = m1358613m-lgtm
