@@ -7,6 +7,7 @@ const API_VERSION = "2022-11-28";
 const REPORT_URL = "https://m1358613m-lgtm.github.io/ShakilWhaleHunter/scheduled-status.json";
 const MAX_REPORT_AGE_MS = 15 * 60 * 1000;
 const ALERT_COOLDOWN_SECONDS = 6 * 60 * 60;
+const MAX_ENTRY_DEVIATION_PCT = 0.30;
 
 export default {
   async scheduled(controller, env, ctx) {
@@ -124,6 +125,11 @@ function validateSignalRow(row) {
   if (reason.includes("CONFLICT") || reason.includes("NO SETUP") || reason.includes("DATA")) return null;
 
   const entry = parseLeadingNumber(row[5]);
+  const price = parseLeadingNumber(row[4]);
+  if (!Number.isFinite(price) || price <= 0) return null;
+  const entryDeviationPct = Math.abs(entry - price) / price * 100;
+  if (!Number.isFinite(entryDeviationPct) || entryDeviationPct > MAX_ENTRY_DEVIATION_PCT) return null;
+
   const stop = parseLeadingNumber(row[6]);
   const tp1 = parseLeadingNumber(row[7]);
   const tp2 = parseLeadingNumber(row[8]);
@@ -137,7 +143,8 @@ function validateSignalRow(row) {
     stop: stop,
     tp1: tp1,
     tp2: tp2,
-    price: parseLeadingNumber(row[4]),
+    price: price,
+    entryDeviationPct: entryDeviationPct,
     agreement: agreement,
     families: names.map(function(name, index) { return name + ":" + familyDirections[index]; }).join(" / ")
   };
