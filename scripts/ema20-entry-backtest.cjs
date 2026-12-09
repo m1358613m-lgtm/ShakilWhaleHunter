@@ -271,12 +271,11 @@ function stats(trades) {
 function runMethod(symbol,c5,c15,c1,c4,method) {
   const trades=[], diagnostics={consensusBars:0,triggerBars:0,blockedByOpenTrade:0};
   let lastExit=-1;
-  const idx15=new Map(c15.map((x,i)=>[x.time,i])),idx1=new Map(c1.map((x,i)=>[x.time,i])),idx4=new Map(c4.map((x,i)=>[x.time,i]));
   for(let i=140;i<c5.length;i++){
     const bar=c5[i], end=bar.time+300000;
     const j15=countClosed(c15,end,900000),j1=countClosed(c1,end,3600000),j4=countClosed(c4,end,14400000);
     if(j15<55||j1<55||j4<55)continue;
-    const s15=c15.slice(0,j15),s1=c1.slice(0,j1),s4=c4.slice(0,j4),s5=c5.slice(0,i+1);
+    const s15=c15.slice(Math.max(0,j15-140),j15),s1=c1.slice(Math.max(0,j1-140),j1),s4=c4.slice(Math.max(0,j4-140),j4),s5=c5.slice(Math.max(0,i-139),i+1);
     const gate=consensusAt(s5,s15,s1,s4);
     if(!gate)continue;
     diagnostics.consensusBars++;
