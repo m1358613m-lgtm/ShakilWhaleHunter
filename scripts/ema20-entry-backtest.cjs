@@ -12,8 +12,10 @@ const fs = require("node:fs");
 
 const WORKER = (process.env.WORKER_URL || "https://shakil.m1358613m.workers.dev").replace(/\/$/, "");
 const API = "https://api.mexc.com/api/v1/contract";
-const SYMBOLS = (process.env.SYMBOLS || "ALUMINUM_USDT,FIGHT_USDT,SILVER_USDT,UKOIL_USDT,SAMSUNGSTOCK_USDT,KORU_USDT,XAU_USDT")
-  .split(",").map(x => x.trim().toUpperCase()).filter(Boolean);
+const SYMBOL_INPUT = (process.env.SYMBOLS || "AUTO_MOVERS_40").trim();
+const AUTO_MOVERS = /^AUTO_MOVERS_40$/i.test(SYMBOL_INPUT);
+let SYMBOLS = AUTO_MOVERS ? [] : SYMBOL_INPUT.split(",").map(x => x.trim().toUpperCase()).filter(Boolean);
+let UNIVERSE_SELECTION = null;
 const DAYS = Math.max(7, Math.min(60, Number(process.env.DAYS) || 30));
 const FEE = 0.0006;       // 0.06% per side, same as live scanner
 const SLIPPAGE = 0.0002;  // conservative 0.02% per side assumption
@@ -63,6 +65,42 @@ async function getChunk(symbol, from, to) {
   const json = await response.json();
   if (json?.success === false) throw new Error(json.message || json.msg || "MEXC success=false");
   return normalize(json);
+}
+async function loadTickerUniverse() {
+  const url = API + "/ticker";
+  const response = await fetch(WORKER + "?url=" + encodeURIComponent(url), {
+    headers: { accept: "application/json" }, signal: AbortSignal.timeout(45000)
+  });
+  if (!response.ok) throw new Error("Ticker HTTP " + response.status);
+  const json = await response.json();
+  if (json?.success === false) throw new Error(json.message || json.msg || "MEXC ticker success=false");
+  const rows = parseRows(json);
+  const candidates = rows.map(x => {
+    const symbol = String(x.symbol ?? x.s ?? "").toUpperCase();
+    const rate = Number(x.riseFallRate ?? x.priceChangePercent ?? x.changeRate);
+    const lastPrice = Number(x.lastPrice ?? x.last ?? x.close);
+    const volume24 = Number(x.volume24 ?? x.amount24 ?? x.volume ?? 0);
+    return { symbol, rate, lastPrice, volume24 };
+  }).filter(x => /^[A-Z0-9]+_USDT$/.test(x.symbol) &&
+    Number.isFinite(x.rate) && Number.isFinite(x.lastPrice) && x.lastPrice > 0 &&
+    Number.isFinite(x.volume24) && x.volume24 > 0);
+  if (candidates.length < 40) throw new Error("Only " + candidates.length + " eligible USDT contracts in 24h ticker; 40 required.");
+  const gainers = candidates.filter(x => x.rate > 0).sort((a,b) => b.rate-a.rate || a.symbol.localeCompare(b.symbol)).slice(0,20);
+  const losers = candidates.filter(x => x.rate < 0).sort((a,b) => a.rate-b.rate || a.symbol.localeCompare(b.symbol)).slice(0,20);
+  if (gainers.length !== 20 || losers.length !== 20) {
+    throw new Error("Could not form 20 positive movers and 20 negative movers. Gainers=" + gainers.length + ", losers=" + losers.length);
+  }
+  const selected = [...gainers, ...losers];
+  const unique = [...new Map(selected.map(x => [x.symbol,x])).values()];
+  if (unique.length !== 40) throw new Error("Mover selection produced " + unique.length + " unique symbols, not 40.");
+  UNIVERSE_SELECTION = {
+    method: "top_20_gainers_plus_top_20_losers_by_24h_percentage_change",
+    source: "MEXC contract ticker riseFallRate",
+    eligibleUsdtContracts: candidates.length,
+    gainers: gainers.map(x => ({symbol:x.symbol,change24hPct:+(x.rate*100).toFixed(4)})),
+    losers: losers.map(x => ({symbol:x.symbol,change24hPct:+(x.rate*100).toFixed(4)}))
+  };
+  return unique.map(x => x.symbol);
 }
 async function loadHistory(symbol) {
   const all = new Map();
@@ -302,8 +340,14 @@ function countClosed(arr, decisionEnd, durationMs) {
   return lo;
 }
 async function main() {
-  const report={experiment:"EMA20_PULLBACK_VS_12C_BREAKOUT",version:1,createdAt:new Date().toISOString(),periodDays:DAYS,
+  if (AUTO_MOVERS) {
+    console.log("Selecting 20 highest 24h gainers and 20 lowest 24h losers by percentage change...");
+    SYMBOLS = await loadTickerUniverse();
+    console.log("Selected 40 contracts:", SYMBOLS.join(","));
+  }
+  const report={experiment:"EMA20_PULLBACK_VS_12C_BREAKOUT",version:2,createdAt:new Date().toISOString(),periodDays:DAYS,
     start:new Date(START*1000).toISOString(),end:new Date(END*1000).toISOString(),symbols:SYMBOLS,
+    universeSelection: UNIVERSE_SELECTION || {method:"explicit_symbol_list",symbols:SYMBOLS},
     assumptions:{timeframe:"5m entry; 15m/1h/4h trend and family confirmation aggregated from closed 5m candles",feePerSidePct:.06,
       slippagePerSidePct:.02,bodyMinATR:.25,pullbackTouchToleranceATR:.10,pullbackLookbackBars:3,maxReclaimDistanceATR:.60,
       lateEntryMaxPct:.30,maxLimitDistanceATR:1.5,minTrendStrength:60,minFamilies:2,stopATR:1.5,tp1R:1,tp2R:2,
