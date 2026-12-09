@@ -308,7 +308,7 @@ async function main() {
       slippagePerSidePct:.02,bodyMinATR:.25,pullbackTouchToleranceATR:.10,pullbackLookbackBars:3,maxReclaimDistanceATR:.60,
       lateEntryMaxPct:.30,maxLimitDistanceATR:1.5,minTrendStrength:60,minFamilies:2,stopATR:1.5,tp1R:1,tp2R:2,
       positionExit:"50% at TP1, 50% at TP2; SL-first if stop and target are touched in the same candle; maximum hold 48h",
-      noLeverageOrCompounding:"Returns are unlevered price returns after costs; this is not a live-trading PnL forecast."},
+      noLeverageOrCompounding:"Returns are unlevered price returns after costs; aggregate trade-sequence metrics are not portfolio returns and ignore concurrent capital allocation."},
     results:[],limitations:["This experiment evaluates the entry path conditional on the current three-family consensus and trend-strength gates; it does not reproduce ticker universe selection or every UI diagnostic.","The seven symbols were selected from one near-candidate report, so results are a targeted case study and may contain selection bias.","5m candles are aggregated into 15m/1h/4h bars; incomplete higher-timeframe bars are excluded.","No future candle is used for signal decisions; same-bar stop/target ambiguity is resolved conservatively in favor of the stop."]};
   for(const symbol of SYMBOLS){
     try{
