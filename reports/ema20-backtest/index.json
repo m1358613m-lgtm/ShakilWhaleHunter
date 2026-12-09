@@ -1,6 +1,57 @@
 {
-  "updatedAt": "2026-12-09T20:21:29.184Z",
+  "updatedAt": "2026-12-09T20:30:20.952Z",
   "reports": [
+    {
+      "runId": "48398384710",
+      "runNumber": "2",
+      "runAttempt": "1",
+      "createdAt": "2026-12-09T20:30:20.952Z",
+      "periodDays": 30,
+      "status": "completed",
+      "completedSymbols": 39,
+      "failedSymbols": 1,
+      "breakout": {
+        "trades": 1281,
+        "wins": 506,
+        "losses": 775,
+        "winRatePct": 39.5,
+        "sumTradeReturnPct": 33.98,
+        "tradeSequenceCompoundedReturnPct": -11.46,
+        "profitFactor": 1.026,
+        "tradeSequenceMaxDrawdownPct": 72.96,
+        "avgTradePct": 0.027,
+        "avgHoldHours": 3.55,
+        "exitCounts": {
+          "SL": 551,
+          "TP2": 499,
+          "TP1_THEN_SL": 221,
+          "TIME": 10
+        },
+        "symbolsWithTrades": 36,
+        "triggerBars": 1281
+      },
+      "pullback": {
+        "trades": 895,
+        "wins": 403,
+        "losses": 492,
+        "winRatePct": 45.03,
+        "sumTradeReturnPct": 238.91,
+        "tradeSequenceCompoundedReturnPct": 663.2,
+        "profitFactor": 1.286,
+        "tradeSequenceMaxDrawdownPct": 64.61,
+        "avgTradePct": 0.267,
+        "avgHoldHours": 4.12,
+        "exitCounts": {
+          "TP2": 398,
+          "SL": 356,
+          "TP1_THEN_SL": 134,
+          "TIME": 7
+        },
+        "symbolsWithTrades": 36,
+        "triggerBars": 895
+      },
+      "file": "reports/ema20-backtest/run-48398384710-1.json"
+    },
     {
       "runId": "48396693828",
       "runNumber": "1",
