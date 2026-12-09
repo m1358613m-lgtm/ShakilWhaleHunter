@@ -73,7 +73,8 @@ jobs:
           except Exception:
               index = {"reports": []}
           rows = report.get("rows") or []
-          symbols = []
+          market = report.get("marketSelection") or {}
+          symbols = list(market.get("selectedSymbols") or [])
           for row in rows:
               if isinstance(row, list) and row:
                   symbols.append(str(row[0]).strip())
