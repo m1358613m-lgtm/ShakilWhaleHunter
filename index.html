@@ -236,6 +236,19 @@ main,.page,.panel{min-width:0;max-width:100%}
 <div class="small" id="remoteErrorSummary" style="margin-top:8px">اسکن مستقل هر ۵ دقیقه اجرا می‌شود؛ حتی اگر این صفحه یا گوشی بسته باشد. زمان شروع GitHub Actions ممکن است چند دقیقه تأخیر داشته باشد.</div>
 </div>
 
+<div class="panel" id="moversReportsPanel">
+<h2>گزارش‌ها و تاریخچه آزمایش ۴۰ نمادی</h2>
+<div class="grid">
+ <div><label for="moversReportSearch">جست‌وجو بر اساس ارز، شماره اجرا یا تاریخ</label><input id="moversReportSearch" type="search" placeholder="مثلاً BTC یا 48363805951 یا 2026-12-09"></div>
+ <div><label for="moversReportStatus">فیلتر وضعیت</label><select id="moversReportStatus"><option value="all">همه گزارش‌ها</option><option value="success">موفق</option><option value="error">دارای خطا</option></select></div>
+</div>
+<div class="actions"><button class="btn" id="refreshMoversReports">به‌روزرسانی فهرست گزارش‌ها</button></div>
+<div class="small" id="moversReportsStatus">در حال دریافت فهرست گزارش‌ها...</div>
+<div id="moversReportsList" style="margin-top:10px"><div class="small">در حال بارگذاری...</div></div>
+<div id="moversReportDetail" class="log" style="display:none;margin-top:12px;max-height:420px"></div>
+<div class="small">گزارش‌ها به‌صورت فایل JSON جداگانه نگهداری می‌شوند؛ گزارش‌های قبلی با اجرای جدید جایگزین نمی‌شوند.</div>
+</div>
+
 <div class="panel">
 <h2>خلاصه وضعیت</h2>
 <div class="stats">
@@ -3358,6 +3371,64 @@ function stopAuto(){
 
  log("اسکن خودکار متوقف شد.");
  updateLocalScheduleDisplay();
+}
+
+/* MOVERS40 REPORT ARCHIVE + SEARCH */
+const MOVERS_REPORT_INDEX_URL="https://raw.githubusercontent.com/m1358613m-lgtm/ShakilWhaleHunter/data-quality-fix/reports/movers40/index.json";
+const MOVERS_REPORT_RAW_BASE="https://raw.githubusercontent.com/m1358613m-lgtm/ShakilWhaleHunter/data-quality-fix/";
+let moversReportIndex=[];
+let moversReportLoaded=false;
+
+function renderMoversReportList(){
+ const q=($("moversReportSearch")?.value||"").trim().toLowerCase();
+ const status=$("moversReportStatus")?.value||"all";
+ const list=$("moversReportsList");
+ if(!list)return;
+ const filtered=moversReportIndex.filter(item=>{
+  const hay=[item.runId,item.runNumber,item.scannedAt,item.date,...(item.symbols||[]),...(item.nearCandidates||[])].join(" ").toLowerCase();
+  return (!q||hay.includes(q))&&(status==="all"||item.status===status);
+ });
+ if(!filtered.length){
+  list.innerHTML='<div class="small">گزارشی مطابق جست‌وجو پیدا نشد.</div>';
+  return;
+ }
+ list.innerHTML=filtered.slice(0,100).map((item,i)=>{
+  const title="اجرای #"+escapeHTML(item.runNumber||item.runId||"—");
+  const symbols=Array.isArray(item.symbols)?item.symbols.slice(0,12).join("، "):"—";
+  return '<details class="movers-report-item"><summary>'+title+' | '+escapeHTML(localDateTime(item.scannedAt))+' | '+(item.status==="success"?"موفق":"دارای خطا")+' | سیگنال: '+Number(item.signalCount||0)+'</summary>'+
+   '<div class="small" style="margin-top:8px">نمادها: '+escapeHTML(symbols||"—")+'<br>تحلیل موفق: '+Number(item.successfulSymbols||0)+' | خطا: '+Number(item.errorCount||0)+' | تعداد نماد درخواستی: '+Number(item.requestedSymbols||0)+'</div>'+
+   '<div class="actions"><button class="btn primary" data-movers-report="'+escapeHTML(item.file||"")+'">نمایش گزارش کامل JSON</button>'+
+   (item.file?'<a class="btn" style="display:inline-block;text-decoration:none" target="_blank" rel="noopener" href="'+MOVERS_REPORT_RAW_BASE+encodeURI(item.file)+'">باز کردن فایل JSON</a>':"")+
+   '</div></details>';
+ }).join("");
+}
+async function loadMoversReports(){
+ const statusEl=$("moversReportsStatus");
+ if(statusEl)statusEl.textContent="در حال دریافت فهرست گزارش‌ها...";
+ try{
+  const response=await fetch(MOVERS_REPORT_INDEX_URL+"?v="+Date.now(),{cache:"no-store"});
+  if(!response.ok)throw new Error("HTTP "+response.status);
+  const data=await response.json();
+  moversReportIndex=Array.isArray(data.reports)?data.reports:[];
+  moversReportLoaded=true;
+  renderMoversReportList();
+  if(statusEl)statusEl.textContent="تعداد گزارش‌های ذخیره‌شده: "+moversReportIndex.length+" | آخرین گزارش در ابتدای فهرست";
+ }catch(e){
+  if(statusEl)statusEl.textContent="فهرست گزارش‌ها هنوز در دسترس نیست یا هنوز اجرای جدیدی ذخیره نشده است: "+e.message;
+  if($("moversReportsList"))$("moversReportsList").innerHTML='<div class="small">پس از انتشار اولین گزارش آرشیوی، اینجا نمایش داده می‌شود. برای بارگذاری دوباره دکمه به‌روزرسانی را بزن.</div>';
+ }
+}
+async function openMoversReport(file){
+ if(!file)return;
+ const box=$("moversReportDetail");
+ box.style.display="block";
+ box.textContent="در حال دریافت گزارش کامل...";
+ try{
+  const response=await fetch(MOVERS_REPORT_RAW_BASE+encodeURI(file)+"?v="+Date.now(),{cache:"no-store"});
+  if(!response.ok)throw new Error("HTTP "+response.status);
+  const data=await response.json();
+  box.textContent=JSON.stringify(data,null,2);
+ }catch(e){box.textContent="دریافت گزارش ناموفق بود: "+e.message;}
 }
 
 /* EVENTS */
