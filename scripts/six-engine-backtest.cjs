@@ -295,7 +295,7 @@ function engineStats(trades){
   const grossWin=trades.filter(t=>t.pnl>0).reduce((a,t)=>a+t.pnl,0),grossLoss=trades.filter(t=>t.pnl<0).reduce((a,t)=>a+Math.abs(t.pnl),0);
   const exits={};for(const t of trades)exits[t.outcome]=(exits[t.outcome]||0)+1;
   const tp1=trades.filter(t=>t.tp1Hit).length,tp2=trades.filter(t=>t.tp2Hit).length,sl=trades.filter(t=>t.slHit).length;
-  return {signals:n,wins,losses,breakeven:be,winRatePct:n?+(wins/n*100).toFixed(2):0,lossRatePct:n?+(losses/n*100).toFixed(2):0,
+  return {trades:n,wins,losses,breakeven:be,winRatePct:n?+(wins/n*100).toFixed(2):0,lossRatePct:n?+(losses/n*100).toFixed(2):0,
     tp1Hits:tp1,tp1HitRatePct:n?+(tp1/n*100).toFixed(2):0,tp2Hits:tp2,tp2HitRatePct:n?+(tp2/n*100).toFixed(2):0,
     slHits:sl,slHitRatePct:n?+(sl/n*100).toFixed(2):0,tp1ThenSl:exits.TP1_THEN_SL||0,
     profitFactor:grossLoss?+(grossWin/grossLoss).toFixed(3):grossWin?null:0,
@@ -385,7 +385,8 @@ async function main(){
       const engines={};
       for(const id of ENGINE_IDS){
         const r=runOneEngine(symbol,c5,c15,c1,c4,id);
-        engines[id]={diagnostics:r.diagnostics,...r.stats,trades:r.trades,signals:r.signals};
+        engines[id]={diagnostics:r.diagnostics,...r.stats,rawDirectionalSignals:r.signals.length,
+          rawLongVotes:r.diagnostics.longVotes,rawShortVotes:r.diagnostics.shortVotes,trades:r.trades,signals:r.signals};
         console.log("Finished",symbol,id,"signals",r.stats.signals,"winRate",r.stats.winRatePct,"PF",r.stats.profitFactor);
       }
       report.results.push({symbol,candles5m:c5.length,firstCandle:new Date(c5[0].time).toISOString(),lastCandle:new Date(c5.at(-1).time).toISOString(),engines});
@@ -395,9 +396,12 @@ async function main(){
   for(const id of ENGINE_IDS){
     const trades=valid.flatMap(x=>x.engines[id].trades).sort((a,b)=>a.entryTime.localeCompare(b.entryTime));
     report.aggregate.engines[id]={...engineStats(trades),
+      rawDirectionalSignals:valid.reduce((a,x)=>a+x.engines[id].rawDirectionalSignals,0),
+      rawLongVotes:valid.reduce((a,x)=>a+x.engines[id].rawLongVotes,0),
+      rawShortVotes:valid.reduce((a,x)=>a+x.engines[id].rawShortVotes,0),
       long:engineStats(trades.filter(t=>t.direction==="LONG")),
       short:engineStats(trades.filter(t=>t.direction==="SHORT")),
-      symbolsWithSignals:valid.filter(x=>x.engines[id].signals.length).length,
+      symbolsWithRawSignals:valid.filter(x=>x.engines[id].rawDirectionalSignals>0).length,
       rawDirectionalVotes:valid.reduce((a,x)=>a+x.engines[id].diagnostics.longVotes+x.engines[id].diagnostics.shortVotes,0),
       blockedWhileTradeOpen:valid.reduce((a,x)=>a+x.engines[id].diagnostics.blockedWhileTradeOpen,0)};
   }
