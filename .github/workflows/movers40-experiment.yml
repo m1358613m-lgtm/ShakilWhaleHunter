@@ -48,20 +48,65 @@ jobs:
           path: pages
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Update experiment report
+      - name: Archive experiment report
         if: always()
+        env:
+          RUN_ID: ${{ github.run_id }}
+          RUN_NUMBER: ${{ github.run_number }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
         run: |
           if [ ! -f movers40-status.json ]; then
             printf '{"status":"error","universeMode":"movers40","error":"Experiment did not create a report","scannedAt":"%s"}\n' "$(date -u +%FT%TZ)" > movers40-status.json
           fi
-          cp movers40-status.json pages/movers40-status.json
+          mkdir -p pages/reports/movers40
+          REPORT_FILE="reports/movers40/run-${RUN_ID}-${RUN_ATTEMPT}.json"
+          cp movers40-status.json "pages/${REPORT_FILE}"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          root = Path("pages/reports/movers40")
+          report_path = Path("movers40-status.json")
+          report = json.loads(report_path.read_text(encoding="utf-8"))
+          index_path = root / "index.json"
+          try:
+              index = json.loads(index_path.read_text(encoding="utf-8"))
+          except Exception:
+              index = {"reports": []}
+          rows = report.get("rows") or []
+          symbols = []
+          for row in rows:
+              if isinstance(row, list) and row:
+                  symbols.append(str(row[0]).strip())
+              elif isinstance(row, dict) and row.get("symbol"):
+                  symbols.append(str(row["symbol"]).strip())
+          near = report.get("nearCandidates") or []
+          near_symbols = [str(x.get("symbol", "")) for x in near if isinstance(x, dict)]
+          item = {
+              "runId": str(report.get("runId") or os.environ["RUN_ID"]),
+              "runNumber": str(report.get("runNumber") or os.environ["RUN_NUMBER"]),
+              "scannedAt": report.get("scannedAt"),
+              "status": report.get("status", "error"),
+              "requestedSymbols": report.get("requestedSymbols", 0),
+              "successfulSymbols": report.get("successfulSymbols", 0),
+              "errorCount": report.get("errorCount", 0),
+              "signalCount": report.get("signalCount", 0),
+              "symbols": sorted(set(x for x in symbols if x)),
+              "nearCandidates": sorted(set(x for x in near_symbols if x)),
+              "file": f"reports/movers40/run-{os.environ['RUN_ID']}-{os.environ['RUN_ATTEMPT']}.json"
+          }
+          reports = index.get("reports", [])
+          reports = [x for x in reports if x.get("file") != item["file"]]
+          reports.insert(0, item)
+          index = {"updatedAt": report.get("scannedAt"), "reports": reports[:200]}
+          index_path.write_text(json.dumps(index, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          PY
           cd pages
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add movers40-status.json
+          git add reports/movers40
           if git diff --cached --quiet; then
-            echo "No experiment report changes to publish."
+            echo "No archived report changes."
           else
-            git commit -m "Update 40-mover experiment report"
+            git commit -m "Archive 40-mover experiment report #${RUN_NUMBER}"
             git push
           fi
