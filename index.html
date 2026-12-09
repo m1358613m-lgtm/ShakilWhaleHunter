@@ -1208,7 +1208,6 @@ function entryConfirmation(direction,c5,trendAligned,strength,minStrength,scalpV
  const breakoutDistance=direction==="LONG"?last.close-high:direction==="SHORT"?low-last.close:null;
  const breakoutDistancePct=Number.isFinite(breakoutDistance)&&breakoutReference>0?Math.abs(breakoutDistance)/breakoutReference*100:null;
  const breakoutDistanceATR=Number.isFinite(breakoutDistance)?breakoutDistance/a:null;
- const priorCandleCount:prior.length;
  const priorWindowStart=prior[0]?.time??null,priorWindowEnd=prior.at(-1)?.time??null;
  const lastCandleTime=last.time,lastCandleCloseTime=last.time+TF.Min5.ms;
  const pullbackLookback=3,pullbackTouchToleranceATR=.10,maxPullbackReclaimDistanceATR=.60;
