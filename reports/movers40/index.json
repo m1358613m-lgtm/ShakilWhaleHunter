@@ -1,0 +1,52 @@
+{
+  "updatedAt": "2026-12-09T17:37:52.964Z",
+  "reports": [
+    {
+      "runId": "48363805951",
+      "runNumber": "2",
+      "scannedAt": "2026-12-09T17:37:52.964Z",
+      "status": "success",
+      "requestedSymbols": 29,
+      "successfulSymbols": 28,
+      "errorCount": 1,
+      "signalCount": 0,
+      "symbols": [
+        "AGT_USDT",
+        "AKE_USDT",
+        "ALGO_USDT",
+        "ALLO_USDT",
+        "BLESS_USDT",
+        "BTC_USDT",
+        "BTW_USDT",
+        "DOT_USDT",
+        "ENA_USDT",
+        "EVAA_USDT",
+        "FIGHT_USDT",
+        "JUP_USDT",
+        "KAT_USDT",
+        "NEAR_USDT",
+        "ONDO_USDT",
+        "OP_USDT",
+        "PENGU_USDT",
+        "PIEVERSE_USDT",
+        "PONS_USDT",
+        "PORTAL_USDT",
+        "POWER_USDT",
+        "QNT_USDT",
+        "STRK_USDT",
+        "TAO_USDT",
+        "WLFI_USDT",
+        "ZEC_USDT",
+        "ZETA_USDT",
+        "ZRO_USDT"
+      ],
+      "nearCandidates": [
+        "ALLO_USDT",
+        "ENA_USDT",
+        "EVAA_USDT",
+        "ZEC_USDT"
+      ],
+      "file": "reports/movers40/run-48363805951-1.json"
+    }
+  ]
+}
