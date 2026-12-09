@@ -35,7 +35,7 @@ jobs:
       - name: Run 40-mover experiment
         run: node scripts/remote-scan.cjs
         env:
-          PAGES_URL: https://m1358613m-lgtm.github.io/ShakilWhaleHunter/?universe=movers40
+          PAGES_URL: https://m1358613m-lgtm.github.io/ShakilWhaleHunter/?universe=movers40&v=crypto-spot-1
           SCAN_SYMBOLS: "40"
           SCAN_UNIVERSE: "movers40"
           OUTPUT_FILE: movers40-status.json
