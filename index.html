@@ -1204,6 +1204,13 @@ function entryConfirmation(direction,c5,trendAligned,strength,minStrength,scalpV
  const body=Math.abs(last.close-last.open),ratio=body/a;
  const closeValues=c5.map(x=>x.close),ema20Series=ema(closeValues,20),e20=ema20Series.at(-1);
  const high=Math.max(...prior.map(x=>x.high)),low=Math.min(...prior.map(x=>x.low));
+ const breakoutReference=direction==="LONG"?high:direction==="SHORT"?low:null;
+ const breakoutDistance=direction==="LONG"?last.close-high:direction==="SHORT"?low-last.close:null;
+ const breakoutDistancePct=Number.isFinite(breakoutDistance)&&breakoutReference>0?Math.abs(breakoutDistance)/breakoutReference*100:null;
+ const breakoutDistanceATR=Number.isFinite(breakoutDistance)?breakoutDistance/a:null;
+ const priorCandleCount:prior.length;
+ const priorWindowStart=prior[0]?.time??null,priorWindowEnd=prior.at(-1)?.time??null;
+ const lastCandleTime=last.time,lastCandleCloseTime=last.time+TF.Min5.ms;
  const pullbackLookback=3,pullbackTouchToleranceATR=.10,maxPullbackReclaimDistanceATR=.60;
  const emaDistanceATR=Math.abs(last.close-e20)/a;
  let pullbackTouchBarsAgo=null;
@@ -1238,7 +1245,7 @@ function entryConfirmation(direction,c5,trendAligned,strength,minStrength,scalpV
  const limitGapPct=marketValid?Math.abs(Number(marketPrice)-limitEntry)/Number(marketPrice)*100:null;
  const limitDistanceATR=marketValid?Math.abs(Number(marketPrice)-limitEntry)/a:Infinity;
  const limitReachable=limitSideValid&&limitDistanceATR<=1.5;
- const metrics={...baseMetrics,body,atr:a,ratio,ema20:e20,emaDistanceATR,pullbackLookbackCandles:pullbackLookback,pullbackTouchBarsAgo,pullbackTouchToleranceATR,maxPullbackReclaimDistanceATR,priorHigh:high,priorLow:low,breakout,pullback,trigger,requiredBodyATR:.25,setupType,referenceLevel,limitEntry,entryZone,limitGapPct,limitDistanceATR,limitReachable,candleOpen:last.open,candleClose:last.close,candleHigh:last.high,candleLow:last.low,candleDirection,aboveEma20,belowEma20,bodyPass:ratio>=.25,trendAligned,strength,minStrength,scalpDirection};
+ const metrics={...baseMetrics,body,atr:a,ratio,ema20:e20,emaDistanceATR,pullbackLookbackCandles:pullbackLookback,pullbackTouchBarsAgo,pullbackTouchToleranceATR,maxPullbackReclaimDistanceATR,priorCandleCount:prior.length,priorWindowStart,priorWindowEnd,priorHigh:high,priorLow:low,breakoutReference,breakoutDistance,breakoutDistancePct,breakoutDistanceATR,lastCandleTime,lastCandleCloseTime,breakout,pullback,trigger,requiredBodyATR:.25,setupType,referenceLevel,limitEntry,entryZone,limitGapPct,limitDistanceATR,limitReachable,candleOpen:last.open,candleClose:last.close,candleHigh:last.high,candleLow:last.low,candleDirection,aboveEma20,belowEma20,bodyPass:ratio>=.25,trendAligned,strength,minStrength,scalpDirection};
  if(!trendAligned)return {ok:false,reason:"روند چندتایم‌فریمی با جهت موردنظر هم‌راستا نیست",...metrics};
  if(strength<minStrength)return {ok:false,reason:"قدرت روند کمتر از حداقل اجباری "+minStrength+" است",...metrics};
  if(scalpDirection!=="OFF"&&scalpDirection!==direction)return {ok:false,reason:"Precision Scalper جهت "+direction+" را تأیید نکرده است؛ "+(scalpVote?.reason||"شرط‌های ورود کامل نیستند"),...metrics};
@@ -2831,6 +2838,18 @@ function showDetails(r,targetId="detailOutput"){
   ${metric("مومنتوم (%)",r.confirm.momentumPct,4)}
   ${metric("قیمت ۱۵ دقیقه",r.confirm.close15m)}
   ${metric("EMA20 پانزده دقیقه",r.confirm.ema20_15m)}
+  ${metric("تعداد کندل‌های مرجع (باید ۱۲ باشد)",r.confirm.priorCandleCount,0)}
+  ${metric("سقف ۱۲ کندل کامل قبلی",r.confirm.priorHigh)}
+  ${metric("کف ۱۲ کندل کامل قبلی",r.confirm.priorLow)}
+  ${metric("سطح مرجع شکست بر اساس جهت",r.confirm.breakoutReference)}
+  ${metric("قیمت بازشدن آخرین کندل بسته‌شده ۵ دقیقه",r.confirm.candleOpen)}
+  ${metric("بالاترین قیمت آخرین کندل بسته‌شده",r.confirm.candleHigh)}
+  ${metric("پایین‌ترین قیمت آخرین کندل بسته‌شده",r.confirm.candleLow)}
+  ${metric("قیمت بسته‌شدن آخرین کندل ۵ دقیقه",r.confirm.candleClose)}
+  ${metric("اختلاف بسته‌شدن با سطح شکست (مثبت=عبور)",r.confirm.breakoutDistance)}
+  ${metric("اختلاف شکست (%)",r.confirm.breakoutDistancePct,4)}
+  ${metric("اختلاف شکست (ATR)",r.confirm.breakoutDistanceATR,3)}
+  ${metric("آخرین کندل بسته شد",r.confirm.lastCandleCloseTime?new Date(r.confirm.lastCandleCloseTime).toLocaleString("fa-IR"):"—")}
   ${metric("Body/ATR",r.confirm.ratio,3)}
   ${metric("حداقل Body/ATR",r.confirm.requiredBodyATR,2)}
   ${metric("ATR",r.confirm.atr)}
