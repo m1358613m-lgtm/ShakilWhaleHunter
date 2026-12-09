@@ -19,7 +19,7 @@ const SLIPPAGE = 0.0002;  // conservative 0.02% per side execution allowance
 const MAX_HOLD_BARS = 576; // 48 hours on 5m
 const CHUNK_BARS = 450;
 const FIVE_MIN = 300;
-const START = Math.floor(Date.now() / 1000) - DAYS * 86400;
+const START = Math.floor(Date.now() / 1000) - (DAYS + 10) * 86400;
 const END = Math.floor(Date.now() / 1000);
 
 function parseRows(raw) {
@@ -245,6 +245,7 @@ function stats(trades) {
     avgHoldHours:n?+(trades.reduce((a,t)=>a+t.holdBars,0)*5/60/n).toFixed(2):0,
     exitCounts:exits};
 }
+const TEST_START = END - DAYS * 86400;
 const STRATEGIES=["RS_RAW","RS_BTC_REGIME"];
 function runStudy(universe) {
   const btc=universe.get("BTC_USDT");
@@ -263,7 +264,7 @@ function runStudy(universe) {
     const btcBar=btc4[bi],btcReturn=btcBar.close/btc4[bi-6].close-1;
     const regime=btcBar.close>btcEma50[bi]?"BULL":btcBar.close<btcEma50[bi]?"BEAR":"NEUTRAL";
     const decisionEnd=time+14400000;
-    if(decisionEnd>END*1000)continue;
+    if(decisionEnd<TEST_START*1000||decisionEnd>END*1000)continue;
     const candidates=[];
     for(const [symbol,data] of universe){
       const idx=data.c4Index.get(time);
@@ -315,7 +316,7 @@ function runStudy(universe) {
   for(const id of STRATEGIES){
     const trades=strategyTrades[id];
     const ordered=[...trades].sort((a,b)=>a.entryTime.localeCompare(b.entryTime));
-    const split=START*1000+30*86400000;
+    const split=TEST_START*1000+30*86400000;
     results[id]={...stats(ordered),
       signalsSelected:strategySignals[id],blockedByOpenTrade:blocked[id],
       long:stats(ordered.filter(t=>t.direction==="LONG")),
@@ -330,7 +331,7 @@ function runStudy(universe) {
 }
 async function main(){
   const report={experiment:"INDEPENDENT_RELATIVE_STRENGTH_BTC_REGIME_60D",version:1,
-    createdAt:new Date().toISOString(),periodDays:DAYS,start:new Date(START*1000).toISOString(),
+    createdAt:new Date().toISOString(),periodDays:DAYS,dataWindowDays:DAYS+10,start:new Date(TEST_START*1000).toISOString(),
     end:new Date(END*1000).toISOString(),symbols:SYMBOLS,universeSelection:{method:"fixed_predeclared_40_symbol_universe",symbols:SYMBOLS},
     assumptions:{
       hypothesis:"A cross-sectional relative-strength factor: rank each fixed-universe contract by its trailing 24h return minus BTC's trailing 24h return. Long only positive-return top-quintile leaders; short only negative-return bottom-quintile laggards. Compare raw ranking with a BTC 4h EMA50 regime filter.",
