@@ -1,0 +1,67 @@
+name: SHAKIL WHALE HUNTER 40-mover experiment
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: shakil-whale-hunter-movers40-experiment
+  cancel-in-progress: false
+
+jobs:
+  experiment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Configure Git default branch
+        run: git config --global init.defaultBranch main
+
+      - name: Checkout workflow branch
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Install browser automation
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+
+      - name: Run 40-mover experiment
+        run: node scripts/remote-scan.cjs
+        env:
+          PAGES_URL: https://m1358613m-lgtm.github.io/ShakilWhaleHunter/?universe=movers40
+          SCAN_SYMBOLS: "40"
+          SCAN_UNIVERSE: "movers40"
+          OUTPUT_FILE: movers40-status.json
+
+      - name: Publish experiment report without replacing baseline
+        if: always()
+        uses: actions/checkout@v7
+        with:
+          ref: data-quality-fix
+          path: pages
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Update experiment report
+        if: always()
+        run: |
+          if [ ! -f movers40-status.json ]; then
+            printf '{"status":"error","universeMode":"movers40","error":"Experiment did not create a report","scannedAt":"%s"}\n' "$(date -u +%FT%TZ)" > movers40-status.json
+          fi
+          cp movers40-status.json pages/movers40-status.json
+          cd pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add movers40-status.json
+          if git diff --cached --quiet; then
+            echo "No experiment report changes to publish."
+          else
+            git commit -m "Update 40-mover experiment report"
+            git push
+          fi
