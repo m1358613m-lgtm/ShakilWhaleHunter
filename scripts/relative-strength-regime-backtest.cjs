@@ -262,7 +262,6 @@ function runStudy(universe) {
     if(bi==null||bi<55)continue;
     const btcBar=btc4[bi],btcReturn=btcBar.close/btc4[bi-6].close-1;
     const regime=btcBar.close>btcEma50[bi]?"BULL":btcBar.close<btcEma50[bi]?"BEAR":"NEUTRAL";
-    if(regime==="NEUTRAL")continue;
     const decisionEnd=time+14400000;
     if(decisionEnd>END*1000)continue;
     const candidates=[];
@@ -316,7 +315,7 @@ function runStudy(universe) {
   for(const id of STRATEGIES){
     const trades=strategyTrades[id];
     const ordered=[...trades].sort((a,b)=>a.entryTime.localeCompare(b.entryTime));
-    const split=Date.parse(END*1000-DAYS*86400000+30*86400000);
+    const split=START*1000+30*86400000;
     results[id]={...stats(ordered),
       signalsSelected:strategySignals[id],blockedByOpenTrade:blocked[id],
       long:stats(ordered.filter(t=>t.direction==="LONG")),
@@ -342,7 +341,7 @@ async function main(){
       variants:"RS_RAW trades the top/bottom quintile without a BTC regime filter. RS_BTC_REGIME permits top-quintile longs only when BTC is above its 4h EMA50 and bottom-quintile shorts only when BTC is below its 4h EMA50.",
       pnl:"Unlevered net percentage return after estimated fees and slippage; no leverage applied."
     },
-    results:null,signalDiagnostics:null,completedSymbols:0,failedSymbols:0,status:"running",
+    results:null,signalDiagnostics:null,symbolErrors:[],completedSymbols:0,failedSymbols:0,status:"running",
     limitations:[
       "This is a new independent relative-strength factor study, not one of the six live engine votes and not a replay of the full live scanner.",
       "The 40-symbol universe is fixed before replay, reducing current-mover selection bias, but it still has survivorship/universe-selection bias and is not point-in-time all-contract replay.",
@@ -360,7 +359,7 @@ async function main(){
       if(c4.length<60)throw new Error("Insufficient 4h history: "+c4.length+" candles");
       universe.set(symbol,{c5,c15,c4,c4Index:new Map(c4.map((x,i)=>[x.time,i])),c5Index:new Map(c5.map((x,i)=>[x.time,i]))});
       console.log("Loaded",symbol,"5m",c5.length,"4h",c4.length);
-    }catch(e){report.failedSymbols++;report.results=report.results||[];report.results.push({symbol,error:String(e?.message||e)});console.error("Failed",symbol,e.message);}
+    }catch(e){report.failedSymbols++;report.symbolErrors.push({symbol,error:String(e?.message||e)});console.error("Failed",symbol,e.message);}
   }
   report.completedSymbols=universe.size;
   if(!universe.has("BTC_USDT"))throw new Error("BTC_USDT benchmark unavailable; cannot run relative-strength study.");
