@@ -32,7 +32,7 @@ jobs:
           npm install --no-save playwright
           npx playwright install --with-deps chromium
 
-      - name: Run 15-symbol market scan
+      - name: Run 100-symbol market scan
         run: node scripts/remote-scan.cjs
         env:
           PAGES_URL: https://m1358613m-lgtm.github.io/ShakilWhaleHunter/
