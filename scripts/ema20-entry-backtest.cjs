@@ -245,7 +245,8 @@ function simulate(trade,candles,startIndex,d) {
   // 50% exits at TP1 and 50% at final exit when TP1 was reached.
   let pnl;
   if(outcome==="TP1_THEN_SL") pnl=.5*((trade.tp1-trade.entry)*sign/trade.entry)+.5*((trade.sl-trade.entry)*sign/trade.entry);
-  else if(outcome==="TP2") pnl=firstHit?.5*((trade.tp1-trade.entry)*sign/trade.entry)+.5*((trade.tp2-trade.entry)*sign/trade.entry):gross;
+  else if(outcome==="TP2") pnl=.5*((trade.tp1-trade.entry)*sign/trade.entry)+.5*((trade.tp2-trade.entry)*sign/trade.entry);
+  else if(firstHit) pnl=.5*((trade.tp1-trade.entry)*sign/trade.entry)+.5*gross;
   else pnl=gross;
   const cost=2*(FEE+SLIPPAGE);
   pnl-=cost;
@@ -273,7 +274,7 @@ function runMethod(symbol,c5,c15,c1,c4,method) {
   const idx15=new Map(c15.map((x,i)=>[x.time,i])),idx1=new Map(c1.map((x,i)=>[x.time,i])),idx4=new Map(c4.map((x,i)=>[x.time,i]));
   for(let i=140;i<c5.length;i++){
     const bar=c5[i], end=bar.time+300000;
-    const j15=upperBound(c15,end-900000),j1=upperBound(c1,end-3600000),j4=upperBound(c4,end-14400000);
+    const j15=countClosed(c15,end,900000),j1=countClosed(c1,end,3600000),j4=countClosed(c4,end,14400000);
     if(j15<55||j1<55||j4<55)continue;
     const s15=c15.slice(0,j15),s1=c1.slice(0,j1),s4=c4.slice(0,j4),s5=c5.slice(0,i+1);
     const gate=consensusAt(s5,s15,s1,s4);
