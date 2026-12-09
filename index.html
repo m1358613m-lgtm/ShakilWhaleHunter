@@ -1539,6 +1539,10 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
 }
 
 /* MARKET DATA */
+const MOVER_EXPERIMENT = new URLSearchParams(window.location.search).get("universe")==="movers40";
+const MOVER_MIN_TURNOVER_USDT = 1000000;
+const MOVER_MAX_SPREAD_PCT = 0.30;
+
 async function getMarket(){
  const tickerRaw=await api(API_BASE+"/ticker");
  const tickers=parseArray(tickerRaw);
@@ -1569,10 +1573,66 @@ async function getMarket(){
   throw new Error("هیچ نماد USDT در بازار پیدا نشد.");
  }
 
+ if(MOVER_EXPERIMENT){
+  const liquid=filtered.filter(x=>{
+   const turnover=Number(x.amount24??0);
+   const bid=Number(x.bid1??0);
+   const ask=Number(x.ask1??0);
+   const mid=(bid+ask)/2;
+   const spreadPct=mid>0?(ask-bid)/mid*100:Infinity;
+   const change=Number(x.riseFallRate);
+   return Number.isFinite(change)&&
+    turnover>=MOVER_MIN_TURNOVER_USDT&&
+    bid>0&&ask>=bid&&
+    spreadPct<=MOVER_MAX_SPREAD_PCT;
+  });
+
+  const gainers=liquid.filter(x=>Number(x.riseFallRate)>0)
+   .sort((a,b)=>Number(b.riseFallRate)-Number(a.riseFallRate))
+   .slice(0,20);
+  const losers=liquid.filter(x=>Number(x.riseFallRate)<0)
+   .sort((a,b)=>Number(a.riseFallRate)-Number(b.riseFallRate))
+   .slice(0,20);
+  const selected=[...gainers,...losers];
+
+  window.__WH_MOVER_META={
+   mode:"movers40",
+   marketUsdtCount:filtered.length,
+   liquidityQualifiedCount:liquid.length,
+   gainerCount:gainers.length,
+   loserCount:losers.length,
+   selectedCount:selected.length,
+   minTurnoverUSDT:MOVER_MIN_TURNOVER_USDT,
+   maxSpreadPct:MOVER_MAX_SPREAD_PCT,
+   selectedSymbols:selected.map(x=>x.symbol||x.contractCode),
+   selectedChanges:selected.map(x=>({
+    symbol:x.symbol||x.contractCode,
+    changePct:Number(x.riseFallRate)*100,
+    turnover24:Number(x.amount24),
+    spreadPct:(Number(x.ask1)-Number(x.bid1))/((Number(x.ask1)+Number(x.bid1))/2)*100
+   }))
+  };
+
+  log("آزمایش ۴۰ نماد: "+gainers.length+" رشدکننده و "+losers.length+
+   " ریزش‌کننده؛ فیلتر نقدشوندگی: گردش حداقل ۱ میلیون USDT و اسپرد حداکثر ۰٫۳۰٪. واجد شرایط: "+liquid.length+" نماد.");
+
+  if(selected.length<40){
+   log("هشدار: فقط "+selected.length+" نماد از ۴۰ نماد هدف، فیلترهای نقدشوندگی را گذراندند.");
+  }
+
+  return selected;
+ }
+
  filtered.sort((a,b)=>
   Number(b.amount24??b.volume24??b.volume??0)-
   Number(a.amount24??a.volume24??a.volume??0)
  );
+
+ window.__WH_MOVER_META={
+  mode:"volume100",
+  marketUsdtCount:filtered.length,
+  selectedCount:Math.min(filtered.length,Math.max(5,Math.min(100,Number($("maxSymbols").value)||100)))
+ };
 
  return filtered.slice(
   0,
