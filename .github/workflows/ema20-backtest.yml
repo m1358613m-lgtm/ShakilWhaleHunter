@@ -13,10 +13,10 @@ on:
           - "60"
         default: "30"
       symbols:
-        description: Comma-separated MEXC USDT contract symbols
+        description: AUTO_MOVERS_40 selects top 20 24h gainers plus top 20 24h losers; or enter symbols manually
         required: false
         type: string
-        default: "ALUMINUM_USDT,FIGHT_USDT,SILVER_USDT,UKOIL_USDT,SAMSUNGSTOCK_USDT,KORU_USDT,XAU_USDT"
+        default: "AUTO_MOVERS_40"
 
 permissions:
   contents: write
