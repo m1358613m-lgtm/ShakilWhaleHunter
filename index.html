@@ -1221,16 +1221,16 @@ function entryConfirmation(direction,c5,trendAligned,strength,minStrength,scalpV
   aboveEma20=last.close>e20;
   pullback=pullbackTouchBarsAgo!==null&&aboveEma20&&emaDistanceATR<=maxPullbackReclaimDistanceATR;
   candleDirection=last.close>last.open?"LONG":last.close<last.open?"SHORT":"WAIT";
-  trigger=candleDirection==="LONG"&&aboveEma20&&(breakout||pullback);
+  trigger=candleDirection==="LONG"&&breakout;
  }else if(direction==="SHORT"){
   breakout=last.close<low;
   belowEma20=last.close<e20;
   pullback=pullbackTouchBarsAgo!==null&&belowEma20&&emaDistanceATR<=maxPullbackReclaimDistanceATR;
   candleDirection=last.close<last.open?"SHORT":last.close>last.open?"LONG":"WAIT";
-  trigger=candleDirection==="SHORT"&&belowEma20&&(breakout||pullback);
+  trigger=candleDirection==="SHORT"&&breakout;
  }
- const setupType=breakout?"BREAKOUT":pullback?"EMA20_PULLBACK":"NONE";
- const referenceLevel=direction==="LONG"?(breakout?high:e20):(breakout?low:e20);
+ const setupType=breakout?"BREAKOUT":"NONE";
+ const referenceLevel=direction==="LONG"?high:low;
  const limitEntry=direction==="LONG"?referenceLevel+a*.05:referenceLevel-a*.05;
  const entryZone={low:referenceLevel-a*.15,high:referenceLevel+a*.15};
  const marketValid=Number.isFinite(Number(marketPrice))&&Number(marketPrice)>0;
@@ -1243,11 +1243,11 @@ function entryConfirmation(direction,c5,trendAligned,strength,minStrength,scalpV
  if(strength<minStrength)return {ok:false,reason:"قدرت روند کمتر از حداقل اجباری "+minStrength+" است",...metrics};
  if(scalpDirection!=="OFF"&&scalpDirection!==direction)return {ok:false,reason:"Precision Scalper جهت "+direction+" را تأیید نکرده است؛ "+(scalpVote?.reason||"شرط‌های ورود کامل نیستند"),...metrics};
  if(ratio<.25)return {ok:false,reason:"بدنه کندل بسته‌شده کمتر از ۰٫۲۵ ATR است",...metrics};
- if(!trigger){const why=[];if(direction==="LONG"){if(!aboveEma20)why.push("بسته‌شدن زیر EMA20");if(candleDirection!=="LONG")why.push("کندل صعودی نیست");}else{if(!belowEma20)why.push("بسته‌شدن بالای EMA20");if(candleDirection!=="SHORT")why.push("کندل نزولی نیست");}if(!breakout&&!pullback)why.push("شکست معتبر یا پولبک EMA20 تشکیل نشده");return {ok:false,reason:"شرایط تشکیل ناحیه ورود کامل نیست: "+why.join("؛ "),...metrics};}
+ if(!trigger){const why=[];if(direction==="LONG"&&candleDirection!=="LONG")why.push("کندل تأییدی صعودی نیست");if(direction==="SHORT"&&candleDirection!=="SHORT")why.push("کندل تأییدی نزولی نیست");if(!breakout)why.push("شکست معتبر سقف/کف ۱۲ کندل قبلی تشکیل نشده؛ پولبک EMA20 شرط ورود نیست");return {ok:false,reason:"شرایط تشکیل ناحیه ورود کامل نیست: "+why.join("؛ "),...metrics};}
  if(!limitSideValid)return {ok:false,reason:"قیمت بازار از ناحیه Limit عبور کرده؛ ورود را تعقیب نکن. منتظر ساختار تازه بمان.",...metrics};
  if(!limitReachable)return {ok:false,reason:"قیمت Limit بیش از ۱٫۵ ATR از بازار فاصله دارد؛ سفارش فعلاً ارزش انتظار ندارد.",...metrics};
  if(!Number.isFinite(limitGapPct)||limitGapPct>LATE_ENTRY_LIMIT)return {ok:false,reason:"فاصله قیمت بازار تا ورود Limit برابر "+fmt(limitGapPct,3)+"٪ است؛ از سقف مجاز "+fmt(LATE_ENTRY_LIMIT,2)+"٪ بیشتر است. ورود تعقیب نشود.",...metrics};
- return {ok:true,reason:scalpDirection==="OFF"?"ناحیه Limit با شکست/پولبک تأیید شد؛ SCALP دستی خاموش است":"ناحیه Limit با شکست/پولبک و Precision Scalper تأیید شد",...metrics};
+ return {ok:true,reason:scalpDirection==="OFF"?"ناحیه Limit پس از شکست معتبر و کندل تأییدی هم‌جهت تأیید شد؛ پولبک EMA20 شرط ورود نیست و SCALP دستی خاموش است":"ناحیه Limit پس از شکست معتبر و کندل تأییدی هم‌جهت و Precision Scalper تأیید شد",...metrics};
 }
 
 /* NET REWARD / RISK AFTER FEES */
@@ -1385,7 +1385,7 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   if(strength<requiredStrength)entryChecks.push("قدرت روند "+strength+" کمتر از حداقل "+requiredStrength+" است");
   if(scalpEnabled&&votes.SCALP.direction!==diagnosticDirection)entryChecks.push("رأی SCALP="+votes.SCALP.direction+"؛ جهت لازم "+diagnosticDirection+" است");
   if(Number.isFinite(confirm.ratio)&&confirm.ratio<.25)entryChecks.push("بدنه کندل کمتر از ۰٫۲۵ ATR است");
-  if(!confirm.breakout&&!confirm.pullback)entryChecks.push("نه شکست معتبر رخ داده و نه پولبک EMA20");
+  if(!confirm.breakout)entryChecks.push("شکست معتبر سقف/کف ۱۲ کندل قبلی تشکیل نشده؛ پولبک EMA20 شرط ورود نیست");
   if(confirm.trigger&&!confirm.limitSideValid)entryChecks.push("ماشه کندلی تشکیل شده، اما قیمت بازار از ناحیه Limit عبور کرده؛ ورود معتبر نیست و نباید تعقیب شود");
   else if(confirm.trigger&&!confirm.limitReachable)entryChecks.push("ماشه کندلی تشکیل شده، اما Limit بیش از ۱٫۵ ATR از بازار فاصله دارد؛ ورود معتبر نیست");
   if(confirm.candleDirection&&confirm.candleDirection!==diagnosticDirection)entryChecks.push("جهت کندل بسته‌شده با جهت موردنظر هم‌خوان نیست");
@@ -2419,13 +2419,13 @@ function buildNearSignalCandidates(source=results){
   const trendScore=trendAligned?25:0;
   const strengthScore=Math.round(Math.min(25,(strength/minStrength)*25));
   const candleAligned=!confirm.candleDirection||confirm.candleDirection===direction;
-  const setupMissing=!(confirm.breakout||confirm.pullback)||
+  const setupMissing=!confirm.breakout||
    confirm.bodyPass===false||!candleAligned||
    (confirm.diagnosticReasons||[]).some(x=>x.includes("نه شکست معتبر")||x.includes("پولبک EMA20 تشکیل نشده"));
   const triggerScore=confirm.trigger?(confirm.limitReachable?30:0):0;
   let proximityScore=Math.min(100,familyScore+trendScore+strengthScore+triggerScore);
   if(setupMissing){
-   const setupProgress=confirm.breakout?12:confirm.pullback?10:0;
+   const setupProgress=confirm.breakout?12:0;
    const distanceBonus=Number.isFinite(distanceToSetupATR)?Math.round((1-Math.min(1,distanceToSetupATR))*8):0;
    proximityScore=Math.min(59,30+setupProgress+distanceBonus);
   }
@@ -2435,7 +2435,7 @@ function buildNearSignalCandidates(source=results){
   if(missedLimit)proximityScore=Math.min(proximityScore,54);
   let stage="ضعیف؛ هنوز دور از تأیید";
   if(missedLimit)stage=limitReason.includes("عبور")?"ماشه از دست رفته؛ ورود را تعقیب نکن":"ماشه تشکیل شد؛ فاصله Limit زیاد است";
-  else if(setupMissing)stage=confirm.pullback?(!candleAligned?"پولبک تشکیل شده؛ منتظر کندل تأییدی هم‌جهت":confirm.bodyPass===false?"پولبک تشکیل شده؛ منتظر بدنه کندل قوی‌تر":"پولبک تشکیل شده؛ منتظر تأیید نهایی"):confirm.breakout?(!candleAligned?"شکست تشکیل شده؛ منتظر کندل تأییدی هم‌جهت":"شکست تشکیل شده؛ منتظر تأیید نهایی"):"منتظر شکست معتبر/پولبک EMA20";
+  else if(setupMissing)stage=confirm.breakout?(!candleAligned?"شکست تشکیل شده؛ منتظر کندل تأییدی هم‌جهت":confirm.bodyPass===false?"شکست تشکیل شده؛ منتظر بدنه کندل قوی‌تر":"شکست تشکیل شده؛ منتظر تأیید نهایی"):"منتظر شکست معتبر سقف/کف ۱۲ کندل";
   else if(!trendAligned)stage="ضعیف؛ نیازمند تأیید روند";
   else if(strength<minStrength)stage="روند هم‌جهت؛ قدرت ناکافی";
   else if(proximityScore>=80&&confirm.ok&&confirm.limitReachable&&confirm.bodyPass)stage="بسیار نزدیک به ورود";
@@ -2518,7 +2518,7 @@ function updateSetupTracker(scanResults){
    symbol:c.symbol,direction:c.direction,agreement:c.agreement,agreementValue:agreement,
    proximityScore:Number(c.proximityScore)||0,strength:Number(c.strength)||0,
    trendDirection:c.trendDirection,stage:c.stage,blockers:c.blockers,
-   levelGapPct,levelGapATR,referenceType:confirm.breakout?"سطح شکست":confirm.pullback?"پولبک EMA20":"سطح EMA20",
+   levelGapPct,levelGapATR,referenceType:"سطح شکست",
    emaGapPct,emaSide:Number.isFinite(price)&&Number.isFinite(ema)?(price>ema?"قیمت بالای EMA20":price<ema?"قیمت زیر EMA20":"روی EMA20"):"نامشخص",
    breakout:!!confirm.breakout,pullback:!!confirm.pullback,trigger:!!confirm.trigger,
    change,lastSeen:now,scanCount:(Number(previous?.scanCount)||0)+1
@@ -2552,7 +2552,7 @@ function renderSetupTracker(){
  else rows.innerHTML=active.map(x=>{
   const gap=Number.isFinite(x.levelGapPct)?x.levelGapPct.toFixed(3)+"% ("+(Number.isFinite(x.levelGapATR)?x.levelGapATR.toFixed(2)+" ATR":"—")+")":"—";
   const ema=(x.emaSide||"نامشخص")+(Number.isFinite(x.emaGapPct)?" | فاصله "+x.emaGapPct.toFixed(3)+"%":"")+
-   (x.pullback?" | پولبک تشکیل شد":x.breakout?" | شکست تشکیل شد":" | پولبک/شکست هنوز نیست");
+   (x.breakout?" | شکست معتبر تشکیل شد":" | شکست معتبر هنوز نیست؛ پولبک EMA20 شرط ورود نیست");
   return "<tr><td>"+escapeHTML(x.symbol)+"</td><td class='"+sideClass(x.direction)+"'>"+escapeHTML(x.direction)+"</td><td>"+escapeHTML(x.change)+"</td><td>"+escapeHTML(x.agreement)+"</td><td>"+x.proximityScore+"/100</td><td>"+x.strength+"/100</td><td>"+escapeHTML(x.referenceType)+" | "+escapeHTML(gap)+"</td><td>"+escapeHTML(ema)+"</td><td class='reason'>"+escapeHTML(x.blockers)+"</td></tr>";
  }).join("");
  if(!setupTracker.history.length)history.innerHTML='<tr><td colspan="4">هنوز تغییری ثبت نشده است.</td></tr>';
@@ -2562,8 +2562,8 @@ function renderSetupTracker(){
 function renderNearSignals(source=results,sourceLabel="آخرین اسکن"){
  const candidates=(source.length&&source[0]?.agreement?
   source:buildNearSignalCandidates(source)).map(c=>{
-   const missingSetup=(c.blockers||"").includes("نه شکست معتبر رخ داده و نه پولبک EMA20");
-   return missingSetup?{...c,proximityScore:Math.min(Number(c.proximityScore)||0,49),priority:Math.min(Number(c.priority)||0,49),stage:"منتظر شکست معتبر/پولبک EMA20"}:c;
+   const missingSetup=(c.blockers||"").includes("شکست معتبر سقف/کف ۱۲ کندل قبلی تشکیل نشده");
+   return missingSetup?{...c,proximityScore:Math.min(Number(c.proximityScore)||0,49),priority:Math.min(Number(c.priority)||0,49),stage:"منتظر شکست معتبر سقف/کف ۱۲ کندل"}:c;
   });
  const body=$("nearSignalRows");
  if(!body)return;
@@ -2605,7 +2605,7 @@ function decisionStageText(r){
  let stage2="۲ آمادگی ماشه: تأیید";
  if(conflict||active<3||count<required)stage2="۲ آمادگی ماشه: بررسی نشد";
  else if(c.trendAligned===false||reason.includes("روند چندتایم‌فریمی")||reason.includes("قدرت روند"))stage2="۲ آمادگی ماشه: رد؛ فیلتر روند";
- else if(c.bodyPass===false||c.trigger===false||reason.includes("شرایط تشکیل ناحیه ورود")||diagnostic.includes("شکست معتبر")||diagnostic.includes("کندل نزولی")||diagnostic.includes("کندل صعودی")||diagnostic.includes("EMA20"))stage2="۲ آمادگی ماشه: رد؛ شرط کندل/شکست/پولبک";
+ else if(c.bodyPass===false||c.trigger===false||reason.includes("شرایط تشکیل ناحیه ورود")||diagnostic.includes("شکست معتبر")||diagnostic.includes("کندل نزولی")||diagnostic.includes("کندل صعودی")||diagnostic.includes("EMA20"))stage2="۲ آمادگی ماشه: رد؛ شرط شکست/کندل تأییدی";
  let stage3="۳ اعتبار Limit و ریسک: تأیید";
  if(conflict||active<3||count<required||stage2!=="۲ آمادگی ماشه: تأیید")stage3="۳ اعتبار Limit و ریسک: بررسی نشد";
  else if(c.limitSideValid===false||reason.includes("قیمت بازار از ناحیه Limit عبور کرده")||diagnostic.includes("قیمت بازار از ناحیه Limit عبور کرده"))stage3="۳ اعتبار Limit و ریسک: رد؛ قیمت عبور کرده";
@@ -2839,9 +2839,9 @@ function showDetails(r,targetId="detailOutput"){
   ${metric("EMA20 ماشه ۵ دقیقه",r.confirm.ema20)}
   ${metric("جهت کندل ۵ دقیقه",r.confirm.candleDirection||"—")}
   ${metric("شکست سقف/کف",r.confirm.breakout?"بله":"خیر")}
-  ${metric("پولبک EMA",r.confirm.pullback?"بله":"خیر")}
+  ${metric("پولبک EMA (اطلاعاتی؛ غیراجباری)",r.confirm.pullback?"مشاهده شد":"مشاهده نشد")}
   ${metric("بدنه کافی",r.confirm.bodyPass?"بله":"خیر")}
-  ${metric("الگوی کندلی (EMA + شکست/پولبک + جهت کندل)",r.confirm.trigger?"تأیید":"رد")}
+  ${metric("الگوی کندلی (شکست معتبر + جهت کندل)",r.confirm.trigger?"تأیید":"رد")}
   </div>
   <p class="small">تأیید الگوی کندلی به‌تنهایی مجوز ورود نیست؛ توافق خانواده‌ها، شرایط فنی کامل، اعتبار قیمت، فاصله ورود و نسبت سود به زیان نیز باید تأیید شوند.</p>`;
  }
