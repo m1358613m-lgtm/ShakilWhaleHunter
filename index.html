@@ -1289,10 +1289,11 @@ function calculateNetRewardRisk(direction,entry,sl,tp1,tp2){
 
 /* ANALYZE ONE SYMBOL */
 async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
- const data={};
+ const data={},dataCheckedAt={};
 
  for(const tf of ["Min5","Min15","Min60","Hour4"]){
   data[tf]=await getKlines(symbol,tf,140);
+  dataCheckedAt[tf]=Date.now();
  }
 
  const c5=data.Min5;
@@ -1531,6 +1532,7 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   levels,
   rewardRisk,
   candles:data,
+  dataCheckedAt,
   updated:Date.now(),
   ticker
  };
@@ -2964,15 +2966,17 @@ function showDetails(r,targetId="detailOutput"){
  for(const [tf,c] of Object.entries(r.candles)){
   const last=c.at(-1);
   const closeTime=last.time+TF[tf].ms;
-  const age=Math.max(0,Date.now()-closeTime);
-  const fresh=age<TF[tf].ms*2;
+  const checkedAt=Number(r.dataCheckedAt?.[tf]||r.updated||Date.now());
+  const ageAtCheck=Math.max(0,checkedAt-closeTime);
+  const ageNow=Math.max(0,Date.now()-closeTime);
+  const freshAtCheck=ageAtCheck<TF[tf].ms*2;
 
   html+=`<div class="cardrow">
   <b>${TF[tf].label}</b>
   <span>${c.length} کندل | آخرین بسته‌شدن:
   ${new Date(closeTime).toLocaleString("fa-IR")} |
-  عمر پس از بسته‌شدن: ${Math.round(age/1000)} ثانیه |
-  ${fresh?"تازه":"کهنه"}</span>
+  سن هنگام دریافت: ${Math.round(ageAtCheck/1000)} ثانیه (${freshAtCheck?"تازه":"کهنه"}) |
+  سن اکنونِ همین گزارش: ${Math.round(ageNow/1000)} ثانیه</span>
   </div>`;
  }
 
