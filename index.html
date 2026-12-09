@@ -1552,7 +1552,6 @@ async function getMarket(){
  }
 
  let details=[];
-
  try{
   details=parseArray(await api(API_BASE+"/detail"));
  }catch(e){
@@ -1565,14 +1564,19 @@ async function getMarket(){
   return symbol&&symbol.endsWith("_USDT")&&
    (!detailBySymbol.size||detailBySymbol.has(symbol));
  });
+ const filtered=allUsdtContracts;
+
+ if(!filtered.length){
+  throw new Error("هیچ نماد USDT در بازار پیدا نشد.");
+ }
 
  if(MOVER_EXPERIMENT){
   if(!details.length){
    throw new Error("برای تشخیص نوع دارایی، دریافت اطلاعات قراردادهای MEXC ناموفق بود؛ انتخاب نماد متوقف شد تا سهام و کالا اشتباهاً وارد آزمایش نشوند.");
   }
 
-  // A real crypto futures contract must have the same base asset listed
-  // in MEXC Spot against USDT. Fail closed if Spot metadata is unavailable.
+  // Require a matching, active MEXC Spot USDT market for the futures base asset.
+  // If Spot metadata is unavailable, fail closed rather than include unverified assets.
   const spotInfo=await api("https://api.mexc.com/api/v3/exchangeInfo",60000);
   const spotMarkets=Array.isArray(spotInfo?.symbols)?spotInfo.symbols:[];
   const spotCryptoBases=new Set(spotMarkets.filter(s=>{
@@ -1588,7 +1592,7 @@ async function getMarket(){
    throw new Error("فهرست بازار نقدی رمزارزهای MEXC خالی یا نامعتبر است؛ برای جلوگیری از ورود سهام و کالا، آزمایش متوقف شد.");
   }
 
-  const filtered=allUsdtContracts.filter(x=>{
+  const cryptoFiltered=allUsdtContracts.filter(x=>{
    const symbol=x.symbol||x.contractCode;
    const d=detailBySymbol.get(symbol);
    const base=String(d?.baseCoin||"").toUpperCase();
@@ -1599,23 +1603,11 @@ async function getMarket(){
     !/STOCK|INDEX/i.test(base);
   });
 
-  if(!filtered.length){
+  if(!cryptoFiltered.length){
    throw new Error("هیچ قرارداد USDT با دارایی پایه تأییدشده در بازار نقدی MEXC پیدا نشد؛ انتخاب نماد متوقف شد.");
   }
 
-  const liquid=filtered.filter(x=>{
-   const turnover=Number(x.amount24??0);
-   const bid=Number(x.bid1??0);
-   const ask=Number(x.ask1??0);
-   const mid=(bid+ask)/2;
-   const spreadPct=mid>0?(ask-bid)/mid*100:Infinity;
-   const change=Number(x.riseFallRate);
-   return Number.isFinite(change)&&
-    turnover>=MOVER_MIN_TURNOVER_USDT&&
-    bid>0&&ask>=bid&&
-    spreadPct<=MOVER_MAX_SPREAD_PCT;
-  });
-  const liquid=filtered.filter(x=>{
+  const liquid=cryptoFiltered.filter(x=>{
    const turnover=Number(x.amount24??0);
    const bid=Number(x.bid1??0);
    const ask=Number(x.ask1??0);
@@ -1639,8 +1631,8 @@ async function getMarket(){
   window.__WH_MOVER_META={
    mode:"movers40",
    marketUsdtCount:allUsdtContracts.length,
-   cryptoUsdtContractCount:filtered.length,
-   excludedNonCryptoContractCount:allUsdtContracts.length-filtered.length,
+   cryptoUsdtContractCount:cryptoFiltered.length,
+   excludedNonCryptoContractCount:allUsdtContracts.length-cryptoFiltered.length,
    spotQualifiedBaseAssetCount:spotCryptoBases.size,
    liquidityQualifiedCount:liquid.length,
    gainerCount:gainers.length,
@@ -1657,13 +1649,12 @@ async function getMarket(){
    }))
   };
 
-  log("آزمایش ۴۰ نماد: "+gainers.length+" رشدکننده و "+losers.length+
-   " ریزش‌کننده؛ فیلتر نقدشوندگی: گردش حداقل ۱ میلیون USDT و اسپرد حداکثر ۰٫۳۰٪. واجد شرایط: "+liquid.length+" نماد.");
+  log("آزمایش ۴۰ نماد رمزارزی: "+gainers.length+" رشدکننده و "+losers.length+
+   " ریزش‌کننده؛ فقط دارایی‌های دارای بازار نقدی USDT در MEXC. گردش حداقل ۱ میلیون USDT و اسپرد حداکثر ۰٫۳۰٪. واجد شرایط: "+liquid.length+" نماد.");
 
   if(selected.length<40){
-   log("هشدار: فقط "+selected.length+" نماد از ۴۰ نماد هدف، فیلترهای نقدشوندگی را گذراندند.");
+   log("هشدار: فقط "+selected.length+" نماد رمزارزی از ۴۰ نماد هدف، فیلترهای نقدشوندگی را گذراندند.");
   }
-
   return selected;
  }
 
@@ -1683,7 +1674,6 @@ async function getMarket(){
   Math.max(5,Math.min(100,Number($("maxSymbols").value)||100))
  );
 }
-
 /* TRACKER */
 function loadEngineRecords(){
  try{
