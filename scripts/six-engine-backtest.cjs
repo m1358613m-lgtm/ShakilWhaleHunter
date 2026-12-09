@@ -387,7 +387,7 @@ async function main(){
         const r=runOneEngine(symbol,c5,c15,c1,c4,id);
         engines[id]={diagnostics:r.diagnostics,...r.stats,rawDirectionalSignals:r.signals.length,
           rawLongVotes:r.diagnostics.longVotes,rawShortVotes:r.diagnostics.shortVotes,trades:r.trades,signals:r.signals};
-        console.log("Finished",symbol,id,"signals",r.stats.signals,"winRate",r.stats.winRatePct,"PF",r.stats.profitFactor);
+        console.log("Finished",symbol,id,"trades",r.stats.trades,"winRate",r.stats.winRatePct,"PF",r.stats.profitFactor);
       }
       report.results.push({symbol,candles5m:c5.length,firstCandle:new Date(c5[0].time).toISOString(),lastCandle:new Date(c5.at(-1).time).toISOString(),engines});
     }catch(e){report.results.push({symbol,error:String(e?.message||e)});console.error("Failed",symbol,e.message);}
