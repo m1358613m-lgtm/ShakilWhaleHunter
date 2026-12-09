@@ -125,12 +125,12 @@ function evaluateCombo(c,btc,i,combo,mode,reg){
  if(mode==="REGIME"&&reg==="VOL_EXPANSION"&&combo.includes("MEANREV"))return null;
  return d;
 }
-function runSymbol(symbol,c,btc){
+function runSymbol(symbol,c,btcMap){
  const results={};const modes=["MAJORITY","UNANIMOUS","REGIME"];
  for(const combo of COMBOS)for(const mode of modes){
   const key=combo.join("+")+"__"+mode;const trades=[];let lastExit=-1,raw=0;
   for(let i=210;i<c.length-2;i++){
-   const btcRet=btc&&btc[i]&&btc[Math.max(0,i-96)]?btc[i]/btc[Math.max(0,i-96)]-1:0;
+   const nowB=btcMap.get(c[i].time),oldB=btcMap.get(c[Math.max(0,i-96)].time);const btcRet=nowB&&oldB?nowB/oldB-1:0;
    const reg=regime(c,i),d=evaluateCombo(c,btc,i,combo,mode,reg);if(!d)continue;raw++;
    if(i+1<=lastExit)continue;
    const t=scoreTrade(c,i,d);if(!t)continue;
