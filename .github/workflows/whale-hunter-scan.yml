@@ -2,6 +2,15 @@ name: SHAKIL WHALE HUNTER scheduled scan
 
 on:
   workflow_dispatch:
+    inputs:
+      trigger_source:
+        description: Source that initiated this scan
+        required: false
+        type: choice
+        options:
+          - manual
+          - cloudflare_scheduler
+        default: manual
 
 permissions:
   contents: write
@@ -36,6 +45,7 @@ jobs:
         run: node scripts/remote-scan.cjs
         env:
           PAGES_URL: https://m1358613m-lgtm.github.io/ShakilWhaleHunter/
+          SCAN_TRIGGER_SOURCE: ${{ inputs.trigger_source || 'manual' }}
 
       - name: Publish latest scan report to Pages branch
         if: always()
