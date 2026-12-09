@@ -151,7 +151,7 @@ function getSignalRejectionReason(row) {
   }
 
   const agreement = String(row[2] || "");
-  const familyMatch = agreement.match(/(\\d+)\\s*خانواده/);
+  const familyMatch = agreement.match(/(\d+)\s*خانواده/);
   const familyCount = familyMatch ? Number(familyMatch[1]) : 0;
   if (familyCount < 2) return "family_agreement_below_2:" + symbol;
   if (!agreement.includes("فعال: 3/3")) return "not_all_families_active:" + symbol;
