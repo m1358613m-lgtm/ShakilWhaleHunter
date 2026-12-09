@@ -42,8 +42,8 @@ jobs:
       - name: Run isolated historical entry comparison
         run: node scripts/ema20-entry-backtest.cjs
         env:
-          DAYS: \${{ inputs.days || '30' }}
-          SYMBOLS: \${{ inputs.symbols }}
+          DAYS: ${{ inputs.days || '30' }}
+          SYMBOLS: ${{ inputs.symbols }}
           OUTPUT_FILE: ema20-backtest.json
           WORKER_URL: https://shakil.m1358613m.workers.dev
 
@@ -53,21 +53,21 @@ jobs:
         with:
           ref: data-quality-fix
           path: pages
-          token: \${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Archive report without touching live scanner data
         if: always()
         env:
-          RUN_ID: \${{ github.run_id }}
-          RUN_NUMBER: \${{ github.run_number }}
-          RUN_ATTEMPT: \${{ github.run_attempt }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_NUMBER: ${{ github.run_number }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
         run: |
           if [ ! -f ema20-backtest.json ]; then
             printf '{"status":"failed","error":"Backtest did not create a report","runId":"%s"}\n' "$RUN_ID" > ema20-backtest.json
           fi
           mkdir -p pages/reports/ema20-backtest
-          FILE="reports/ema20-backtest/run-\${RUN_ID}-\${RUN_ATTEMPT}.json"
-          cp ema20-backtest.json "pages/\${FILE}"
+          FILE="reports/ema20-backtest/run-${RUN_ID}-${RUN_ATTEMPT}.json"
+          cp ema20-backtest.json "pages/${FILE}"
           python3 - <<'PY'
           import json, os
           from pathlib import Path
@@ -102,6 +102,6 @@ jobs:
           if git diff --cached --quiet; then
             echo "No archive changes."
           else
-            git commit -m "Archive EMA20 backtest #\${RUN_NUMBER}"
+            git commit -m "Archive EMA20 backtest #${RUN_NUMBER}"
             git push
           fi
