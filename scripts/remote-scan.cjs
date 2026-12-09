@@ -22,7 +22,10 @@ function nextScheduledSlot(date = new Date()) {
 (async () => {
   const startedAt = new Date();
   const eventName = process.env.GITHUB_EVENT_NAME || "unknown";
-  const triggerType = eventName === "schedule" ? "schedule" :
+  const triggerSource = process.env.SCAN_TRIGGER_SOURCE || "unspecified";
+  const triggerType = triggerSource === "cloudflare_scheduler" ? "automatic" :
+    triggerSource === "manual" ? "manual" :
+    eventName === "schedule" ? "schedule" :
     eventName === "workflow_dispatch" ? "manual" :
     eventName === "push" ? "push" : "other";
   let browser;
@@ -31,6 +34,7 @@ function nextScheduledSlot(date = new Date()) {
     scannedAt: startedAt.toISOString(),
     nextScheduledAt: nextScheduledSlot(startedAt),
     triggerType,
+    triggerSource,
     eventName,
     runId: process.env.GITHUB_RUN_ID || null,
     runNumber: process.env.GITHUB_RUN_NUMBER || null,
