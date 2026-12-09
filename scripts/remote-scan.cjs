@@ -34,7 +34,7 @@ function nextScheduledSlot(date = new Date()) {
     runNumber: process.env.GITHUB_RUN_NUMBER || null,
     runAttempt: process.env.GITHUB_RUN_ATTEMPT || null,
     schedule: "*/5 * * * * (UTC)",
-    requestedSymbols: 15,
+    requestedSymbols: 100,
     status: "error",
     successfulSymbols: 0,
     errorCount: 0,
@@ -60,7 +60,7 @@ function nextScheduledSlot(date = new Date()) {
       return button && !button.disabled;
     }, undefined, { timeout: 30000 });
 
-    await page.locator("#maxSymbols").fill("15");
+    await page.locator("#maxSymbols").fill("100");
     await page.locator("#minFamilies").selectOption("2");
     await page.locator("#scanInterval").fill("900");
 
@@ -108,13 +108,13 @@ function nextScheduledSlot(date = new Date()) {
       return {
         scanStatus: text("scanStatus"),
         scanProgress: text("scanProgress"),
-        requestedSymbols: Number(text("statSymbols")) || 15,
+        requestedSymbols: Number(text("statSymbols")) || 100,
         successfulSymbols: rows.filter(r => r.length > 1 && !r.join(" ").includes("داده‌ای برای نمایش")).length,
         errorCount: Number(text("statErrors")) || errors.length,
         signalCount: Number(text("statSignals")) || 0,
         errorDetails: errors.slice(0, 20),
-        nearCandidates: nearCandidates.slice(0, 15),
-        rows: rows.slice(0, 15).map(r => r.slice(0, 13))
+        nearCandidates: nearCandidates.slice(0, 100),
+        rows: rows.slice(0, 100).map(r => r.slice(0, 13))
       };
     });
 
