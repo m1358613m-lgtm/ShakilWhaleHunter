@@ -92,12 +92,12 @@ function scoreTrade(c,i,d){
  const entry=c[i+1]?.open;if(!(entry>0))return null;
  const a=atr(c.slice(0,i+1)),dist=Math.max(a*1.5,entry*.002);
  const sl=d==="LONG"?entry-dist:entry+dist,tp1=d==="LONG"?entry+dist:entry-dist,tp2=d==="LONG"?entry+2*dist:entry-2*dist;
- let first=null,second=null,exit=entry,out="TIME",end=Math.min(c.length-1,i+1+MAX_HOLD),tp1hit=false;
+ let first=null,second=null,exit=entry,out="TIME",end=Math.min(c.length-1,i+1+MAX_HOLD),exitIndex=end,tp1hit=false;
  for(let k=i+1;k<=end;k++){const z=c[k],stop=d==="LONG"?z.low<=sl:z.high>=sl,t1=d==="LONG"?z.high>=tp1:z.low<=tp1,t2=d==="LONG"?z.high>=tp2:z.low<=tp2;
-  if(stop){exit=sl;out=tp1hit?"TP1_THEN_SL":"SL";break}
-  if(t2){tp1hit=true;exit=tp2;out="TP2";break}
+  if(stop){exit=sl;out=tp1hit?"TP1_THEN_SL":"SL";exitIndex=k;break}
+  if(t2){tp1hit=true;exit=tp2;out="TP2";exitIndex=k;break}
   if(t1)tp1hit=true;
-  if(k===end){exit=z.close;out=tp1hit?"TP1_ONLY_TIME":"TIME"}
+  if(k===end){exit=z.close;out=tp1hit?"TP1_ONLY_TIME":"TIME";exitIndex=k}
  }
  const s=d==="LONG"?1:-1;let gross;
  if(out==="TP2")gross=.5*(tp1-entry)*s/entry+.5*(tp2-entry)*s/entry;
@@ -106,7 +106,7 @@ function scoreTrade(c,i,d){
  else gross=(exit-entry)*s/entry;
  const weighted=(out==="TP2"?.5*(tp1+tp2):out==="TP1_THEN_SL"?.5*(tp1+sl):out==="TP1_ONLY_TIME"?.5*(tp1+exit):exit);
  const net=gross-(FEE+SLIP)*(1+weighted/entry);
- return {entry,sl,tp1,tp2,exit,outcome:out,pnl:net,holdBars:Math.min(end-(i+1),MAX_HOLD),tp1Hit:tp1hit};
+ return {entry,sl,tp1,tp2,exit,outcome:out,pnl:net,holdBars:Math.min(exitIndex-(i+1),MAX_HOLD),tp1Hit:tp1hit};
 }
 function stats(ts){
  const n=ts.length,w=ts.filter(t=>t.pnl>0),l=ts.filter(t=>t.pnl<0),gw=w.reduce((s,t)=>s+t.pnl,0),gl=l.reduce((s,t)=>s-t.pnl,0);
