@@ -309,7 +309,7 @@ async function dispatchScan(env) {
       "Content-Type": "application/json",
       "User-Agent": "shakil-whale-hunter-cloudflare-scheduler"
     },
-    body: JSON.stringify({ ref: env.GH_REF })
+    body: JSON.stringify({ ref: env.GH_REF, inputs: { trigger_source: "cloudflare_scheduler" } })
   });
 
   if (response.status !== 204) {
