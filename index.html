@@ -1559,21 +1559,62 @@ async function getMarket(){
   log("هشدار دریافت detail: "+e.message);
  }
 
- const valid=new Set(details.map(x=>x.symbol).filter(Boolean));
-
- const filtered=tickers.filter(x=>{
+ const detailBySymbol=new Map(details.map(x=>[x.symbol,x]));
+ const allUsdtContracts=tickers.filter(x=>{
   const symbol=x.symbol||x.contractCode;
-
-  return symbol&&
-   symbol.includes("_USDT")&&
-   (!valid.size||valid.has(symbol));
+  return symbol&&symbol.endsWith("_USDT")&&
+   (!detailBySymbol.size||detailBySymbol.has(symbol));
  });
 
- if(!filtered.length){
-  throw new Error("هیچ نماد USDT در بازار پیدا نشد.");
- }
-
  if(MOVER_EXPERIMENT){
+  if(!details.length){
+   throw new Error("برای تشخیص نوع دارایی، دریافت اطلاعات قراردادهای MEXC ناموفق بود؛ انتخاب نماد متوقف شد تا سهام و کالا اشتباهاً وارد آزمایش نشوند.");
+  }
+
+  // A real crypto futures contract must have the same base asset listed
+  // in MEXC Spot against USDT. Fail closed if Spot metadata is unavailable.
+  const spotInfo=await api("https://api.mexc.com/api/v3/exchangeInfo",60000);
+  const spotMarkets=Array.isArray(spotInfo?.symbols)?spotInfo.symbols:[];
+  const spotCryptoBases=new Set(spotMarkets.filter(s=>{
+   const active=String(s.status)==="1";
+   const quote=String(s.quoteAsset||"").toUpperCase()==="USDT";
+   const spotPermission=Array.isArray(s.permissions)
+    ?s.permissions.includes("SPOT")
+    :s.isSpotTradingAllowed===true;
+   return active&&quote&&spotPermission;
+  }).map(s=>String(s.baseAsset||"").toUpperCase()).filter(Boolean));
+
+  if(!spotCryptoBases.size){
+   throw new Error("فهرست بازار نقدی رمزارزهای MEXC خالی یا نامعتبر است؛ برای جلوگیری از ورود سهام و کالا، آزمایش متوقف شد.");
+  }
+
+  const filtered=allUsdtContracts.filter(x=>{
+   const symbol=x.symbol||x.contractCode;
+   const d=detailBySymbol.get(symbol);
+   const base=String(d?.baseCoin||"").toUpperCase();
+   return d&&
+    String(d.quoteCoin||"").toUpperCase()==="USDT"&&
+    String(d.settleCoin||"").toUpperCase()==="USDT"&&
+    spotCryptoBases.has(base)&&
+    !/STOCK|INDEX/i.test(base);
+  });
+
+  if(!filtered.length){
+   throw new Error("هیچ قرارداد USDT با دارایی پایه تأییدشده در بازار نقدی MEXC پیدا نشد؛ انتخاب نماد متوقف شد.");
+  }
+
+  const liquid=filtered.filter(x=>{
+   const turnover=Number(x.amount24??0);
+   const bid=Number(x.bid1??0);
+   const ask=Number(x.ask1??0);
+   const mid=(bid+ask)/2;
+   const spreadPct=mid>0?(ask-bid)/mid*100:Infinity;
+   const change=Number(x.riseFallRate);
+   return Number.isFinite(change)&&
+    turnover>=MOVER_MIN_TURNOVER_USDT&&
+    bid>0&&ask>=bid&&
+    spreadPct<=MOVER_MAX_SPREAD_PCT;
+  });
   const liquid=filtered.filter(x=>{
    const turnover=Number(x.amount24??0);
    const bid=Number(x.bid1??0);
@@ -1597,7 +1638,10 @@ async function getMarket(){
 
   window.__WH_MOVER_META={
    mode:"movers40",
-   marketUsdtCount:filtered.length,
+   marketUsdtCount:allUsdtContracts.length,
+   cryptoUsdtContractCount:filtered.length,
+   excludedNonCryptoContractCount:allUsdtContracts.length-filtered.length,
+   spotQualifiedBaseAssetCount:spotCryptoBases.size,
    liquidityQualifiedCount:liquid.length,
    gainerCount:gainers.length,
    loserCount:losers.length,
