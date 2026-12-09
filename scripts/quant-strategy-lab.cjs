@@ -110,9 +110,9 @@ function scoreTrade(c,i,d){
 }
 function stats(ts){
  const n=ts.length,w=ts.filter(t=>t.pnl>0),l=ts.filter(t=>t.pnl<0),gw=w.reduce((s,t)=>s+t.pnl,0),gl=l.reduce((s,t)=>s-t.pnl,0);
- let eq=1,peak=1,dd=0;for(const t of [...ts].sort((a,b)=>a.time-b.time)){eq*=1+t.pnl;peak=Math.max(peak,eq);dd=Math.max(dd,(peak-eq)/peak)}
+ let eq=0,peak=0,dd=0;for(const t of [...ts].sort((a,b)=>a.time-b.time)){eq+=t.pnl;peak=Math.max(peak,eq);dd=Math.max(dd,peak-eq)}
  const out={};for(const t of ts)out[t.outcome]=(out[t.outcome]||0)+1;
- return {trades:n,wins:w.length,losses:l.length,winRatePct:n?+(w.length/n*100).toFixed(2):0,profitFactor:gl?+(gw/gl).toFixed(3):gw?null:0,netCompoundedPct:+((eq-1)*100).toFixed(2),expectancyPct:n?+(ts.reduce((s,t)=>s+t.pnl,0)/n*100).toFixed(3):0,maxDrawdownPct:+(dd*100).toFixed(2),tp1Hits:ts.filter(t=>t.tp1Hit).length,exitCounts:out,longTrades:ts.filter(t=>t.direction==="LONG").length,shortTrades:ts.filter(t=>t.direction==="SHORT").length};
+ return {trades:n,wins:w.length,losses:l.length,winRatePct:n?+(w.length/n*100).toFixed(2):0,profitFactor:gl?+(gw/gl).toFixed(3):gw?null:0,netReturnPct:+(eq*100).toFixed(2),expectancyPct:n?+(ts.reduce((s,t)=>s+t.pnl,0)/n*100).toFixed(3):0,maxDrawdownPct:+(dd*100).toFixed(2),tp1Hits:ts.filter(t=>t.tp1Hit).length,exitCounts:out,longTrades:ts.filter(t=>t.direction==="LONG").length,shortTrades:ts.filter(t=>t.direction==="SHORT").length};
 }
 function evaluateCombo(c,btc,i,combo,mode,reg){
  const votes=combo.map(f=>vote(f,c,i,btc));
