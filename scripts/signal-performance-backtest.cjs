@@ -344,7 +344,7 @@ function simulate(trade,candles,startIndex,d) {
 }
 function stats(trades) {
   const n=trades.length;
-  if(!n)return {trades:0,wins:0,losses:0,winRatePct:0,sumTradeReturnPct:0,tradeSequenceCompoundedReturnPct:0,profitFactor:null,tradeSequenceMaxDrawdownPct:0,avgTradePct:0,avgHoldHours:0,exitCounts:{}};
+  if(!n)return {trades:0,wins:0,losses:0,breakeven:0,winRatePct:0,lossRatePct:0,breakevenRatePct:0,sumTradeReturnPct:0,tradeSequenceCompoundedReturnPct:0,profitFactor:null,tradeSequenceMaxDrawdownPct:0,avgTradePct:0,avgHoldHours:0,exitCounts:{}};
   let equity=1,peak=1,maxDD=0,grossWin=0,grossLoss=0;
   const exits={};
   for(const t of trades){
