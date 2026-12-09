@@ -254,7 +254,7 @@ function simulate(trade,candles,startIndex,d) {
 }
 function stats(trades) {
   const n=trades.length;
-  if(!n)return {trades:0,wins:0,losses:0,winRatePct:0,netReturnPct:0,profitFactor:null,maxDrawdownPct:0,avgTradePct:0,avgHoldHours:0,exitCounts:{}};
+  if(!n)return {trades:0,wins:0,losses:0,winRatePct:0,sumTradeReturnPct:0,tradeSequenceCompoundedReturnPct:0,profitFactor:null,tradeSequenceMaxDrawdownPct:0,avgTradePct:0,avgHoldHours:0,exitCounts:{}};
   let equity=1,peak=1,maxDD=0,grossWin=0,grossLoss=0;
   const exits={};
   for(const t of trades){
@@ -263,8 +263,8 @@ function stats(trades) {
     exits[t.outcome]=(exits[t.outcome]||0)+1;
   }
   const wins=trades.filter(t=>t.pnl>0).length;
-  return {trades:n,wins,losses:n-wins,winRatePct:+(wins/n*100).toFixed(2),netReturnPct:+((equity-1)*100).toFixed(2),
-    profitFactor:grossLoss?+(grossWin/grossLoss).toFixed(3):null,maxDrawdownPct:+(maxDD*100).toFixed(2),
+  return {trades:n,wins,losses:n-wins,winRatePct:+(wins/n*100).toFixed(2),sumTradeReturnPct:+(trades.reduce((a,b)=>a+b.pnl,0)*100).toFixed(2),tradeSequenceCompoundedReturnPct:+((equity-1)*100).toFixed(2),
+    profitFactor:grossLoss?+(grossWin/grossLoss).toFixed(3):null,tradeSequenceMaxDrawdownPct:+(maxDD*100).toFixed(2),
     avgTradePct:+(trades.reduce((a,b)=>a+b.pnl,0)/n*100).toFixed(3),
     avgHoldHours:+(trades.reduce((a,b)=>a+b.holdBars,0)/n*5/60).toFixed(2),exitCounts:exits};
 }
