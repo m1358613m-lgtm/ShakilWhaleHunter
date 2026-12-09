@@ -2,7 +2,9 @@ const { chromium } = require("playwright");
 const fs = require("node:fs");
 
 const PAGE_URL = process.env.PAGES_URL || "https://m1358613m-lgtm.github.io/ShakilWhaleHunter/";
-const OUTPUT = "scheduled-status.json";
+const OUTPUT = process.env.OUTPUT_FILE || "scheduled-status.json";
+const SCAN_SYMBOLS = Math.max(5, Math.min(100, Number(process.env.SCAN_SYMBOLS) || 100));
+const SCAN_UNIVERSE = process.env.SCAN_UNIVERSE || "volume100";
 
 function nextScheduledSlot(date = new Date()) {
   const d = new Date(date);
@@ -34,7 +36,9 @@ function nextScheduledSlot(date = new Date()) {
     runNumber: process.env.GITHUB_RUN_NUMBER || null,
     runAttempt: process.env.GITHUB_RUN_ATTEMPT || null,
     schedule: "*/5 * * * * (UTC)",
-    requestedSymbols: 100,
+    requestedSymbols: SCAN_SYMBOLS,
+    universeMode: SCAN_UNIVERSE,
+    marketSelection: null,
     status: "error",
     successfulSymbols: 0,
     errorCount: 0,
@@ -60,7 +64,7 @@ function nextScheduledSlot(date = new Date()) {
       return button && !button.disabled;
     }, undefined, { timeout: 30000 });
 
-    await page.locator("#maxSymbols").fill("100");
+    await page.locator("#maxSymbols").fill(String(SCAN_SYMBOLS));
     await page.locator("#minFamilies").selectOption("2");
     await page.locator("#scanInterval").fill("900");
 
@@ -107,6 +111,7 @@ function nextScheduledSlot(date = new Date()) {
         ? errorText.split("\n").filter(Boolean) : [];
       return {
         scanStatus: text("scanStatus"),
+        marketSelection: window.__WH_MOVER_META || null,
         scanProgress: text("scanProgress"),
         requestedSymbols: Number(text("statSymbols")) || 100,
         successfulSymbols: rows.filter(r => r.length > 1 && !r.join(" ").includes("داده‌ای برای نمایش")).length,
