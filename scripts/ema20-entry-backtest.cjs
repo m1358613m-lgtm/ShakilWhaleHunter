@@ -55,16 +55,68 @@ function normalize(raw) {
     .sort((a,b) => a.time-b.time)
     .filter((x,i,a) => !i || x.time !== a[i-1].time);
 }
+const REQUEST_INTERVAL_MS = 1200;
+const RATE_LIMIT_RETRIES = 5;
+let nextRequestAt = 0;
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function waitForRequestSlot() {
+  const wait = Math.max(0, nextRequestAt - Date.now());
+  if (wait) await sleep(wait);
+  nextRequestAt = Date.now() + REQUEST_INTERVAL_MS;
+}
+function isRateLimitError(message) {
+  return /too frequent|rate.?limit|429|too many requests|frequency|请求过于频繁/i.test(String(message || ""));
+}
 async function getChunk(symbol, from, to) {
   const url = API + "/kline/" + encodeURIComponent(symbol) +
     "?interval=Min5&start=" + from + "&end=" + to;
-  const response = await fetch(WORKER + "?url=" + encodeURIComponent(url), {
-    headers: { accept: "application/json" }, signal: AbortSignal.timeout(45000)
-  });
-  if (!response.ok) throw new Error("HTTP " + response.status);
-  const json = await response.json();
-  if (json?.success === false) throw new Error(json.message || json.msg || "MEXC success=false");
-  return normalize(json);
+  let lastError;
+  for (let attempt = 0; attempt <= RATE_LIMIT_RETRIES; attempt++) {
+    await waitForRequestSlot();
+    try {
+      const response = await fetch(WORKER + "?url=" + encodeURIComponent(url), {
+        headers: { accept: "application/json" }, signal: AbortSignal.timeout(45000)
+      });
+      const body = await response.text();
+      let json = null;
+      try { json = JSON.parse(body); } catch {}
+      if (!response.ok) {
+        const message = "HTTP " + response.status + (body ? ": " + body.slice(0, 240) : "");
+        if (isRateLimitError(message) && attempt < RATE_LIMIT_RETRIES) {
+          const delay = Math.min(60000, 5000 * (2 ** attempt));
+          console.warn("Rate limited", symbol, "retry", attempt + 1, "after", delay + "ms");
+          await sleep(delay);
+          lastError = new Error(message);
+          continue;
+        }
+        throw new Error(message);
+      }
+      if (!json) throw new Error("Invalid JSON response: " + body.slice(0, 240));
+      if (json?.success === false) {
+        const message = json.message || json.msg || "MEXC success=false";
+        if (isRateLimitError(message) && attempt < RATE_LIMIT_RETRIES) {
+          const delay = Math.min(60000, 5000 * (2 ** attempt));
+          console.warn("Rate limited", symbol, "retry", attempt + 1, "after", delay + "ms");
+          await sleep(delay);
+          lastError = new Error(message);
+          continue;
+        }
+        throw new Error(message);
+      }
+      return normalize(json);
+    } catch (error) {
+      if (isRateLimitError(error?.message) && attempt < RATE_LIMIT_RETRIES) {
+        const delay = Math.min(60000, 5000 * (2 ** attempt));
+        console.warn("Rate limited", symbol, "retry", attempt + 1, "after", delay + "ms");
+        await sleep(delay);
+        lastError = error;
+        continue;
+      }
+      throw error;
+    }
+  }
+  throw lastError || new Error("Kline request failed after retries");
 }
 async function loadTickerUniverse() {
   const url = API + "/ticker";
@@ -108,7 +160,7 @@ async function loadHistory(symbol) {
   for (let from = START; from < END; from += chunkSeconds) {
     const part = await getChunk(symbol, from, Math.min(END, from + chunkSeconds));
     for (const c of part) if (c.time / 1000 >= START && c.time / 1000 < END) all.set(c.time, c);
-    await new Promise(r => setTimeout(r, 180));
+    // Global request pacing in getChunk() controls API load across all symbols and chunks.
   }
   const now = Date.now();
   const currentBucket = Math.floor(now / 300000) * 300000;
