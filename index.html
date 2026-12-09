@@ -1221,13 +1221,13 @@ function entryConfirmation(direction,c5,trendAligned,strength,minStrength,scalpV
   aboveEma20=last.close>e20;
   pullback=pullbackTouchBarsAgo!==null&&aboveEma20&&emaDistanceATR<=maxPullbackReclaimDistanceATR;
   candleDirection=last.close>last.open?"LONG":last.close<last.open?"SHORT":"WAIT";
-  trigger=candleDirection==="LONG"&&breakout;
+  trigger=breakout;
  }else if(direction==="SHORT"){
   breakout=last.close<low;
   belowEma20=last.close<e20;
   pullback=pullbackTouchBarsAgo!==null&&belowEma20&&emaDistanceATR<=maxPullbackReclaimDistanceATR;
   candleDirection=last.close<last.open?"SHORT":last.close>last.open?"LONG":"WAIT";
-  trigger=candleDirection==="SHORT"&&breakout;
+  trigger=breakout;
  }
  const setupType=breakout?"BREAKOUT":"NONE";
  const referenceLevel=direction==="LONG"?high:low;
@@ -1243,11 +1243,11 @@ function entryConfirmation(direction,c5,trendAligned,strength,minStrength,scalpV
  if(strength<minStrength)return {ok:false,reason:"قدرت روند کمتر از حداقل اجباری "+minStrength+" است",...metrics};
  if(scalpDirection!=="OFF"&&scalpDirection!==direction)return {ok:false,reason:"Precision Scalper جهت "+direction+" را تأیید نکرده است؛ "+(scalpVote?.reason||"شرط‌های ورود کامل نیستند"),...metrics};
  if(ratio<.25)return {ok:false,reason:"بدنه کندل بسته‌شده کمتر از ۰٫۲۵ ATR است",...metrics};
- if(!trigger){const why=[];if(direction==="LONG"&&candleDirection!=="LONG")why.push("کندل تأییدی صعودی نیست");if(direction==="SHORT"&&candleDirection!=="SHORT")why.push("کندل تأییدی نزولی نیست");if(!breakout)why.push("شکست معتبر سقف/کف ۱۲ کندل قبلی تشکیل نشده؛ پولبک EMA20 شرط ورود نیست");return {ok:false,reason:"شرایط تشکیل ناحیه ورود کامل نیست: "+why.join("؛ "),...metrics};}
+ if(!trigger){const why=[];if(!breakout)why.push("شکست معتبر سقف/کف ۱۲ کندل قبلی با قیمت بسته‌شدن تأیید نشده؛ رنگ کندل شرط نیست و پولبک EMA20 نیز اجباری نیست");return {ok:false,reason:"شرایط تشکیل ناحیه ورود کامل نیست: "+why.join("؛ "),...metrics};}
  if(!limitSideValid)return {ok:false,reason:"قیمت بازار از ناحیه Limit عبور کرده؛ ورود را تعقیب نکن. منتظر ساختار تازه بمان.",...metrics};
  if(!limitReachable)return {ok:false,reason:"قیمت Limit بیش از ۱٫۵ ATR از بازار فاصله دارد؛ سفارش فعلاً ارزش انتظار ندارد.",...metrics};
  if(!Number.isFinite(limitGapPct)||limitGapPct>LATE_ENTRY_LIMIT)return {ok:false,reason:"فاصله قیمت بازار تا ورود Limit برابر "+fmt(limitGapPct,3)+"٪ است؛ از سقف مجاز "+fmt(LATE_ENTRY_LIMIT,2)+"٪ بیشتر است. ورود تعقیب نشود.",...metrics};
- return {ok:true,reason:scalpDirection==="OFF"?"ناحیه Limit پس از شکست معتبر و کندل تأییدی هم‌جهت تأیید شد؛ پولبک EMA20 شرط ورود نیست و SCALP دستی خاموش است":"ناحیه Limit پس از شکست معتبر و کندل تأییدی هم‌جهت و Precision Scalper تأیید شد",...metrics};
+ return {ok:true,reason:scalpDirection==="OFF"?"ناحیه Limit پس از شکست معتبر با قیمت بسته‌شدن و بدنه کافی تأیید شد؛ رنگ کندل و پولبک EMA20 شرط ورود نیستند و SCALP دستی خاموش است":"ناحیه Limit پس از شکست معتبر با قیمت بسته‌شدن، بدنه کافی و Precision Scalper تأیید شد",...metrics};
 }
 
 /* NET REWARD / RISK AFTER FEES */
@@ -1388,7 +1388,7 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   if(!confirm.breakout)entryChecks.push("شکست معتبر سقف/کف ۱۲ کندل قبلی تشکیل نشده؛ پولبک EMA20 شرط ورود نیست");
   if(confirm.trigger&&!confirm.limitSideValid)entryChecks.push("ماشه کندلی تشکیل شده، اما قیمت بازار از ناحیه Limit عبور کرده؛ ورود معتبر نیست و نباید تعقیب شود");
   else if(confirm.trigger&&!confirm.limitReachable)entryChecks.push("ماشه کندلی تشکیل شده، اما Limit بیش از ۱٫۵ ATR از بازار فاصله دارد؛ ورود معتبر نیست");
-  if(confirm.candleDirection&&confirm.candleDirection!==diagnosticDirection)entryChecks.push("جهت کندل بسته‌شده با جهت موردنظر هم‌خوان نیست");
+
  }
  confirm.diagnosticReasons=entryChecks;
  confirm.diagnosticSummary=entryChecks.length?entryChecks.join("؛ "):"شرط‌های تشخیصی ماشه برقرارند";
@@ -2819,7 +2819,7 @@ function showDetails(r,targetId="detailOutput"){
   html+=`<div>
   ${metric("جهت تشخیصی ماشه",r.confirm.diagnosticDirection||"—")}
   ${metric("وضعیت تشخیص",r.confirm.diagnosticOnly?"صرفاً تشخیصی؛ توافق خانواده‌ها کافی نیست":"توافق خانواده‌ها برقرار؛ فیلترهای ورود همچنان لازم‌اند")}
-  ${metric("تأیید شرایط فنی ورود (روند + SCALP + بدنه + کندل)",r.confirm.triggerOk?"تأیید":"رد")}
+  ${metric("تأیید شرایط فنی ورود (روند + SCALP + بدنه + شکست)",r.confirm.triggerOk?"تأیید":"رد")}
   ${metric("رأی Precision Scalper",r.confirm.scalpDirection||"—")}
   ${metric("علت رأی SCALP",r.confirm.scalpReason||"—")}
   ${metric("همه دلایل رد ماشه",r.confirm.diagnosticSummary||r.confirm.reason)}
@@ -2839,7 +2839,7 @@ function showDetails(r,targetId="detailOutput"){
   ${metric("شکست سقف/کف",r.confirm.breakout?"بله":"خیر")}
   ${metric("پولبک EMA (اطلاعاتی؛ غیراجباری)",r.confirm.pullback?"مشاهده شد":"مشاهده نشد")}
   ${metric("بدنه کافی",r.confirm.bodyPass?"بله":"خیر")}
-  ${metric("الگوی کندلی (شکست معتبر + جهت کندل)",r.confirm.trigger?"تأیید":"رد")}
+  ${metric("شکست معتبر با قیمت بسته‌شدن (رنگ کندل الزامی نیست)",r.confirm.trigger?"تأیید":"رد")}
   </div>
   <p class="small">تأیید الگوی کندلی به‌تنهایی مجوز ورود نیست؛ توافق خانواده‌ها، شرایط فنی کامل، اعتبار قیمت، فاصله ورود و نسبت سود به زیان نیز باید تأیید شوند.</p>`;
  }
