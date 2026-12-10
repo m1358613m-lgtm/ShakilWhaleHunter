@@ -112,7 +112,6 @@ async function main(){
    if(!sig)continue;
    const next=c[i+1];
    if(!next||next.time!==bar.time+INTERVAL){ledger.events.push({symbol,signalTime:bar.time,status:"UNFILLED_NO_NEXT_CANDLE",...sig});continue}
-   if(bRegime!==sig.symbolRegime){ledger.events.push({symbol,signalTime:bar.time,status:"FILTERED_BTC_REGIME_CONFLICT",...sig});skipped++;continue}
    if(ledger.openTrades.some(t=>t.symbol===symbol)||ledger.openTrades.length>=MAX_OPEN){ledger.events.push({symbol,signalTime:bar.time,status:"FILTERED_PORTFOLIO_LIMIT",...sig});skipped++;continue}
    const side=sig.direction==="LONG"?1:-1,entry=next.open,dist=Math.max(1.5*sig.atr,entry*.002),stop=entry-side*dist,target=entry+side*2*dist,stopPct=dist/entry;
    const realizedEquity=INITIAL+ledger.closedTrades.reduce((s,t)=>s+t.netUsd,0),used=ledger.openTrades.reduce((s,t)=>s+t.notional,s=>s);
