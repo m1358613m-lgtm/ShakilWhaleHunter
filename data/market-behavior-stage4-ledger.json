@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "experiment": "SHAKIL_MARKET_BEHAVIOR_LAB_STAGE_4",
+  "createdAt": "2026-12-10T10:10:41.745Z",
+  "updatedAt": "2026-12-10T10:10:41.745Z",
+  "assumptions": {
+    "hypothesis": "Frozen Stage 3 REGIME_BREAKOUT: 20-bar range breakout after 20-bar volatility contraction; symbol EMA20/50/200 regime gates direction, while BTC regime is recorded independently and never gates entry.",
+    "timeframe": "15m",
+    "entry": "Next candle open after a completed signal candle.",
+    "stop": "max(1.5 ATR, 0.20% of entry); target 2R; stop-first if both touched in one 15m candle.",
+    "costs": "0.06% fee + 0.02% slippage per side; stress result also computed at 2x costs.",
+    "risk": "Initial virtual equity 100 USDT; risk budget 1 USDT/trade; 20x leverage; 80% max margin; maximum 5 concurrent paper positions.",
+    "maxHoldBars": 96,
+    "execution": "Paper tracking only. No exchange orders."
+  },
+  "symbols": [
+    "BTC_USDT",
+    "ETH_USDT",
+    "SOL_USDT",
+    "XRP_USDT",
+    "BNB_USDT",
+    "DOGE_USDT",
+    "ADA_USDT",
+    "AVAX_USDT",
+    "LINK_USDT",
+    "LTC_USDT",
+    "BCH_USDT",
+    "DOT_USDT",
+    "UNI_USDT",
+    "APT_USDT",
+    "SUI_USDT",
+    "NEAR_USDT",
+    "ARB_USDT",
+    "OP_USDT",
+    "INJ_USDT",
+    "FIL_USDT",
+    "ETC_USDT",
+    "ATOM_USDT",
+    "TRX_USDT",
+    "TON_USDT",
+    "SEI_USDT",
+    "TIA_USDT",
+    "WIF_USDT",
+    "PEPE_USDT",
+    "SHIB_USDT",
+    "HBAR_USDT",
+    "XLM_USDT",
+    "ICP_USDT",
+    "RUNE_USDT",
+    "AAVE_USDT",
+    "MKR_USDT",
+    "CRV_USDT",
+    "FET_USDT",
+    "GALA_USDT",
+    "SAND_USDT",
+    "MANA_USDT"
+  ],
+  "health": {
+    "runs": 1,
+    "successfulSymbols": 37,
+    "failedSymbols": 3,
+    "lastRun": "2026-12-10T10:10:41.745Z"
+  },
+  "lastProcessed": {
+    "BTC_USDT": 1796895900000,
+    "ETH_USDT": 1796895900000,
+    "SOL_USDT": 1796895900000,
+    "XRP_USDT": 1796895900000,
+    "BNB_USDT": 1796895900000,
+    "DOGE_USDT": 1796895900000,
+    "ADA_USDT": 1796895900000,
+    "AVAX_USDT": 1796895900000,
+    "LINK_USDT": 1796895900000,
+    "LTC_USDT": 1796895900000,
+    "BCH_USDT": 1796895900000,
+    "DOT_USDT": 1796895900000,
+    "UNI_USDT": 1796895900000,
+    "APT_USDT": 1796895900000,
+    "SUI_USDT": 1796895900000,
+    "NEAR_USDT": 1796895900000,
+    "ARB_USDT": 1796895900000,
+    "OP_USDT": 1796895900000,
+    "INJ_USDT": 1796895900000,
+    "ETC_USDT": 1796895900000,
+    "ATOM_USDT": 1796895900000,
+    "TRX_USDT": 1796895900000,
+    "SEI_USDT": 1796895900000,
+    "TIA_USDT": 1796895900000,
+    "WIF_USDT": 1796895900000,
+    "PEPE_USDT": 1796895900000,
+    "SHIB_USDT": 1796895900000,
+    "HBAR_USDT": 1796895900000,
+    "XLM_USDT": 1796895900000,
+    "ICP_USDT": 1796895900000,
+    "RUNE_USDT": 1796895900000,
+    "AAVE_USDT": 1796895900000,
+    "CRV_USDT": 1796895900000,
+    "FET_USDT": 1796895900000,
+    "GALA_USDT": 1796895900000,
+    "SAND_USDT": 1796895900000,
+    "MANA_USDT": 1796895900000
+  },
+  "openTrades": [],
+  "closedTrades": [],
+  "events": [],
+  "excluded": [
+    {
+      "symbol": "FIL_USDT",
+      "error": "insufficient or stale closed candles"
+    },
+    {
+      "symbol": "TON_USDT",
+      "error": "insufficient or stale closed candles"
+    },
+    {
+      "symbol": "MKR_USDT",
+      "error": "insufficient or stale closed candles"
+    }
+  ],
+  "lastSummary": {
+    "newPaperTrades": 0,
+    "filteredSignals": 0,
+    "openTrades": 0,
+    "closedTrades": 0,
+    "dataFailures": [
+      {
+        "symbol": "FIL_USDT",
+        "error": "insufficient or stale closed candles"
+      },
+      {
+        "symbol": "TON_USDT",
+        "error": "insufficient or stale closed candles"
+      },
+      {
+        "symbol": "MKR_USDT",
+        "error": "insufficient or stale closed candles"
+      }
+    ]
+  }
+}
