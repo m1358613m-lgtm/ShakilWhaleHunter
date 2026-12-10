@@ -192,13 +192,13 @@ async function main(){
  report.ranking=KINDS.map(kind=>{
   const x=report.strategies[kind],h=x.periods.holdout,v=x.periods.validation,f=x.periods.walkForwardFolds;
   const eligible=h.filledTrades>=30&&h.symbols>=5&&v.netUsd>0&&f.filter(z=>z.netUsd>0).length>=2&&x.costStress2x.holdout.netUsd>0;
-  return {strategy:kind,holdoutTrades:h.filledTrades,holdoutSymbols:h.symbols,holdoutProfitFactor:h.profitFactor,holdoutNetUsd:h.netUsd,validationNetUsd:v.netUsd,positiveWalkForwardFolds:f.filter(z=>z.netUsd>0).length,stress2xHoldoutNetUsd:x.costStress2x.holdout.netUsd,eligibleForManualReview:eligible};
+  return {strategy:kind,holdoutTrades:h.filledTrades,holdoutSymbols:h.symbols,holdoutProfitFactor:h.profitFactor,holdoutNetUsd:h.netUsd,validationNetUsd:v.netUsd,positiveWalkForwardFolds:f.filter(z=>z.netUsd>0).length,stress2xHoldoutNetUsd:x.costStress2x.holdout.netUsd,eligibleForManualReview:false,stage3Screening:"NOT_APPLICABLE_REUSED_STAGE2_WINDOW"};
  }).sort((a,b)=>Number(b.eligibleForManualReview)-Number(a.eligibleForManualReview)||b.holdoutNetUsd-a.holdoutNetUsd);
  report.status=report.completedSymbols===SYMBOLS.length?"completed":report.completedSymbols?"partial":"failed";
  report.stage3Purpose="Exploratory decomposition only. Reuses the Stage 2 historical window; its former holdout is no longer untouched and must not be used for parameter selection or promotion.";
  report.regimeDefinitions={symbolRegime:"Existing strategy-specific regime label used by the Stage 2 signal rules.",marketRegime:"Independent BTC_USDT regime at the same candle timestamp, computed with the same regime classifier; used only as broad-market context."};
  report.interpretationRules={promotion:"Manual review only if >=30 holdout trades across >=5 symbols, validation net positive, at least 2/3 chronological folds positive, and 2x-cost holdout net positive. This is a screening gate, not proof of durable edge.",noSelectionLeakage:"Rules and thresholds are fixed before the run; holdout must not be used to tune parameters. Any changes require a new future unseen period.",failedCoverage:"Excluded symbols are listed; do not silently treat a partial universe as complete."};
- fs.writeFileSync(process.env.OUTPUT_FILE||"market-behavior-stage2-report.json",JSON.stringify(report,null,2)+"\n");
+ fs.writeFileSync(process.env.OUTPUT_FILE||"market-behavior-stage3-report.json",JSON.stringify(report,null,2)+"\n");
  console.log("REPORT",report.status,"symbols",report.completedSymbols,"ranking",report.ranking.map(x=>[x.strategy,x.holdoutTrades,x.holdoutProfitFactor,x.holdoutNetUsd,x.eligibleForManualReview]));
  if(report.status!=="completed")process.exitCode=1;
 }
