@@ -26,6 +26,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "20"
+      - name: Validate study script syntax
+        run: node --check scripts/quant-strategy-lab.cjs
       - name: Run independent strategy-combination study
         env:
           DAYS: ${{ inputs.days }}
