@@ -1,0 +1,54 @@
+name: Research breakout 6-candle live scan
+on:
+  push:
+    branches: [research-breakout-6]
+    paths:
+      - "index.html"
+      - "scripts/remote-scan.cjs"
+      - ".github/workflows/research-breakout-6.yml"
+  workflow_dispatch:
+  schedule:
+    - cron: "*/15 * * * *"
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: research-breakout-6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install browser automation
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Serve experimental app locally
+        run: |
+          python3 -m http.server 8000 --bind 127.0.0.1 >/tmp/research-http.log 2>&1 &
+          echo $! >/tmp/research-http.pid
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8000/ >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/research-http.log
+          exit 1
+      - name: Scan 15 live USDT futures symbols using experimental six-candle logic
+        run: node scripts/remote-scan.cjs
+        env:
+          PAGES_URL: http://127.0.0.1:8000/
+          OUTPUT_FILE: research-breakout-6-report.json
+          SCAN_SYMBOLS: "15"
+          SCAN_UNIVERSE: volume100
+          SCAN_TRIGGER_SOURCE: manual
+      - name: Upload auditable research report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: research-breakout-6-report
+          path: research-breakout-6-report.json
+          if-no-files-found: warn
+          retention-days: 30
