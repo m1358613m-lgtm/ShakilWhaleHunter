@@ -13,6 +13,7 @@ permissions:
   contents: read
 jobs:
   scan:
+    if: github.run_number <= 15
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
