@@ -1238,18 +1238,19 @@ function entryConfirmation(direction,c5,trendAligned,strength,minStrength,scalpV
  if(direction==="LONG"){
   breakout=last.close>high;
   aboveEma20=last.close>e20;
-  pullback=pullbackTouchBarsAgo!==null&&aboveEma20&&emaDistanceATR<=maxPullbackReclaimDistanceATR;
+  pullback=pullbackTouchBarsAgo!==null&&aboveEma20&&emaDistanceATR<=maxPullbackReclaimDistanceATR&&last.close>last.open;
   candleDirection=last.close>last.open?"LONG":last.close<last.open?"SHORT":"WAIT";
-  trigger=breakout;
+  trigger=breakout||pullback;
  }else if(direction==="SHORT"){
   breakout=last.close<low;
   belowEma20=last.close<e20;
-  pullback=pullbackTouchBarsAgo!==null&&belowEma20&&emaDistanceATR<=maxPullbackReclaimDistanceATR;
+  pullback=pullbackTouchBarsAgo!==null&&belowEma20&&emaDistanceATR<=maxPullbackReclaimDistanceATR&&last.close<last.open;
   candleDirection=last.close<last.open?"SHORT":last.close>last.open?"LONG":"WAIT";
-  trigger=breakout;
+  trigger=breakout||pullback;
  }
- const setupType=breakout?"BREAKOUT":"NONE";
- const referenceLevel=direction==="LONG"?high:low;
+ const setupType=breakout?"BREAKOUT":pullback?"EMA20_PULLBACK":"NONE";
+ const referenceLevel=pullback&&!breakout?e20:(direction==="LONG"?high:low);
+ const requiredBodyATR=pullback&&!breakout ? .18 : .25;
  const limitEntry=direction==="LONG"?referenceLevel+a*.05:referenceLevel-a*.05;
  const entryZone={low:referenceLevel-a*.15,high:referenceLevel+a*.15};
  const marketValid=Number.isFinite(Number(marketPrice))&&Number(marketPrice)>0;
@@ -1257,11 +1258,11 @@ function entryConfirmation(direction,c5,trendAligned,strength,minStrength,scalpV
  const limitGapPct=marketValid?Math.abs(Number(marketPrice)-limitEntry)/Number(marketPrice)*100:null;
  const limitDistanceATR=marketValid?Math.abs(Number(marketPrice)-limitEntry)/a:Infinity;
  const limitReachable=limitSideValid&&limitDistanceATR<=1.5;
- const metrics={...baseMetrics,body,atr:a,ratio,ema20:e20,emaDistanceATR,pullbackLookbackCandles:pullbackLookback,pullbackTouchBarsAgo,pullbackTouchToleranceATR,maxPullbackReclaimDistanceATR,priorCandleCount:prior.length,priorWindowStart,priorWindowEnd,priorHigh:high,priorLow:low,breakoutReference,breakoutDistance,breakoutDistancePct,breakoutDistanceATR,lastCandleTime,lastCandleCloseTime,breakout,pullback,trigger,requiredBodyATR:.25,setupType,referenceLevel,limitEntry,entryZone,limitGapPct,limitDistanceATR,limitReachable,candleOpen:last.open,candleClose:last.close,candleHigh:last.high,candleLow:last.low,candleDirection,aboveEma20,belowEma20,bodyPass:ratio>=.25,trendAligned,strength,minStrength,scalpDirection};
+ const metrics={...baseMetrics,body,atr:a,ratio,ema20:e20,emaDistanceATR,pullbackLookbackCandles:pullbackLookback,pullbackTouchBarsAgo,pullbackTouchToleranceATR,maxPullbackReclaimDistanceATR,priorCandleCount:prior.length,priorWindowStart,priorWindowEnd,priorHigh:high,priorLow:low,breakoutReference,breakoutDistance,breakoutDistancePct,breakoutDistanceATR,lastCandleTime,lastCandleCloseTime,breakout,pullback,trigger,requiredBodyATR,setupType,referenceLevel,limitEntry,entryZone,limitGapPct,limitDistanceATR,limitReachable,candleOpen:last.open,candleClose:last.close,candleHigh:last.high,candleLow:last.low,candleDirection,aboveEma20,belowEma20,bodyPass:ratio>=requiredBodyATR,trendAligned,strength,minStrength,scalpDirection};
  if(!trendAligned)return {ok:false,reason:"روند چندتایم‌فریمی با جهت موردنظر هم‌راستا نیست",...metrics};
  if(strength<minStrength)return {ok:false,reason:"قدرت روند کمتر از حداقل اجباری "+minStrength+" است",...metrics};
  if(scalpDirection!=="OFF"&&scalpDirection!==direction)return {ok:false,reason:"Precision Scalper جهت "+direction+" را تأیید نکرده است؛ "+(scalpVote?.reason||"شرط‌های ورود کامل نیستند"),...metrics};
- if(ratio<.25)return {ok:false,reason:"بدنه کندل بسته‌شده کمتر از ۰٫۲۵ ATR است",...metrics};
+ if(ratio<requiredBodyATR)return {ok:false,reason:"بدنه کندل بسته‌شده کمتر از "+fmt(requiredBodyATR,2)+" ATR برای این نوع ستاپ است",...metrics};
  if(!trigger){const why=[];if(!breakout)why.push("شکست معتبر سقف/کف ۱۲ کندل قبلی با قیمت بسته‌شدن تأیید نشده؛ رنگ کندل شرط نیست و پولبک EMA20 نیز اجباری نیست");return {ok:false,reason:"شرایط تشکیل ناحیه ورود کامل نیست: "+why.join("؛ "),...metrics};}
  if(!limitSideValid)return {ok:false,reason:"قیمت بازار از ناحیه Limit عبور کرده؛ ورود را تعقیب نکن. منتظر ساختار تازه بمان.",...metrics};
  if(!limitReachable)return {ok:false,reason:"قیمت Limit بیش از ۱٫۵ ATR از بازار فاصله دارد؛ سفارش فعلاً ارزش انتظار ندارد.",...metrics};
@@ -1304,10 +1305,10 @@ function calculateNetRewardRisk(direction,entry,sl,tp1,tp2){
 async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
  const data={},dataCheckedAt={};
 
- for(const tf of ["Min5","Min15","Min60","Hour4"]){
-  data[tf]=await getKlines(symbol,tf,140);
-  dataCheckedAt[tf]=Date.now();
- }
+ // Fetch independent timeframes concurrently.
+ const tfNames=["Min5","Min15","Min60","Hour4"];
+ const tfResults=await Promise.all(tfNames.map(tf=>getKlines(symbol,tf,140)));
+ tfNames.forEach((tf,i)=>{data[tf]=tfResults[i];dataCheckedAt[tf]=Date.now();});
 
  const c5=data.Min5;
  const c15=data.Min15;
@@ -2421,7 +2422,7 @@ async function scanMarket(){
 
   $("scanProgress").textContent="شروع تحلیل "+market.length+" نماد...";
 
-  const analyzed=await mapLimit(market,2,async(t,i)=>{
+  const analyzed=await mapLimit(market,4,async(t,i)=>{
    const symbol=t.symbol||t.contractCode;
 
    $("scanProgress").textContent=
