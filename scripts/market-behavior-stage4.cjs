@@ -12,7 +12,7 @@ const API="https://contract.mexc.com/api/v1/contract";
 const DEFAULT="BTC_USDT,ETH_USDT,SOL_USDT,XRP_USDT,BNB_USDT,DOGE_USDT,ADA_USDT,AVAX_USDT,LINK_USDT,LTC_USDT,BCH_USDT,DOT_USDT,UNI_USDT,APT_USDT,SUI_USDT,NEAR_USDT,ARB_USDT,OP_USDT,INJ_USDT,FIL_USDT,ETC_USDT,ATOM_USDT,TRX_USDT,TON_USDT,SEI_USDT,TIA_USDT,WIF_USDT,PEPE_USDT,SHIB_USDT,HBAR_USDT,XLM_USDT,ICP_USDT,RUNE_USDT,AAVE_USDT,MKR_USDT,CRV_USDT,FET_USDT,GALA_USDT,SAND_USDT,MANA_USDT";
 const SYMBOLS=[...new Set((process.env.SYMBOLS||DEFAULT).split(",").map(x=>x.trim().toUpperCase()).filter(Boolean))];
 const FILE=process.env.LEDGER_FILE||"data/market-behavior-stage4-ledger.json";
-const INTERVAL=900000, FEE=.0006, SLIP=.0002, INITIAL=100, RISK_USD=1, LEVERAGE=20, MARGIN_CAP=.80, MAX_OPEN=5, MAX_HOLD=96;
+const INTERVAL=900000, FEE=.0006, SLIP=.0002, INITIAL=100, RISK_USD=1, LEVERAGE=20, MARGIN_CAP=.80, MAX_OPEN=5, MAX_HOLD=96, MAX_ENTRY_DEVIATION=.003, MAX_QUOTE_AGE_MS=60000;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)); let nextAt=0;
 async function get(url){
  for(let n=0;n<5;n++){
@@ -36,8 +36,19 @@ function normalize(j){
 async function candles(symbol){
  const end=Math.floor(Date.now()/1000),start=end-5*86400;
  const j=await get(API+"/kline/"+encodeURIComponent(symbol)+"?interval=Min15&start="+start+"&end="+end);
- const currentBucket=Math.floor(Date.now()/INTERVAL)*INTERVAL;
  return normalize(j).slice(-400);
+}
+async function executableQuote(symbol){
+ const j=await get(API+"/ticker?symbol="+encodeURIComponent(symbol));
+ const d=Array.isArray(j.data)?(j.data.find(x=>x.symbol===symbol)||j.data[0]):(j.data||j);
+ const bid=Number(d.bid1??d.bidPrice??d.bid),ask=Number(d.ask1??d.askPrice??d.ask);
+ const last=Number(d.lastPrice??d.last??d.price);
+ const rawTime=Number(d.timestamp??j.timestamp??d.t);
+ const quoteTime=rawTime<1e12?rawTime*1000:rawTime;
+ const now=Date.now(),ageMs=now-quoteTime;
+ if(!Number.isFinite(bid)||!Number.isFinite(ask)||bid<=0||ask<=0||ask<bid)throw Error("missing or invalid bid/ask quote");
+ if(!Number.isFinite(quoteTime)||quoteTime<=0||ageMs>MAX_QUOTE_AGE_MS||ageMs< -5000)throw Error("stale or invalid quote timestamp");
+ return {bid,ask,last:Number.isFinite(last)?last:null,quoteTime,ageMs,spreadPct:(ask-bid)/((ask+bid)/2)*100};
 }
 const mean=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:0;
 const sd=a=>{const m=mean(a);return Math.sqrt(mean(a.map(x=>(x-m)**2)))};
@@ -93,6 +104,8 @@ function portfolioSnapshot(ledger){
 }
 async function main(){
  const ledger=readLedger(),runAt=new Date().toISOString(),data={},fail=[];
+ ledger.methodologyVersion=2;
+ ledger.assumptions={...(ledger.assumptions||{}),entry:"At signal observation time, enter at current executable MEXC bid/ask (LONG=ask, SHORT=bid); never use a historical next-candle open.",maxEntryDeviationPct:0.30,quoteFreshnessMaxSeconds:60,execution:"Paper only. Quote timestamp must be fresh; entry deviation from signal candle close must be <=0.30%; fees and slippage are charged separately. No exchange orders."};
  const currentBucket=Math.floor(Date.now()/INTERVAL)*INTERVAL;
  for(const s of SYMBOLS){try{const c=await candles(s),closed=c.filter(x=>x.time<currentBucket);if(closed.length<220||Date.now()-closed.at(-1).time>30*60*1000)throw Error("insufficient or stale closed candles");data[s]=c}catch(e){fail.push({symbol:s,error:String(e.message||e)});console.error("DATA",s,e.message)}}
  if(!data.BTC_USDT)throw Error("BTC benchmark unavailable; refusing to create signals.");
@@ -110,15 +123,18 @@ async function main(){
    const sig=breakoutSignal(c,i,bRegime);
    ledger.lastProcessed[symbol]=bar.time;
    if(!sig)continue;
-   const next=c[i+1];
-   if(!next||next.time!==bar.time+INTERVAL){ledger.events.push({symbol,signalTime:bar.time,status:"UNFILLED_NO_NEXT_CANDLE",...sig});continue}
    if(ledger.openTrades.some(t=>t.symbol===symbol)||ledger.openTrades.length>=MAX_OPEN){ledger.events.push({symbol,signalTime:bar.time,status:"FILTERED_PORTFOLIO_LIMIT",...sig});skipped++;continue}
-   const side=sig.direction==="LONG"?1:-1,entry=next.open,dist=Math.max(1.5*sig.atr,entry*.002),stop=entry-side*dist,target=entry+side*2*dist,stopPct=dist/entry;
+   let q;
+   try{q=await executableQuote(symbol)}catch(e){ledger.events.push({symbol,signalTime:bar.time,status:"UNFILLED_NO_FRESH_EXECUTABLE_QUOTE",reason:String(e.message||e),...sig});skipped++;continue}
+   const observedAt=Date.now(),side=sig.direction==="LONG"?1:-1,entry=sig.direction==="LONG"?q.ask:q.bid;
+   const deviation=Math.abs(entry-sig.signalClose)/sig.signalClose;
+   if(deviation>MAX_ENTRY_DEVIATION){ledger.events.push({symbol,signalTime:bar.time,status:"UNFILLED_ENTRY_DEVIATION",entry,signalClose:sig.signalClose,entryDeviationPct:+(deviation*100).toFixed(5),maxEntryDeviationPct:MAX_ENTRY_DEVIATION*100,quoteTime:q.quoteTime,...sig});skipped++;continue}
+   const dist=Math.max(1.5*sig.atr,entry*.002),stop=entry-side*dist,target=entry+side*2*dist,stopPct=dist/entry;
    const realizedEquity=INITIAL+ledger.closedTrades.reduce((s,t)=>s+t.netUsd,0),used=ledger.openTrades.reduce((s,t)=>s+t.notional,0);
    const risk=Math.min(RISK_USD,Math.max(0,realizedEquity*.01)),desired=risk/stopPct,cap=Math.max(0,realizedEquity*LEVERAGE*MARGIN_CAP-used),notional=Math.min(desired,cap);
    if(notional<10){ledger.events.push({symbol,signalTime:bar.time,status:"FILTERED_RISK_OR_MARGIN_CAP",...sig});skipped++;continue}
-   const trade={id:key+"|"+sig.direction,symbol,direction:sig.direction,symbolRegime:sig.symbolRegime,btcRegime:sig.btcRegime,signalTime:bar.time,entryTime:next.time,entry,stop,target,stopPct,notional,riskBudget:risk,entryReason:"NEXT_15M_OPEN",status:"OPEN",costPerSidePct:(FEE+SLIP)*100};
-   ledger.openTrades.push(trade);ledger.events.push({symbol,signalTime:bar.time,status:"PAPER_TRADE_OPENED",direction:sig.direction,btcRegime:bRegime,symbolRegime:sig.symbolRegime,entry,stop,target,notional});newSignals++;
+   const trade={id:key+"|"+sig.direction,symbol,direction:sig.direction,symbolRegime:sig.symbolRegime,btcRegime:sig.btcRegime,signalTime:bar.time,entryTime:observedAt,observedAt,quoteTime:q.quoteTime,quoteAgeMs:observedAt-q.quoteTime,quoteBid:q.bid,quoteAsk:q.ask,quoteLast:q.last,quoteSpreadPct:+q.spreadPct.toFixed(5),entryQuoteSide:sig.direction==="LONG"?"ASK":"BID",signalClose:sig.signalClose,entryDeviationPct:+(deviation*100).toFixed(5),entry,stop,target,stopPct,notional,riskBudget:risk,entryReason:"LIVE_BID_ASK_AT_OBSERVATION",status:"OPEN",costPerSidePct:(FEE+SLIP)*100};
+   ledger.openTrades.push(trade);ledger.events.push({symbol,signalTime:bar.time,status:"PAPER_TRADE_OPENED",direction:sig.direction,btcRegime:bRegime,symbolRegime:sig.symbolRegime,entry,entryTime:observedAt,quoteTime:q.quoteTime,entryDeviationPct:trade.entryDeviationPct,stop,target,notional});newSignals++;
   }
  }
  ledger.health={runs:(ledger.health?.runs||0)+1,successfulSymbols:Object.keys(data).length,failedSymbols:fail.length,lastRun:runAt};
