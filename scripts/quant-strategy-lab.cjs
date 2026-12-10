@@ -120,17 +120,6 @@ function stats(ts){
  const out={};for(const t of ts)out[t.outcome]=(out[t.outcome]||0)+1;
  return {trades:n,wins:w.length,losses:l.length,winRatePct:n?+(w.length/n*100).toFixed(2):0,profitFactor:gl?+(gw/gl).toFixed(3):gw?null:0,netReturnPct:+(eq*100).toFixed(2),expectancyPct:n?+(ts.reduce((s,t)=>s+t.pnl,0)/n*100).toFixed(3):0,maxDrawdownPct:+(dd*100).toFixed(2),tp1Hits:ts.filter(t=>t.tp1Hit).length,exitCounts:out,longTrades:ts.filter(t=>t.direction==="LONG").length,shortTrades:ts.filter(t=>t.direction==="SHORT").length};
 }
-function evaluateCombo(c,btc,i,combo,mode,reg){
- const votes=combo.map(f=>vote(f,c,i,btc));
- const l=votes.filter(x=>x==="LONG").length,s=votes.filter(x=>x==="SHORT").length;
- let d="WAIT";
- if(mode==="UNANIMOUS"){if(l===combo.length)d="LONG";if(s===combo.length)d="SHORT"}
- else {const need=Math.floor(combo.length/2)+1;if(l>=need&&s===0)d="LONG";if(s>=need&&l===0)d="SHORT"}
- if(d==="WAIT")return null;
- if(mode==="REGIME"&&((reg==="BULL_TREND"&&d==="SHORT")||(reg==="BEAR_TREND"&&d==="LONG")||(reg==="RANGE"&&combo.includes("TREND"))))return null;
- if(mode==="REGIME"&&reg==="VOL_EXPANSION"&&combo.includes("MEANREV"))return null;
- return d;
-}
 function runSymbol(symbol,c,btcMap){
  const results={};const modes=["MAJORITY","UNANIMOUS","REGIME"];
  for(const combo of COMBOS)for(const mode of modes){
@@ -164,9 +153,9 @@ async function main(){
  TREND:"Donchian 20 breakout + EMA50/200 + ADX proxy",
  MEANREV:"Bollinger 20,2 + RSI14 extreme, RANGE regime only",
  SQUEEZE:"Bollinger-width contraction then 20-bar breakout",
- RELSTR:"24h/72h positive or negative momentum relative to BTC proxy",
- ICHIMOKU:"Tenkan/Kijun + cloud position + EMA50/200 trend filter"
- },combinations:COMBOS.length*3,combinationModes:["MAJORITY","UNANIMOUS","REGIME"],assumptions:{signal:"Only completed 15m candles; entry at next 15m open.",risk:"SL=max(1.5 ATR14,0.20% entry); TP1=1R, TP2=2R; 50% scale-out at each; max hold 48h.",costs:"0.06% fee per side + 0.02% slippage per side.",sameBar:"Stop is assumed first if stop and target touch in the same candle.",splits:"Chronological first two-thirds development, final one-third holdout; no parameter optimization is performed.",scope:"Independent research lab only. No live app changes and no orders."},results:[],aggregate:{},status:"running",limitations:["This is a deterministic research approximation, not the live scanner's exact signal stream.","15m candles are retrieved directly; historical spread, actual limit fills, funding, liquidation, leverage, market impact and portfolio capital constraints are not modeled.","The five indicator families are fixed hypotheses, not optimized. The 60-day window is a screening sample, not proof of durable edge.","The Ichimoku cloud implementation uses a conservative same-window baseline approximation; it does not shift cloud spans forward as a chart display does.","Relative strength uses BTC 24h return as a market proxy; no point-in-time full-market breadth ranking is applied.","The regime filter and indicator thresholds are predeclared; do not select a winner from in-sample results alone. Validate candidates on longer unseen forward data."]};
+ RELSTR:"24h and 72h momentum excess versus BTC over matching horizons",
+ ICHIMOKU:"Displaced Senkou cloud (26-bar offset) + Tenkan/Kijun + EMA50/200 trend filter"
+ },combinations:COMBOS.length*3,combinationModes:["MAJORITY","UNANIMOUS","REGIME"],assumptions:{signal:"Only completed 15m candles; entry at next 15m open.",risk:"SL=max(1.5 ATR14,0.20% entry); TP1=1R, TP2=2R; 50% scale-out at each; max hold 48h.",costs:"0.06% fee per side + 0.02% slippage per side.",sameBar:"Stop is assumed first if stop and target touch in the same candle.",splits:"Chronological first two-thirds development, final one-third holdout; no parameter optimization is performed.",scope:"Independent research lab only. No live app changes and no orders."},results:[],aggregate:{},status:"running",limitations:["This is a deterministic research approximation, not the live scanner's exact signal stream.","15m candles are retrieved directly; historical spread, actual limit fills, funding, liquidation, leverage, market impact and portfolio capital constraints are not modeled.","The five indicator families are fixed hypotheses, not optimized. The 60-day window is a screening sample, not proof of durable edge.","Ichimoku cloud values are aligned using the standard 26-bar displacement; Chikou span is not used.","Relative strength compares both 24h and 72h symbol returns with BTC over matching timestamps; no point-in-time full-market breadth ranking is applied.","The regime filter and indicator thresholds are predeclared; do not select a winner from in-sample results alone. Validate candidates on longer unseen forward data."]};
  let btcCandles=null;let btcMap=new Map();
  console.log("Loading BTC benchmark");
  btcCandles=await history("BTC_USDT");
