@@ -110,6 +110,19 @@ function nextScheduledSlot(date = new Date()) {
           blockers: cell("شرط‌های باقی‌مانده")
         };
       }).filter(Boolean);
+      const ema20TouchAlerts = [...document.querySelectorAll("#ema20AlertRows tr")].map(tr => {
+        const c = [...tr.querySelectorAll("td")].map(td => td.innerText.trim());
+        if (c.length < 7 || !c[1] || c[1].includes("هنوز برخورد")) return null;
+        return {
+          recordedAt: c[0],
+          symbol: c[1],
+          direction: c[2],
+          candlePrice: c[3],
+          ema20: c[4],
+          candleCloseTime: c[5],
+          status: c[6]
+        };
+      }).filter(Boolean);
       const errorText = text("scanErrors");
       const errors = errorText && !errorText.includes("خطای داده ثبت نشد")
         ? errorText.split("\n").filter(Boolean) : [];
@@ -123,6 +136,8 @@ function nextScheduledSlot(date = new Date()) {
         signalCount: Number(text("statSignals")) || 0,
         errorDetails: errors.slice(0, 20),
         nearCandidates: nearCandidates.slice(0, 100),
+        ema20TouchAlertCount: ema20TouchAlerts.length,
+        ema20TouchAlerts: ema20TouchAlerts.slice(0, 100),
         rows: rows.slice(0, 100).map(r => r.slice(0, 13))
       };
     });
