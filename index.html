@@ -2962,7 +2962,7 @@ function showDetails(r,targetId="detailOutput"){
  html+=`<div class="cardrow"><b>محدوده تقریبی ورود</b><span>${fmtPrice(r.entryZone?.low,r.symbol)} تا ${fmtPrice(r.entryZone?.high,r.symbol)}</span></div>`;
  html+=`<div class="cardrow"><b>فاصله بازار تا Limit</b><span>${fmt(r.entryGapPct,3)}%</span></div>`;
  html+=`<div class="cardrow"><b>اعتبار انتظار سفارش</b><span>۶ کندل ۵ دقیقه‌ای؛ در صورت عدم لمس، منقضی می‌شود</span></div>`;
- html+=`<div class="cardrow"><b>نوع ستاپ</b><span>${r.entrySetupType==="BREAKOUT"?"شکست معتبر":r.entrySetupType==="EMA20_PULLBACK"?"پولبک EMA20":"—"}</span></div>`;
+ html+=`<div class="cardrow"><b>نوع ستاپ</b><span>${r.entrySetupType==="BREAKOUT"?"شکست معتبر ۶ کندل":"—"}</span></div>`;
  html+=`<div class="cardrow"><b>قدرت روند</b><span>${r.consensusDirection==="WAIT"?"قابل محاسبه نیست؛ جهت توافق‌شده وجود ندارد":r.strength+"/100"} | حداقل لازم: ${r.requiredStrength||MIN_TREND_STRENGTH}</span></div>`;
  html+=`<div class="cardrow"><b>قدرت ورود</b><span>${r.entryStrength}/100</span></div>`;
 
