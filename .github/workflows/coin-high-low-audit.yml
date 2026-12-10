@@ -1,0 +1,27 @@
+name: Historical coin high-low audit
+on:
+  push:
+    branches: [research-opportunity-audit]
+    paths:
+      - "scripts/coin-high-low-audit.mjs"
+      - ".github/workflows/coin-high-low-audit.yml"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Fetch MEXC daily candles and calculate extremes
+        run: node scripts/coin-high-low-audit.mjs
+      - name: Commit report
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add reports/coin-high-low-2026-10-21-to-now.json reports/coin-high-low-2026-10-21-to-now.csv
+          git commit -m "Add historical coin high-low audit" || echo "No report changes"
+          git push
