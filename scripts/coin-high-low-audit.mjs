@@ -1,4 +1,4 @@
-const fs = require('fs');
+import fs from "node:fs";
 
 const symbols = [
   "MARA","SAPIEN","ZHIPU","SUSHI","MU","GUA","CBRS","AMC","VVV","SYN","MUU",
@@ -9,8 +9,8 @@ const symbols = [
 const BASE = "https://contract.mexc.com/api/v1/contract";
 const START = Math.floor(Date.UTC(2026, 9, 21, 0, 0, 0) / 1000);
 const END = Math.floor(Date.now() / 1000);
-
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+
 async function get(url) {
   let last;
   for (let attempt = 0; attempt < 4; attempt++) {
@@ -38,21 +38,24 @@ for (const base of symbols) {
     const j = await get(`${BASE}/kline/${symbol}?interval=Day1&start=${START}&end=${END}`);
     const d = j && j.data;
     if (!j.success || !d || !Array.isArray(d.high) || !Array.isArray(d.low) || !d.high.length || !d.low.length) {
-      rows.push({symbol: base+"USDT", contract: symbol, status:"NO_DATA", high:null, low:null, candles:0, firstDate:null, lastDate:null, error:j && (j.msg || j.message || j.code) || "empty response"});
+      rows.push({symbol:base+"USDT",contract:symbol,status:"NO_DATA",high:null,low:null,changePct:null,candles:0,firstDate:null,lastDate:null,error:j && (j.msg || j.message || j.code) || "empty response"});
       continue;
     }
     const highs = d.high.map(Number).filter(Number.isFinite);
     const lows = d.low.map(Number).filter(Number.isFinite);
     const times = (d.time || []).map(Number).filter(Number.isFinite);
+    const high = Math.max(...highs);
+    const low = Math.min(...lows);
     rows.push({
-      symbol: base+"USDT", contract:symbol, status:"OK",
-      high:Math.max(...highs), low:Math.min(...lows), candles:Math.min(highs.length,lows.length),
+      symbol:base+"USDT",contract:symbol,status:"OK",high,low,
+      changePct:low > 0 ? (high-low)/low*100 : null,
+      candles:Math.min(highs.length,lows.length),
       firstDate:times.length ? new Date(Math.min(...times)*1000).toISOString().slice(0,10) : null,
       lastDate:times.length ? new Date(Math.max(...times)*1000).toISOString().slice(0,10) : null,
       error:null
     });
   } catch (e) {
-    rows.push({symbol:base+"USDT", contract:symbol, status:"ERROR", high:null, low:null, candles:0, firstDate:null, lastDate:null, error:String(e.message || e)});
+    rows.push({symbol:base+"USDT",contract:symbol,status:"ERROR",high:null,low:null,changePct:null,candles:0,firstDate:null,lastDate:null,error:String(e.message || e)});
   }
 }
 const report = {
@@ -68,8 +71,8 @@ const report = {
   rows
 };
 fs.mkdirSync("reports",{recursive:true});
-fs.writeFileSync("reports/coin-high-low-2026-10-21-to-now.json", JSON.stringify(report,null,2));
-const csv = ["symbol,status,highest_price,lowest_price,daily_candles,first_candle_utc,last_candle_utc,error",
-  ...rows.map(x=>[x.symbol,x.status,x.high ?? "",x.low ?? "",x.candles,x.firstDate ?? "",x.lastDate ?? "",(x.error||"").replaceAll('"','""')].map(v=>String(v).includes(",") ? '"'+String(v)+'"' : v).join(","))].join("\n");
+fs.writeFileSync("reports/coin-high-low-2026-10-21-to-now.json",JSON.stringify(report,null,2));
+const csv = ["symbol,status,highest_price,lowest_price,change_from_low_to_high_pct,daily_candles,first_candle_utc,last_candle_utc,error",
+  ...rows.map(x=>[x.symbol,x.status,x.high ?? "",x.low ?? "",x.changePct ?? "",x.candles,x.firstDate ?? "",x.lastDate ?? "",(x.error||"").replaceAll('"','""')].map(v=>String(v).includes(",") ? '"'+String(v)+'"' : v).join(","))].join("\n");
 fs.writeFileSync("reports/coin-high-low-2026-10-21-to-now.csv",csv);
 console.log(JSON.stringify({requested:report.requestedSymbols,successful:report.successful,unavailable:report.unavailable,rows},null,2));
