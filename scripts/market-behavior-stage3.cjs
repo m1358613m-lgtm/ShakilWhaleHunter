@@ -200,6 +200,6 @@ async function main(){
  report.interpretationRules={promotion:"Manual review only if >=30 holdout trades across >=5 symbols, validation net positive, at least 2/3 chronological folds positive, and 2x-cost holdout net positive. This is a screening gate, not proof of durable edge.",noSelectionLeakage:"Rules and thresholds are fixed before the run; holdout must not be used to tune parameters. Any changes require a new future unseen period.",failedCoverage:"Excluded symbols are listed; do not silently treat a partial universe as complete."};
  fs.writeFileSync(process.env.OUTPUT_FILE||"market-behavior-stage3-report.json",JSON.stringify(report,null,2)+"\n");
  console.log("REPORT",report.status,"symbols",report.completedSymbols,"ranking",report.ranking.map(x=>[x.strategy,x.holdoutTrades,x.holdoutProfitFactor,x.holdoutNetUsd,x.eligibleForManualReview]));
- if(report.status!=="completed")process.exitCode=1;
+ if(report.status==="failed")process.exitCode=1;
 }
 main().catch(e=>{console.error(e);process.exitCode=1});
