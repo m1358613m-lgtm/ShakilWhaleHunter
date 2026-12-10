@@ -1,0 +1,45 @@
+name: INSTITUTIONAL STYLE STRATEGY DISCOVERY LAB
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "Historical test window"
+        required: true
+        default: "60"
+        type: choice
+        options: ["30", "60", "90"]
+      symbols:
+        description: "Fixed USDT futures universe"
+        required: false
+        default: "BTC_USDT,ETH_USDT,SOL_USDT,XRP_USDT,BNB_USDT,DOGE_USDT,ADA_USDT,AVAX_USDT,LINK_USDT,LTC_USDT,BCH_USDT,DOT_USDT,UNI_USDT,APT_USDT,SUI_USDT,NEAR_USDT,ARB_USDT,OP_USDT,INJ_USDT,FIL_USDT,ETC_USDT,ATOM_USDT,TRX_USDT,TON_USDT,SEI_USDT,TIA_USDT,WIF_USDT,PEPE_USDT,SHIB_USDT,HBAR_USDT,XLM_USDT,ICP_USDT,RUNE_USDT,AAVE_USDT,MKR_USDT,CRV_USDT,FET_USDT,GALA_USDT,SAND_USDT,MANA_USDT"
+        type: string
+jobs:
+  institutional-lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Validate script syntax
+        run: node --check scripts/institutional-strategy-lab.cjs
+      - name: Run institutional-style strategy discovery
+        env:
+          DAYS: \${{ inputs.days }}
+          SYMBOLS: \${{ inputs.symbols }}
+          WORKER_URL: https://shakil.m1358613m.workers.dev
+          OUTPUT_FILE: institutional-strategy-lab-report.json
+        run: node scripts/institutional-strategy-lab.cjs
+      - name: Upload full research report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: institutional-strategy-lab-report
+          path: institutional-strategy-lab-report.json
+          if-no-files-found: warn
+          retention-days: 30
