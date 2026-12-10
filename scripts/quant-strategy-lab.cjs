@@ -81,8 +81,9 @@ function vote(f,c,i,btcRet){
  if(f==="ICHIMOKU"){
   const tenkan=(Math.max(...cl.slice(-9).map(z=>z.high))+Math.min(...cl.slice(-9).map(z=>z.low)))/2;
   const kijun=(Math.max(...cl.slice(-26).map(z=>z.high))+Math.min(...cl.slice(-26).map(z=>z.low)))/2;
-  const sa=(Math.max(...cl.slice(-52).map(z=>z.high))+Math.min(...cl.slice(-52).map(z=>z.low)))/2;
-  const sb=(Math.max(...cl.slice(-52).map(z=>z.high))+Math.min(...cl.slice(-52).map(z=>z.low)))/2; // conservative same-window cloud baseline
+  const sa=(tenkan+kijun)/2;
+  const cloud52=cl.slice(-52);
+  const sb=(Math.max(...cloud52.map(z=>z.high))+Math.min(...cloud52.map(z=>z.low)))/2;
   if(x.close>Math.max(sa,sb)&&tenkan>kijun&&e50>e200)return "LONG";
   if(x.close<Math.min(sa,sb)&&tenkan<kijun&&e50<e200)return "SHORT";
  }
@@ -151,8 +152,13 @@ async function main(){
  RELSTR:"24h/72h positive or negative momentum relative to BTC proxy",
  ICHIMOKU:"Tenkan/Kijun + cloud position + EMA50/200 trend filter"
  },combinations:COMBOS.length*3,combinationModes:["MAJORITY","UNANIMOUS","REGIME"],assumptions:{signal:"Only completed 15m candles; entry at next 15m open.",risk:"SL=max(1.5 ATR14,0.20% entry); TP1=1R, TP2=2R; 50% scale-out at each; max hold 48h.",costs:"0.06% fee per side + 0.02% slippage per side.",sameBar:"Stop is assumed first if stop and target touch in the same candle.",splits:"Chronological first two-thirds development, final one-third holdout; no parameter optimization is performed.",scope:"Independent research lab only. No live app changes and no orders."},results:[],aggregate:{},status:"running",limitations:["This is a deterministic research approximation, not the live scanner's exact signal stream.","15m candles are retrieved directly; historical spread, actual limit fills, funding, liquidation, leverage, market impact and portfolio capital constraints are not modeled.","The five indicator families are fixed hypotheses, not optimized. The 60-day window is a screening sample, not proof of durable edge.","The Ichimoku cloud implementation uses a conservative same-window baseline approximation; it does not shift cloud spans forward as a chart display does.","Relative strength uses BTC 24h return as a market proxy; no point-in-time full-market breadth ranking is applied.","The regime filter and indicator thresholds are predeclared; do not select a winner from in-sample results alone. Validate candidates on longer unseen forward data."]};
- const btcSeries=null;
- for(const symbol of SYMBOLS){try{console.log("Loading",symbol);const c=await history(symbol);if(c.length<500)throw Error("Insufficient candles "+c.length);const btc=c.map(x=>x.close);const res=runSymbol(symbol,c,btc);report.results.push({symbol,candles:c.length,first:new Date(c[0].time).toISOString(),last:new Date(c.at(-1).time).toISOString(),strategies:res});console.log("Done",symbol)}catch(e){console.error("Failed",symbol,e.message);report.results.push({symbol,error:String(e.message||e)})}}
+ let btcCandles=null;let btcMap=new Map();
+ console.log("Loading BTC benchmark");
+ btcCandles=await history("BTC_USDT");
+ if(btcCandles.length<500)throw Error("BTC benchmark has insufficient candles "+btcCandles.length);
+ btcMap=new Map(btcCandles.map(x=>[x.time,x.close]));
+ report.benchmark={symbol:"BTC_USDT",candles:btcCandles.length,first:new Date(btcCandles[0].time).toISOString(),last:new Date(btcCandles.at(-1).time).toISOString()};
+ for(const symbol of SYMBOLS){try{console.log("Loading",symbol);const c=symbol==="BTC_USDT"?btcCandles:await history(symbol);if(c.length<500)throw Error("Insufficient candles "+c.length);const res=runSymbol(symbol,c,btcMap);report.results.push({symbol,candles:c.length,first:new Date(c[0].time).toISOString(),last:new Date(c.at(-1).time).toISOString(),strategies:res});console.log("Done",symbol)}catch(e){console.error("Failed",symbol,e.message);report.results.push({symbol,error:String(e.message||e)})}}
  const valid=report.results.filter(x=>!x.error),keys=valid[0]?.strategies?Object.keys(valid[0].strategies):[];
  for(const key of keys){const trades=valid.flatMap(x=>x.strategies[key].trades);report.aggregate[key]={...stats(trades),rawSignals:valid.reduce((s,x)=>s+x.strategies[key].rawSignals,0),development:stats(trades.filter(t=>t.time<START*1000+(DAYS*2/3)*86400000)),holdout:stats(trades.filter(t=>t.time>=START*1000+(DAYS*2/3)*86400000)),symbolsWithTrades:valid.filter(x=>x.strategies[key].all.trades>0).length}}
  report.completedSymbols=valid.length;report.failedSymbols=report.results.length-valid.length;report.status=valid.length?"completed":"failed";
