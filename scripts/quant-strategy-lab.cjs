@@ -160,15 +160,20 @@ async function main(){
  console.log("Loading BTC benchmark");
  btcCandles=await history("BTC_USDT");
  if(btcCandles.length<minCoverageBars)throw Error("BTC benchmark coverage below 80%: "+btcCandles.length+"/"+expectedBars+" candles");
+ const currentBucket=Math.floor(Date.now()/900000)*900000;
+ if((btcCandles.at(-1)?.time||0)<currentBucket-1800000)throw Error("BTC benchmark latest closed candle is stale (older than 30 minutes)");
+ if((btcCandles.at(-1).time-btcCandles[0].time)/1000<DAYS*86400*.8)throw Error("BTC benchmark time-span coverage below 80%");
  btcMap=new Map(btcCandles.map(x=>[x.time,x.close]));
  report.benchmark={symbol:"BTC_USDT",candles:btcCandles.length,first:new Date(btcCandles[0].time).toISOString(),last:new Date(btcCandles.at(-1).time).toISOString()};
- for(const symbol of SYMBOLS){try{console.log("Loading",symbol);const c=symbol==="BTC_USDT"?btcCandles:await history(symbol);if(c.length<minCoverageBars)throw Error("Insufficient 60-day coverage: "+c.length+"/"+expectedBars+" candles (minimum "+minCoverageBars+")");const res=runSymbol(symbol,c,btcMap);report.results.push({symbol,candles:c.length,first:new Date(c[0].time).toISOString(),last:new Date(c.at(-1).time).toISOString(),strategies:res});console.log("Done",symbol)}catch(e){console.error("Failed",symbol,e.message);report.results.push({symbol,error:String(e.message||e)})}}
+ for(const symbol of SYMBOLS){try{console.log("Loading",symbol);const c=symbol==="BTC_USDT"?btcCandles:await history(symbol);if(c.length<minCoverageBars)throw Error("Insufficient 60-day coverage: "+c.length+"/"+expectedBars+" candles (minimum "+minCoverageBars+")");
+   if((c.at(-1)?.time||0)<currentBucket-1800000)throw Error("Latest closed candle is stale (older than 30 minutes)");
+   if((c.at(-1).time-c[0].time)/1000<DAYS*86400*.8)throw Error("Historical time-span coverage below 80%");const res=runSymbol(symbol,c,btcMap);report.results.push({symbol,candles:c.length,first:new Date(c[0].time).toISOString(),last:new Date(c.at(-1).time).toISOString(),strategies:res});console.log("Done",symbol)}catch(e){console.error("Failed",symbol,e.message);report.results.push({symbol,error:String(e.message||e)})}}
  const valid=report.results.filter(x=>!x.error),keys=valid[0]?.strategies?Object.keys(valid[0].strategies):[];
- for(const key of keys){const trades=valid.flatMap(x=>x.strategies[key].trades);report.aggregate[key]={...stats(trades),rawSignals:valid.reduce((s,x)=>s+x.strategies[key].rawSignals,0),development:stats(trades.filter(t=>t.time<START*1000+(DAYS*2/3)*86400000)),holdout:stats(trades.filter(t=>t.time>=START*1000+(DAYS*2/3)*86400000)),symbolsWithTrades:valid.filter(x=>x.strategies[key].all.trades>0).length}}
+ for(const key of keys){const trades=valid.flatMap(x=>x.strategies[key].trades);report.aggregate[key]={...stats(trades),rawSignals:valid.reduce((s,x)=>s+x.strategies[key].rawSignals,0),development:stats(trades.filter(t=>t.time<START*1000+(DAYS*2/3)*86400000)),holdout:stats(trades.filter(t=>t.time>=START*1000+(DAYS*2/3)*86400000)),symbolsWithTrades:valid.filter(x=>x.strategies[key].all.trades>0).length,symbolsWithHoldoutTrades:valid.filter(x=>x.strategies[key].holdout.trades>0).length}}
  report.completedSymbols=valid.length;report.failedSymbols=report.results.length-valid.length;
  report.status=valid.length===SYMBOLS.length?"completed":valid.length?"partial":"failed";
  report.ranking=Object.entries(report.aggregate).sort((a,b)=>(b[1].holdout.profitFactor||0)-(a[1].holdout.profitFactor||0)).map(([strategy,performance])=>({
-  strategy,...performance,holdoutReviewEligible:performance.holdout.trades>=30&&performance.symbolsWithTrades>=5
+  strategy,...performance,holdoutReviewEligible:performance.holdout.trades>=30&&performance.symbolsWithHoldoutTrades>=5
  }));
  report.qualityChecks={expectedBars,minCoverageBars,coverageRule:"At least 80% of requested 15m bars per symbol",rankingMinimums:"At least 30 holdout trades and 5 symbols with holdout trades; eligibility is not proof of edge."};
  report.limitations.push("Aggregate trade drawdown is a sequential diagnostic across independently simulated symbol trades, not a portfolio drawdown; positions overlap across symbols.");
