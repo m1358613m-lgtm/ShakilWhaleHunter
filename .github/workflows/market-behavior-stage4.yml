@@ -1,0 +1,55 @@
+name: SHAKIL MARKET BEHAVIOR LAB - STAGE 4
+on:
+  workflow_dispatch:
+    inputs:
+      symbols:
+        description: "Fixed MEXC USDT futures universe (leave default for the frozen 40-symbol set)"
+        required: false
+        default: "BTC_USDT,ETH_USDT,SOL_USDT,XRP_USDT,BNB_USDT,DOGE_USDT,ADA_USDT,AVAX_USDT,LINK_USDT,LTC_USDT,BCH_USDT,DOT_USDT,UNI_USDT,APT_USDT,SUI_USDT,NEAR_USDT,ARB_USDT,OP_USDT,INJ_USDT,FIL_USDT,ETC_USDT,ATOM_USDT,TRX_USDT,TON_USDT,SEI_USDT,TIA_USDT,WIF_USDT,PEPE_USDT,SHIB_USDT,HBAR_USDT,XLM_USDT,ICP_USDT,RUNE_USDT,AAVE_USDT,MKR_USDT,CRV_USDT,FET_USDT,GALA_USDT,SAND_USDT,MANA_USDT"
+        type: string
+permissions:
+  contents: write
+concurrency:
+  group: market-behavior-stage4-forward-test
+  cancel-in-progress: false
+jobs:
+  forward-paper-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout isolated Stage 4 research branch
+        uses: actions/checkout@v4
+        with:
+          ref: research-stage4
+          fetch-depth: 0
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate script syntax
+        run: node --check scripts/market-behavior-stage4.cjs
+      - name: Run forward-only paper tracker
+        env:
+          SYMBOLS: ${{ github.event.inputs.symbols || 'BTC_USDT,ETH_USDT,SOL_USDT,XRP_USDT,BNB_USDT,DOGE_USDT,ADA_USDT,AVAX_USDT,LINK_USDT,LTC_USDT,BCH_USDT,DOT_USDT,UNI_USDT,APT_USDT,SUI_USDT,NEAR_USDT,ARB_USDT,OP_USDT,INJ_USDT,FIL_USDT,ETC_USDT,ATOM_USDT,TRX_USDT,TON_USDT,SEI_USDT,TIA_USDT,WIF_USDT,PEPE_USDT,SHIB_USDT,HBAR_USDT,XLM_USDT,ICP_USDT,RUNE_USDT,AAVE_USDT,MKR_USDT,CRV_USDT,FET_USDT,GALA_USDT,SAND_USDT,MANA_USDT' }}
+          WORKER_URL: https://shakil.m1358613m.workers.dev
+          LEDGER_FILE: data/market-behavior-stage4-ledger.json
+        run: node scripts/market-behavior-stage4.cjs
+      - name: Persist forward-test ledger
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/market-behavior-stage4-ledger.json
+          if git diff --cached --quiet; then
+            echo "No ledger changes to commit."
+          else
+            git commit -m "Update Stage 4 forward paper-test ledger"
+            git push origin research-stage4
+          fi
+      - name: Upload ledger snapshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: market-behavior-stage4-snapshot
+          path: data/market-behavior-stage4-ledger.json
+          if-no-files-found: warn
+          retention-days: 30
