@@ -30,8 +30,8 @@ jobs:
         run: node --check scripts/institutional-strategy-lab.cjs
       - name: Run institutional-style strategy discovery
         env:
-          DAYS: \${{ inputs.days }}
-          SYMBOLS: \${{ inputs.symbols }}
+          DAYS: ${{ inputs.days }}
+          SYMBOLS: ${{ inputs.symbols }}
           WORKER_URL: https://shakil.m1358613m.workers.dev
           OUTPUT_FILE: institutional-strategy-lab-report.json
         run: node scripts/institutional-strategy-lab.cjs
