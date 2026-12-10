@@ -1,0 +1,23 @@
+name: Research signal recovery validation
+on:
+  push:
+    branches: [research-signal-recovery]
+    paths:
+      - "index.html"
+      - "scripts/check-research-signal-recovery.cjs"
+      - ".github/workflows/research-signal-recovery.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: research-signal-recovery
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate inline application JavaScript
+        run: node scripts/check-research-signal-recovery.cjs
