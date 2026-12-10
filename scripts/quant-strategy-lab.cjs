@@ -53,7 +53,7 @@ function regime(c,i){
 const FAMS=["TREND","MEANREV","SQUEEZE","RELSTR","ICHIMOKU"];
 const COMBOS=[];
 for(let n=2;n<=5;n++){const rec=(start,a)=>{if(a.length===n){COMBOS.push([...a]);return}for(let k=start;k<FAMS.length;k++)rec(k+1,[...a,FAMS[k]])};rec(0,[])}
-function vote(f,c,i,btcRet){
+function vote(f,c,i,btcRet24,btcRet72){
  const x=c[i],cl=c.slice(0,i+1),v=cl.map(z=>z.close),e20=ema(v,20).at(-1),e50=ema(v,50).at(-1),e200=ema(v,200).at(-1),a=atr(cl),r=rsi(v),prior=cl.slice(-21,-1);
  if(!a||!e20||!e50||!e200||prior.length<20)return "WAIT";
  if(f==="TREND"){
@@ -67,25 +67,30 @@ function vote(f,c,i,btcRet){
   if(rg==="RANGE"&&z>2&&r>68)return "SHORT";
  }
  if(f==="SQUEEZE"){
-  const recent=cl.slice(-20),m=mean(recent.map(z=>z.close)),width=2*sd(recent.map(z=>z.close))/Math.max(m,1e-12);
-  const old=cl.slice(-40,-20),oldWidth=2*sd(old.map(z=>z.close))/Math.max(mean(old.map(z=>z.close)),1e-12);
+  // Detect compression in the 20 completed bars BEFORE the current breakout bar.
+  const recent=cl.slice(-21,-1),m=mean(recent.map(z=>z.close)),width=2*sd(recent.map(z=>z.close))/Math.max(m,1e-12);
+  const old=cl.slice(-41,-21),oldWidth=2*sd(old.map(z=>z.close))/Math.max(mean(old.map(z=>z.close)),1e-12);
   const hi=Math.max(...prior.map(z=>z.high)),lo=Math.min(...prior.map(z=>z.low));
-  if(oldWidth>0&&width<oldWidth*.65&&x.close>hi&&x.close>x.open)return "LONG";
-  if(oldWidth>0&&width<oldWidth*.65&&x.close<lo&&x.close<x.open)return "SHORT";
+  if(recent.length===20&&old.length===20&&oldWidth>0&&width<oldWidth*.65&&x.close>hi&&x.close>x.open)return "LONG";
+  if(recent.length===20&&old.length===20&&oldWidth>0&&width<oldWidth*.65&&x.close<lo&&x.close<x.open)return "SHORT";
  }
  if(f==="RELSTR"){
-  const ret24=x.close/cl[Math.max(0,i-96)].close-1,ret72=x.close/cl[Math.max(0,i-288)].close-1;
-  if(ret24>0&&ret72>0&&ret24>Math.max(.006,Math.abs(btcRet)*1.15)&&e20>e50)return "LONG";
-  if(ret24<0&&ret72<0&&Math.abs(ret24)>Math.max(.006,Math.abs(btcRet)*1.15)&&e20<e50)return "SHORT";
+  // Require full 24h and 72h lookbacks; compare both horizons against BTC.
+  if(i<288)return "WAIT";
+  const ret24=x.close/cl[i-96].close-1,ret72=x.close/cl[i-288].close-1;
+  if(ret24-btcRet24>.006&&ret72-btcRet72>.012&&e20>e50)return "LONG";
+  if(ret24-btcRet24<-.006&&ret72-btcRet72<-.012&&e20<e50)return "SHORT";
  }
  if(f==="ICHIMOKU"){
-  const tenkan=(Math.max(...cl.slice(-9).map(z=>z.high))+Math.min(...cl.slice(-9).map(z=>z.low)))/2;
-  const kijun=(Math.max(...cl.slice(-26).map(z=>z.high))+Math.min(...cl.slice(-26).map(z=>z.low)))/2;
-  const sa=(tenkan+kijun)/2;
-  const cloud52=cl.slice(-52);
-  const sb=(Math.max(...cloud52.map(z=>z.high))+Math.min(...cloud52.map(z=>z.low)))/2;
-  if(x.close>Math.max(sa,sb)&&tenkan>kijun&&e50>e200)return "LONG";
-  if(x.close<Math.min(sa,sb)&&tenkan<kijun&&e50<e200)return "SHORT";
+  // The cloud visible at bar i was calculated 26 bars earlier (standard displacement).
+  if(i<77)return "WAIT";
+  const cloudBase=cl.slice(0,-26);
+  const tenkan=(Math.max(...cloudBase.slice(-9).map(z=>z.high))+Math.min(...cloudBase.slice(-9).map(z=>z.low)))/2;
+  const kijun=(Math.max(...cloudBase.slice(-26).map(z=>z.high))+Math.min(...cloudBase.slice(-26).map(z=>z.low)))/2;
+  const spanA=(tenkan+kijun)/2,cloud52=cloudBase.slice(-52);
+  const spanB=(Math.max(...cloud52.map(z=>z.high))+Math.min(...cloud52.map(z=>z.low)))/2;
+  if(x.close>Math.max(spanA,spanB)&&tenkan>kijun&&e50>e200)return "LONG";
+  if(x.close<Math.min(spanA,spanB)&&tenkan<kijun&&e50<e200)return "SHORT";
  }
  return "WAIT";
 }
@@ -95,7 +100,7 @@ function scoreTrade(c,i,d){
  const sl=d==="LONG"?entry-dist:entry+dist,tp1=d==="LONG"?entry+dist:entry-dist,tp2=d==="LONG"?entry+2*dist:entry-2*dist;
  let first=null,second=null,exit=entry,out="TIME",end=Math.min(c.length-1,i+1+MAX_HOLD),exitIndex=end,tp1hit=false;
  for(let k=i+1;k<=end;k++){const z=c[k],stop=d==="LONG"?z.low<=sl:z.high>=sl,t1=d==="LONG"?z.high>=tp1:z.low<=tp1,t2=d==="LONG"?z.high>=tp2:z.low<=tp2;
-  if(stop){exit=sl;out=tp1hit?"TP1_THEN_SL":"SL";exitIndex=k;break}
+  if(stop){exit=(d==="LONG"&&z.open<sl)||(d==="SHORT"&&z.open>sl)?z.open:sl;out=tp1hit?"TP1_THEN_SL":"SL";exitIndex=k;break}
   if(t2){tp1hit=true;exit=tp2;out="TP2";exitIndex=k;break}
   if(t1)tp1hit=true;
   if(k===end){exit=z.close;out=tp1hit?"TP1_ONLY_TIME":"TIME";exitIndex=k}
@@ -131,8 +136,17 @@ function runSymbol(symbol,c,btcMap){
  for(const combo of COMBOS)for(const mode of modes){
   const key=combo.join("+")+"__"+mode;const trades=[];let lastExit=-1,raw=0;
   for(let i=210;i<c.length-2;i++){
-   const nowB=btcMap.get(c[i].time),oldB=btcMap.get(c[Math.max(0,i-96)].time);const btcRet=nowB&&oldB?nowB/oldB-1:0;
-   const reg=regime(c,i),d=evaluateCombo(c,btc,i,combo,mode,reg);if(!d)continue;raw++;
+   const nowB=btcMap.get(c[i].time),oldB24=btcMap.get(c[i].time-86400000),oldB72=btcMap.get(c[i].time-259200000);
+   if(!nowB||!oldB24||!oldB72)continue;
+   const btcRet24=nowB/oldB24-1,btcRet72=nowB/oldB72-1;
+   const reg=regime(c,i),votes=combo.map(f=>vote(f,c,i,btcRet24,btcRet72));
+   const l=votes.filter(x=>x==="LONG").length,s=votes.filter(x=>x==="SHORT").length;
+   let d="WAIT";
+   if(mode==="UNANIMOUS"){if(l===combo.length)d="LONG";if(s===combo.length)d="SHORT"}
+   else {const need=Math.floor(combo.length/2)+1;if(l>=need&&s===0)d="LONG";if(s>=need&&l===0)d="SHORT"}
+   if(!d||d==="WAIT")continue;
+   if(mode==="REGIME"&&((reg==="BULL_TREND"&&d==="SHORT")||(reg==="BEAR_TREND"&&d==="LONG")||(reg==="RANGE"&&combo.includes("TREND"))))continue;
+   if(mode==="REGIME"&&reg==="VOL_EXPANSION"&&combo.includes("MEANREV"))continue;raw++;
    if(i+1<=lastExit)continue;
    const t=scoreTrade(c,i,d);if(!t)continue;
    const item={symbol,direction:d,time:c[i+1].time,regime:reg,...t};trades.push(item);lastExit=i+1+t.holdBars;
@@ -145,7 +159,8 @@ function runSymbol(symbol,c,btcMap){
  return results;
 }
 async function main(){
- const report={experiment:"QUANT_STRATEGY_LAB_COMBINATION_STUDY",version:1,createdAt:new Date().toISOString(),periodDays:DAYS,start:new Date(START*1000).toISOString(),end:new Date(END*1000).toISOString(),timeframe:"15m",symbols:SYMBOLS,families:{
+ const expectedBars=DAYS*96,minCoverageBars=Math.floor(expectedBars*.80);
+ const report={experiment:"QUANT_STRATEGY_LAB_COMBINATION_STUDY",version:2,createdAt:new Date().toISOString(),periodDays:DAYS,start:new Date(START*1000).toISOString(),end:new Date(END*1000).toISOString(),timeframe:"15m",symbols:SYMBOLS,families:{
  TREND:"Donchian 20 breakout + EMA50/200 + ADX proxy",
  MEANREV:"Bollinger 20,2 + RSI14 extreme, RANGE regime only",
  SQUEEZE:"Bollinger-width contraction then 20-bar breakout",
@@ -155,14 +170,21 @@ async function main(){
  let btcCandles=null;let btcMap=new Map();
  console.log("Loading BTC benchmark");
  btcCandles=await history("BTC_USDT");
- if(btcCandles.length<500)throw Error("BTC benchmark has insufficient candles "+btcCandles.length);
+ if(btcCandles.length<minCoverageBars)throw Error("BTC benchmark coverage below 80%: "+btcCandles.length+"/"+expectedBars+" candles");
  btcMap=new Map(btcCandles.map(x=>[x.time,x.close]));
  report.benchmark={symbol:"BTC_USDT",candles:btcCandles.length,first:new Date(btcCandles[0].time).toISOString(),last:new Date(btcCandles.at(-1).time).toISOString()};
- for(const symbol of SYMBOLS){try{console.log("Loading",symbol);const c=symbol==="BTC_USDT"?btcCandles:await history(symbol);if(c.length<500)throw Error("Insufficient candles "+c.length);const res=runSymbol(symbol,c,btcMap);report.results.push({symbol,candles:c.length,first:new Date(c[0].time).toISOString(),last:new Date(c.at(-1).time).toISOString(),strategies:res});console.log("Done",symbol)}catch(e){console.error("Failed",symbol,e.message);report.results.push({symbol,error:String(e.message||e)})}}
+ for(const symbol of SYMBOLS){try{console.log("Loading",symbol);const c=symbol==="BTC_USDT"?btcCandles:await history(symbol);if(c.length<minCoverageBars)throw Error("Insufficient 60-day coverage: "+c.length+"/"+expectedBars+" candles (minimum "+minCoverageBars+")");const res=runSymbol(symbol,c,btcMap);report.results.push({symbol,candles:c.length,first:new Date(c[0].time).toISOString(),last:new Date(c.at(-1).time).toISOString(),strategies:res});console.log("Done",symbol)}catch(e){console.error("Failed",symbol,e.message);report.results.push({symbol,error:String(e.message||e)})}}
  const valid=report.results.filter(x=>!x.error),keys=valid[0]?.strategies?Object.keys(valid[0].strategies):[];
  for(const key of keys){const trades=valid.flatMap(x=>x.strategies[key].trades);report.aggregate[key]={...stats(trades),rawSignals:valid.reduce((s,x)=>s+x.strategies[key].rawSignals,0),development:stats(trades.filter(t=>t.time<START*1000+(DAYS*2/3)*86400000)),holdout:stats(trades.filter(t=>t.time>=START*1000+(DAYS*2/3)*86400000)),symbolsWithTrades:valid.filter(x=>x.strategies[key].all.trades>0).length}}
- report.completedSymbols=valid.length;report.failedSymbols=report.results.length-valid.length;report.status=valid.length?"completed":"failed";
- report.ranking=Object.entries(report.aggregate).sort((a,b)=>(b[1].holdout.profitFactor||0)-(a[1].holdout.profitFactor||0)).map(([strategy,performance])=>({strategy,...performance}));
+ report.completedSymbols=valid.length;report.failedSymbols=report.results.length-valid.length;
+ report.status=valid.length===SYMBOLS.length?"completed":valid.length?"partial":"failed";
+ report.ranking=Object.entries(report.aggregate).sort((a,b)=>(b[1].holdout.profitFactor||0)-(a[1].holdout.profitFactor||0)).map(([strategy,performance])=>({
+  strategy,...performance,holdoutReviewEligible:performance.holdout.trades>=30&&performance.symbolsWithTrades>=5
+ }));
+ report.qualityChecks={expectedBars,minCoverageBars,coverageRule:"At least 80% of requested 15m bars per symbol",rankingMinimums:"At least 30 holdout trades and 5 symbols with holdout trades; eligibility is not proof of edge."};
+ report.limitations.push("Aggregate trade drawdown is a sequential diagnostic across independently simulated symbol trades, not a portfolio drawdown; positions overlap across symbols.");
+ report.limitations.push("Symbols with less than 80% of the requested historical candle count are excluded to avoid presenting short histories as a full-window test.");
+ if(report.status!=="completed")process.exitCode=1;
  fs.writeFileSync(process.env.OUTPUT_FILE||"quant-strategy-lab-report.json",JSON.stringify(report,null,2)+"\n");
 }
 main().catch(e=>{console.error(e);process.exitCode=1});
