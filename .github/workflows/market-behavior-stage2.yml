@@ -32,8 +32,8 @@ jobs:
         run: node --check scripts/market-behavior-stage2.cjs
       - name: Run market behavior study
         env:
-          DAYS: \${{ inputs.days }}
-          SYMBOLS: \${{ inputs.symbols }}
+          DAYS: ${{ inputs.days }}
+          SYMBOLS: ${{ inputs.symbols }}
           WORKER_URL: https://shakil.m1358613m.workers.dev
           OUTPUT_FILE: market-behavior-stage2-report.json
         run: node scripts/market-behavior-stage2.cjs
