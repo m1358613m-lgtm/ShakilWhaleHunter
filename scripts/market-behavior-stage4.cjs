@@ -102,19 +102,19 @@ async function main(){
  for(let i=210;i<btc.length&&btc[i].time<currentBucket;i++)btcByTime.set(btc[i].time,regime(btc,i));
  let newSignals=0,skipped=0;
  for(const symbol of Object.keys(data)){
-  const c=data[symbol],lastIndex=c.length-1,from=Math.max(210,lastIndex-3);
+  const c=data[symbol],closedCount=c.filter(x=>x.time<currentBucket).length,lastIndex=closedCount-1,from=Math.max(210,lastIndex-3);
   for(let i=from;i<=lastIndex;i++){
    const bar=c[i],key=symbol+"|"+bar.time;
-   if(ledger.lastProcessed[key])continue;
+   if(bar.time<=(ledger.lastProcessed[symbol]||0))continue;
    const bRegime=btcByTime.get(bar.time)||"UNKNOWN";
    const sig=breakoutSignal(c,i,bRegime);
-   ledger.lastProcessed[key]=true;
+   ledger.lastProcessed[symbol]=bar.time;
    if(!sig)continue;
    const next=c[i+1];
    if(!next||next.time!==bar.time+INTERVAL){ledger.events.push({symbol,signalTime:bar.time,status:"UNFILLED_NO_NEXT_CANDLE",...sig});continue}
    if(ledger.openTrades.some(t=>t.symbol===symbol)||ledger.openTrades.length>=MAX_OPEN){ledger.events.push({symbol,signalTime:bar.time,status:"FILTERED_PORTFOLIO_LIMIT",...sig});skipped++;continue}
    const side=sig.direction==="LONG"?1:-1,entry=next.open,dist=Math.max(1.5*sig.atr,entry*.002),stop=entry-side*dist,target=entry+side*2*dist,stopPct=dist/entry;
-   const realizedEquity=INITIAL+ledger.closedTrades.reduce((s,t)=>s+t.netUsd,0),used=ledger.openTrades.reduce((s,t)=>s+t.notional,s=>s);
+   const realizedEquity=INITIAL+ledger.closedTrades.reduce((s,t)=>s+t.netUsd,0),used=ledger.openTrades.reduce((s,t)=>s+t.notional,0);
    const risk=Math.min(RISK_USD,Math.max(0,realizedEquity*.01)),desired=risk/stopPct,cap=Math.max(0,realizedEquity*LEVERAGE*MARGIN_CAP-used),notional=Math.min(desired,cap);
    if(notional<10){ledger.events.push({symbol,signalTime:bar.time,status:"FILTERED_RISK_OR_MARGIN_CAP",...sig});skipped++;continue}
    const trade={id:key+"|"+sig.direction,symbol,direction:sig.direction,symbolRegime:sig.symbolRegime,btcRegime:sig.btcRegime,signalTime:bar.time,entryTime:next.time,entry,stop,target,stopPct,notional,riskBudget:risk,entryReason:"NEXT_15M_OPEN",status:"OPEN",costPerSidePct:(FEE+SLIP)*100};
