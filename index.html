@@ -285,6 +285,7 @@ main,.page,.panel{min-width:0;max-width:100%}
 <div class="panel" id="ema20AlertPanel">
 <h2>هشدارهای برخورد با EMA20</h2>
 <div class="small" id="ema20AlertSummary">این هشدار فقط برخورد قیمت با EMA20 را گزارش می‌کند؛ به‌تنهایی سیگنال ورود نیست.</div>
+<div class="actions"><button class="btn" id="enableEmaNotifications">فعال‌سازی اعلان گوشی</button></div>
 <div class="tablewrap"><table class="tracker-table">
 <thead><tr><th>زمان ثبت</th><th>نماد</th><th>جهت توافق</th><th>قیمت کندل</th><th>EMA20</th><th>زمان کندل ۵ دقیقه</th><th>وضعیت</th></tr></thead>
 <tbody id="ema20AlertRows"><tr><td colspan="7">در انتظار اسکن</td></tr></tbody>
@@ -2609,6 +2610,13 @@ function renderEMA20Alerts(){
  if(!ema20Alerts.history.length){rows.innerHTML='<tr><td colspan="7">هنوز برخورد واجد شرایطی ثبت نشده است.</td></tr>';return;}
  rows.innerHTML=ema20Alerts.history.slice(0,30).map(x=>"<tr><td>"+escapeHTML(new Date(x.time).toLocaleString("fa-IR"))+"</td><td>"+escapeHTML(x.symbol)+"</td><td class='"+sideClass(x.direction)+"'>"+escapeHTML(x.direction)+"</td><td>"+escapeHTML(fmtPrice(x.price,x.symbol))+"</td><td>"+escapeHTML(fmtPrice(x.ema20,x.symbol))+"</td><td>"+escapeHTML(new Date(x.candleCloseTime).toLocaleString("fa-IR"))+"</td><td class='warn'>برخورد EMA20؛ بدون تأیید ورود</td></tr>").join("");
 }
+async function enableEMA20Notifications(){
+ if(typeof Notification==="undefined"){alert("اعلان مرورگر در این محیط پشتیبانی نمی‌شود؛ هشدارها داخل برنامه ثبت می‌شوند.");return;}
+ try{
+  const permission=await Notification.requestPermission();
+  $("enableEmaNotifications").textContent=permission==="granted"?"اعلان گوشی فعال است":"اعلان گوشی فعال نشد";
+ }catch(e){log("فعال‌سازی اعلان ناموفق بود: "+e.message);}
+}
 function updateEMA20TouchAlerts(scanResults){
  let added=0;
  for(const r of scanResults){
@@ -2620,6 +2628,9 @@ function updateEMA20TouchAlerts(scanResults){
   const alertItem={time:Date.now(),symbol:r.symbol,direction:r.consensusDirection,price:Number(touch.price),ema20:Number(touch.ema20),candleCloseTime:Number(touch.closeTime),candleTime:Number(touch.time)};
   ema20Alerts.history.unshift(alertItem);ema20Alerts.lastKeyBySymbol[r.symbol]=key;added++;
   log("هشدار برخورد EMA20: "+r.symbol+" | "+r.consensusDirection+" | قیمت "+fmtPrice(alertItem.price,r.symbol)+" | EMA20 "+fmtPrice(alertItem.ema20,r.symbol)+"؛ این هشدار سیگنال ورود نیست.");
+  if(typeof Notification!=="undefined"&&Notification.permission==="granted"){
+   try{new Notification("هشدار برخورد با EMA20",{body:r.symbol+" | "+r.consensusDirection+" | قیمت "+fmtPrice(alertItem.price,r.symbol)+" | این هشدار سیگنال ورود نیست"});}catch(e){}
+  }
  }
  ema20Alerts.history=ema20Alerts.history.slice(0,100);saveEMA20Alerts();renderEMA20Alerts();
  if(added)log(added+" هشدار جدید برخورد EMA20 ثبت شد.");
@@ -3484,6 +3495,7 @@ document.querySelectorAll("nav button").forEach(btn=>{
 });
 
 $("scanBtn").onclick=scanMarket;
+$("enableEmaNotifications").onclick=enableEMA20Notifications;
 $("customScanBtn").onclick=scanCustomSymbol;
 $("customSymbol").addEventListener("keydown",e=>{if(e.key==="Enter")scanCustomSymbol();});
 $("customChartTf").onchange=()=>{if(lastCustomAnalysis)loadChart(lastCustomAnalysis.symbol,$("customChartTf").value,lastCustomAnalysis,"customChart");};
