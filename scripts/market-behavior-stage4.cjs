@@ -37,7 +37,7 @@ async function candles(symbol){
  const end=Math.floor(Date.now()/1000),start=end-5*86400;
  const j=await get(API+"/kline/"+encodeURIComponent(symbol)+"?interval=Min15&start="+start+"&end="+end);
  const currentBucket=Math.floor(Date.now()/INTERVAL)*INTERVAL;
- return normalize(j).filter(x=>x.time<currentBucket).slice(-400);
+ return normalize(j).slice(-400);
 }
 const mean=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:0;
 const sd=a=>{const m=mean(a);return Math.sqrt(mean(a.map(x=>(x-m)**2)))};
@@ -93,12 +93,13 @@ function portfolioSnapshot(ledger){
 }
 async function main(){
  const ledger=readLedger(),runAt=new Date().toISOString(),data={},fail=[];
- for(const s of SYMBOLS){try{const c=await candles(s);if(c.length<220||Date.now()-c.at(-1).time>30*60*1000)throw Error("insufficient or stale closed candles");data[s]=c}catch(e){fail.push({symbol:s,error:String(e.message||e)});console.error("DATA",s,e.message)}}
+ const currentBucket=Math.floor(Date.now()/INTERVAL)*INTERVAL;
+ for(const s of SYMBOLS){try{const c=await candles(s),closed=c.filter(x=>x.time<currentBucket);if(closed.length<220||Date.now()-closed.at(-1).time>30*60*1000)throw Error("insufficient or stale closed candles");data[s]=c}catch(e){fail.push({symbol:s,error:String(e.message||e)});console.error("DATA",s,e.message)}}
  if(!data.BTC_USDT)throw Error("BTC benchmark unavailable; refusing to create signals.");
  const btc=data.BTC_USDT;
  updateOpen(ledger,data);
  const btcByTime=new Map();
- for(let i=210;i<btc.length;i++)btcByTime.set(btc[i].time,regime(btc,i));
+ for(let i=210;i<btc.length&&btc[i].time<currentBucket;i++)btcByTime.set(btc[i].time,regime(btc,i));
  let newSignals=0,skipped=0;
  for(const symbol of Object.keys(data)){
   const c=data[symbol],lastIndex=c.length-1,from=Math.max(210,lastIndex-3);
