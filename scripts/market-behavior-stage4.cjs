@@ -102,8 +102,8 @@ async function main(){
  for(let i=210;i<btc.length&&btc[i].time<currentBucket;i++)btcByTime.set(btc[i].time,regime(btc,i));
  let newSignals=0,skipped=0;
  for(const symbol of Object.keys(data)){
-  const c=data[symbol],closedCount=c.filter(x=>x.time<currentBucket).length,lastIndex=closedCount-1,from=Math.max(210,lastIndex-3);
-  for(let i=from;i<=lastIndex;i++){
+  const c=data[symbol],closedCount=c.filter(x=>x.time<currentBucket).length,lastIndex=closedCount-1;
+  for(let i=lastIndex;i<=lastIndex;i++){
    const bar=c[i],key=symbol+"|"+bar.time;
    if(bar.time<=(ledger.lastProcessed[symbol]||0))continue;
    const bRegime=btcByTime.get(bar.time)||"UNKNOWN";
