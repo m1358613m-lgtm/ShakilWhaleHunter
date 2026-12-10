@@ -270,7 +270,7 @@ main,.page,.panel{min-width:0;max-width:100%}
 
 <div class="panel" id="setupTrackerPanel">
 <h2>ردیاب هوشمند فرصت‌ها | Setup Tracker</h2>
-<div class="small" id="setupTrackerSummary">تغییر وضعیت نامزدها، فاصله تا سطح شکست ۶ کندل و علت خروج از فهرست؛ پولبک EMA20 فقط اطلاعاتی است.</div>
+<div class="small" id="setupTrackerSummary">تغییر وضعیت نامزدها، فاصله تا سطح شکست ۶ کندل و علت خروج از فهرست؛ EMA20 فقط برای هشدار برخورد پایش می‌شود و شرط ورود نیست.</div>
 <div class="tablewrap"><table class="tracker-table">
 <thead><tr><th>نماد</th><th>جهت</th><th>وضعیت تغییر</th><th>توافق</th><th>امتیاز نزدیکی</th><th>قدرت روند</th><th>فاصله تا سطح ماشه</th><th>وضعیت EMA20</th><th>شرط‌های باقی‌مانده</th></tr></thead>
 <tbody id="setupTrackerRows"><tr><td colspan="9">در انتظار اولین اسکن</td></tr></tbody>
@@ -279,6 +279,15 @@ main,.page,.panel{min-width:0;max-width:100%}
 <div class="tablewrap"><table class="tracker-table">
 <thead><tr><th>زمان</th><th>نماد</th><th>رویداد</th><th>توضیح</th></tr></thead>
 <tbody id="setupTrackerHistory"><tr><td colspan="4">هنوز تغییری ثبت نشده است.</td></tr></tbody>
+</table></div>
+</div>
+
+<div class="panel" id="ema20AlertPanel">
+<h2>هشدارهای برخورد با EMA20</h2>
+<div class="small" id="ema20AlertSummary">این هشدار فقط برخورد قیمت با EMA20 را گزارش می‌کند؛ به‌تنهایی سیگنال ورود نیست.</div>
+<div class="tablewrap"><table class="tracker-table">
+<thead><tr><th>زمان ثبت</th><th>نماد</th><th>جهت توافق</th><th>قیمت کندل</th><th>EMA20</th><th>زمان کندل ۵ دقیقه</th><th>وضعیت</th></tr></thead>
+<tbody id="ema20AlertRows"><tr><td colspan="7">در انتظار اسکن</td></tr></tbody>
 </table></div>
 </div>
 
@@ -531,7 +540,9 @@ let chartInstance=null,chartContainerId="chart";
 let trackedSignals=loadTrackedSignals();
 let engineRecords=loadEngineRecords();
 const SETUP_TRACKER_KEY="shakil_setup_tracker_v1";
+const EMA20_ALERT_KEY="shakil_ema20_touch_alerts_v1";
 let setupTracker=loadSetupTracker();
+let ema20Alerts=loadEMA20Alerts();
 
 const $=id=>document.getElementById(id);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -1224,34 +1235,33 @@ function entryConfirmation(direction,c5,trendAligned,strength,minStrength,scalpV
  const breakoutDistanceATR=Number.isFinite(breakoutDistance)?breakoutDistance/a:null;
  const priorWindowStart=prior[0]?.time??null,priorWindowEnd=prior.at(-1)?.time??null;
  const lastCandleTime=last.time,lastCandleCloseTime=last.time+TF.Min5.ms;
- const pullbackLookback=3,pullbackTouchToleranceATR=.10,maxPullbackReclaimDistanceATR=.60;
+ const EMA20_TOUCH_LOOKBACK=3;
  const emaDistanceATR=Math.abs(last.close-e20)/a;
- let pullbackTouchBarsAgo=null;
- for(let offset=0;offset<pullbackLookback;offset++){
+ let ema20TouchInfo=null;
+ for(let offset=0;offset<Math.min(EMA20_TOUCH_LOOKBACK,c5.length);offset++){
   const index=c5.length-1-offset,bar=c5[index],barEma=ema20Series[index];
   if(!Number.isFinite(barEma))continue;
-  const touched=direction==="LONG"
-   ?bar.low<=barEma+a*pullbackTouchToleranceATR
-   :direction==="SHORT"?bar.high>=barEma-a*pullbackTouchToleranceATR:false;
-  if(touched){pullbackTouchBarsAgo=offset;break;}
+  if(bar.low<=barEma&&bar.high>=barEma){
+   ema20TouchInfo={barsAgo:offset,time:bar.time,closeTime:bar.time+TF.Min5.ms,price:bar.close,ema20:barEma};
+   break;
+  }
  }
- let trigger=false,breakout=false,pullback=false,candleDirection="WAIT",aboveEma20=false,belowEma20=false;
+ const ema20Touch=!!ema20TouchInfo;
+ let trigger=false,breakout=false,candleDirection="WAIT",aboveEma20=false,belowEma20=false;
  if(direction==="LONG"){
   breakout=last.close>high;
   aboveEma20=last.close>e20;
-  pullback=pullbackTouchBarsAgo!==null&&aboveEma20&&emaDistanceATR<=maxPullbackReclaimDistanceATR&&last.close>last.open;
   candleDirection=last.close>last.open?"LONG":last.close<last.open?"SHORT":"WAIT";
-  trigger=breakout||pullback;
+  trigger=breakout;
  }else if(direction==="SHORT"){
   breakout=last.close<low;
   belowEma20=last.close<e20;
-  pullback=pullbackTouchBarsAgo!==null&&belowEma20&&emaDistanceATR<=maxPullbackReclaimDistanceATR&&last.close<last.open;
   candleDirection=last.close<last.open?"SHORT":last.close>last.open?"LONG":"WAIT";
-  trigger=breakout||pullback;
+  trigger=breakout;
  }
- const setupType=breakout?"BREAKOUT":pullback?"EMA20_PULLBACK":"NONE";
- const referenceLevel=pullback&&!breakout?e20:(direction==="LONG"?high:low);
- const requiredBodyATR=pullback&&!breakout ? .18 : .25;
+ const setupType=breakout?"BREAKOUT":"NONE";
+ const referenceLevel=direction==="LONG"?high:low;
+ const requiredBodyATR=.25;
  const limitEntry=direction==="LONG"?referenceLevel+a*.05:referenceLevel-a*.05;
  const entryZone={low:referenceLevel-a*.15,high:referenceLevel+a*.15};
  const marketValid=Number.isFinite(Number(marketPrice))&&Number(marketPrice)>0;
@@ -1259,16 +1269,16 @@ function entryConfirmation(direction,c5,trendAligned,strength,minStrength,scalpV
  const limitGapPct=marketValid?Math.abs(Number(marketPrice)-limitEntry)/Number(marketPrice)*100:null;
  const limitDistanceATR=marketValid?Math.abs(Number(marketPrice)-limitEntry)/a:Infinity;
  const limitReachable=limitSideValid&&limitDistanceATR<=1.5;
- const metrics={...baseMetrics,body,atr:a,ratio,ema20:e20,emaDistanceATR,pullbackLookbackCandles:pullbackLookback,pullbackTouchBarsAgo,pullbackTouchToleranceATR,maxPullbackReclaimDistanceATR,priorCandleCount:prior.length,priorWindowStart,priorWindowEnd,priorHigh:high,priorLow:low,breakoutReference,breakoutDistance,breakoutDistancePct,breakoutDistanceATR,lastCandleTime,lastCandleCloseTime,breakout,pullback,trigger,requiredBodyATR,setupType,referenceLevel,limitEntry,entryZone,limitGapPct,limitDistanceATR,limitReachable,candleOpen:last.open,candleClose:last.close,candleHigh:last.high,candleLow:last.low,candleDirection,aboveEma20,belowEma20,bodyPass:ratio>=requiredBodyATR,trendAligned,strength,minStrength,scalpDirection};
+ const metrics={...baseMetrics,body,atr:a,ratio,ema20:e20,emaDistanceATR,ema20Touch,ema20TouchInfo,ema20TouchLookbackCandles:EMA20_TOUCH_LOOKBACK,priorCandleCount:prior.length,priorWindowStart,priorWindowEnd,priorHigh:high,priorLow:low,breakoutReference,breakoutDistance,breakoutDistancePct,breakoutDistanceATR,lastCandleTime,lastCandleCloseTime,breakout,pullback:false,trigger,requiredBodyATR,setupType,referenceLevel,limitEntry,entryZone,limitGapPct,limitDistanceATR,limitReachable,candleOpen:last.open,candleClose:last.close,candleHigh:last.high,candleLow:last.low,candleDirection,aboveEma20,belowEma20,bodyPass:ratio>=requiredBodyATR,trendAligned,strength,minStrength,scalpDirection};
  if(!trendAligned)return {ok:false,reason:"روند چندتایم‌فریمی با جهت موردنظر هم‌راستا نیست",...metrics};
  if(strength<minStrength)return {ok:false,reason:"قدرت روند کمتر از حداقل اجباری "+minStrength+" است",...metrics};
  if(scalpDirection!=="OFF"&&scalpDirection!==direction)return {ok:false,reason:"Precision Scalper جهت "+direction+" را تأیید نکرده است؛ "+(scalpVote?.reason||"شرط‌های ورود کامل نیستند"),...metrics};
  if(ratio<requiredBodyATR)return {ok:false,reason:"بدنه کندل بسته‌شده کمتر از "+fmt(requiredBodyATR,2)+" ATR برای این نوع ستاپ است",...metrics};
- if(!trigger){const why=[];if(!breakout&&!pullback)why.push("نه شکست ۶ کندل و نه پولبک تأییدشده EMA20 تشکیل نشده است");return {ok:false,reason:"شرایط تشکیل ناحیه ورود کامل نیست: "+why.join("؛ "),...metrics};}
+ if(!trigger)return {ok:false,reason:"شکست معتبر سقف/کف ۶ کندل قبلی تشکیل نشده است",...metrics};
  if(!limitSideValid)return {ok:false,reason:"قیمت بازار از ناحیه Limit عبور کرده؛ ورود را تعقیب نکن. منتظر ساختار تازه بمان.",...metrics};
  if(!limitReachable)return {ok:false,reason:"قیمت Limit بیش از ۱٫۵ ATR از بازار فاصله دارد؛ سفارش فعلاً ارزش انتظار ندارد.",...metrics};
  if(!Number.isFinite(limitGapPct)||limitGapPct>LATE_ENTRY_LIMIT)return {ok:false,reason:"فاصله قیمت بازار تا ورود Limit برابر "+fmt(limitGapPct,3)+"٪ است؛ از سقف مجاز "+fmt(LATE_ENTRY_LIMIT,2)+"٪ بیشتر است. ورود تعقیب نشود.",...metrics};
- return {ok:true,reason:setupType==="EMA20_PULLBACK"?"پولبک EMA20 با کندل بازگشتی هم‌جهت و فاصله ورود مجاز تأیید شد":scalpDirection==="OFF"?"شکست معتبر با کندل بسته‌شده و فاصله ورود مجاز تأیید شد؛ SCALP خاموش است":"شکست معتبر با Precision Scalper تأیید شد",...metrics};
+ return {ok:true,reason:scalpDirection==="OFF"?"شکست معتبر ۶ کندل با کندل بسته‌شده و فاصله ورود مجاز تأیید شد؛ SCALP خاموش است":"شکست معتبر ۶ کندل با Precision Scalper تأیید شد",...metrics};
 }
 
 /* NET REWARD / RISK AFTER FEES */
@@ -1407,7 +1417,7 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   if(strength<requiredStrength)entryChecks.push("قدرت روند "+strength+" کمتر از حداقل "+requiredStrength+" است");
   if(scalpEnabled&&votes.SCALP.direction!==diagnosticDirection)entryChecks.push("رأی SCALP="+votes.SCALP.direction+"؛ جهت لازم "+diagnosticDirection+" است");
   if(Number.isFinite(confirm.ratio)&&confirm.ratio<(confirm.requiredBodyATR??.25))entryChecks.push("بدنه کندل کمتر از آستانه "+fmt(confirm.requiredBodyATR??.25,2)+" ATR است");
-  if(!confirm.trigger)entryChecks.push("نه شکست معتبر ۶ کندل و نه پولبک تأییدشده EMA20 تشکیل نشده است");
+  if(!confirm.trigger)entryChecks.push("شکست معتبر سقف/کف ۶ کندل قبلی تشکیل نشده است");
   if(confirm.trigger&&!confirm.limitSideValid)entryChecks.push("ماشه کندلی تشکیل شده، اما قیمت بازار از ناحیه Limit عبور کرده؛ ورود معتبر نیست و نباید تعقیب شود");
   else if(confirm.trigger&&!confirm.limitReachable)entryChecks.push("ماشه کندلی تشکیل شده، اما Limit بیش از ۱٫۵ ATR از بازار فاصله دارد؛ ورود معتبر نیست");
 
@@ -2463,6 +2473,7 @@ async function scanMarket(){
 
   renderNearSignals(results,"اسکن همین صفحه");
   updateSetupTracker(results);
+   updateEMA20TouchAlerts(results);
   lastScanAt=Date.now();
   updateLocalScheduleDisplay();
 
@@ -2536,7 +2547,7 @@ function buildNearSignalCandidates(source=results){
   const candleAligned=!confirm.candleDirection||confirm.candleDirection===direction;
   const setupMissing=!confirm.trigger||
    confirm.bodyPass===false||!candleAligned||
-   (confirm.diagnosticReasons||[]).some(x=>x.includes("نه شکست معتبر ۶ کندل و نه پولبک تأییدشده EMA20"));
+   (confirm.diagnosticReasons||[]).some(x=>x.includes("شکست معتبر سقف/کف ۶ کندل قبلی تشکیل نشده است"));
   const triggerScore=confirm.trigger?(confirm.limitReachable?30:0):0;
   let proximityScore=Math.min(100,familyScore+trendScore+strengthScore+triggerScore);
   if(setupMissing){
@@ -2550,7 +2561,7 @@ function buildNearSignalCandidates(source=results){
   if(missedLimit)proximityScore=Math.min(proximityScore,54);
   let stage="ضعیف؛ هنوز دور از تأیید";
   if(missedLimit)stage=limitReason.includes("عبور")?"ماشه از دست رفته؛ ورود را تعقیب نکن":"ماشه تشکیل شد؛ فاصله Limit زیاد است";
-  else if(setupMissing)stage=confirm.trigger?(!candleAligned?"شکست تشکیل شده؛ منتظر کندل تأییدی هم‌جهت":confirm.bodyPass===false?"شکست تشکیل شده؛ منتظر بدنه کندل قوی‌تر":"شکست تشکیل شده؛ منتظر تأیید نهایی"):"منتظر شکست ۶ کندل یا پولبک EMA20";
+  else if(setupMissing)stage=confirm.trigger?(!candleAligned?"شکست تشکیل شده؛ منتظر کندل تأییدی هم‌جهت":confirm.bodyPass===false?"شکست تشکیل شده؛ منتظر بدنه کندل قوی‌تر":"شکست تشکیل شده؛ منتظر تأیید نهایی"):"منتظر شکست معتبر ۶ کندل";
   else if(!trendAligned)stage="ضعیف؛ نیازمند تأیید روند";
   else if(strength<minStrength)stage="روند هم‌جهت؛ قدرت ناکافی";
   else if(proximityScore>=80&&confirm.ok&&confirm.limitReachable&&confirm.bodyPass)stage="بسیار نزدیک به ورود";
@@ -2578,6 +2589,40 @@ function buildNearSignalCandidates(source=results){
  }).filter(candidate=>!candidate.missedLimit&&
   (candidate.distanceToSetupATR==null||candidate.distanceToSetupATR<=1))
  .sort((a,b)=>b.proximityScore-a.proximityScore||b.strength-a.strength);
+}
+
+/* EMA20 TOUCH ALERTS — independent of entry confirmation */
+function loadEMA20Alerts(){
+ try{
+  const x=JSON.parse(localStorage.getItem(EMA20_ALERT_KEY)||"{}");
+  return {history:Array.isArray(x.history)?x.history.slice(0,100):[],lastKeyBySymbol:x.lastKeyBySymbol&&typeof x.lastKeyBySymbol==="object"?x.lastKeyBySymbol:{}};
+ }catch(e){return {history:[],lastKeyBySymbol:{}};}
+}
+function saveEMA20Alerts(){
+ try{localStorage.setItem(EMA20_ALERT_KEY,JSON.stringify(ema20Alerts));}
+ catch(e){log("ذخیره هشدارهای EMA20 ناموفق بود: "+e.message);}
+}
+function renderEMA20Alerts(){
+ const rows=$("ema20AlertRows"),summary=$("ema20AlertSummary");
+ if(!rows||!summary)return;
+ summary.textContent="هشدارهای ثبت‌شده: "+ema20Alerts.history.length+" | پایش برخورد در ۳ کندل بسته‌شده اخیر ۵ دقیقه‌ای | هشدار به‌تنهایی سیگنال ورود نیست.";
+ if(!ema20Alerts.history.length){rows.innerHTML='<tr><td colspan="7">هنوز برخورد واجد شرایطی ثبت نشده است.</td></tr>';return;}
+ rows.innerHTML=ema20Alerts.history.slice(0,30).map(x=>"<tr><td>"+escapeHTML(new Date(x.time).toLocaleString("fa-IR"))+"</td><td>"+escapeHTML(x.symbol)+"</td><td class='"+sideClass(x.direction)+"'>"+escapeHTML(x.direction)+"</td><td>"+escapeHTML(fmtPrice(x.price,x.symbol))+"</td><td>"+escapeHTML(fmtPrice(x.ema20,x.symbol))+"</td><td>"+escapeHTML(new Date(x.candleCloseTime).toLocaleString("fa-IR"))+"</td><td class='warn'>برخورد EMA20؛ بدون تأیید ورود</td></tr>").join("");
+}
+function updateEMA20TouchAlerts(scanResults){
+ let added=0;
+ for(const r of scanResults){
+  if(!r||r.error||r.conflict||r.activeFamilyCount!==3||r.familyCount<2||!["LONG","SHORT"].includes(r.consensusDirection))continue;
+  const touch=r.confirm?.ema20TouchInfo;
+  if(!touch)continue;
+  const key=String(touch.time);
+  if(ema20Alerts.lastKeyBySymbol[r.symbol]===key)continue;
+  const alertItem={time:Date.now(),symbol:r.symbol,direction:r.consensusDirection,price:Number(touch.price),ema20:Number(touch.ema20),candleCloseTime:Number(touch.closeTime),candleTime:Number(touch.time)};
+  ema20Alerts.history.unshift(alertItem);ema20Alerts.lastKeyBySymbol[r.symbol]=key;added++;
+  log("هشدار برخورد EMA20: "+r.symbol+" | "+r.consensusDirection+" | قیمت "+fmtPrice(alertItem.price,r.symbol)+" | EMA20 "+fmtPrice(alertItem.ema20,r.symbol)+"؛ این هشدار سیگنال ورود نیست.");
+ }
+ ema20Alerts.history=ema20Alerts.history.slice(0,100);saveEMA20Alerts();renderEMA20Alerts();
+ if(added)log(added+" هشدار جدید برخورد EMA20 ثبت شد.");
 }
 
 /* SETUP TRACKER v1 — browser-persistent opportunity lifecycle */
@@ -2667,7 +2712,7 @@ function renderSetupTracker(){
  else rows.innerHTML=active.map(x=>{
   const gap=Number.isFinite(x.levelGapPct)?x.levelGapPct.toFixed(3)+"% ("+(Number.isFinite(x.levelGapATR)?x.levelGapATR.toFixed(2)+" ATR":"—")+")":"—";
   const ema=(x.emaSide||"نامشخص")+(Number.isFinite(x.emaGapPct)?" | فاصله "+x.emaGapPct.toFixed(3)+"%":"")+
-   (x.breakout?" | شکست معتبر تشکیل شد":" | شکست معتبر هنوز نیست؛ پولبک EMA20 شرط ورود نیست");
+   (x.breakout?" | شکست ۶ کندل تشکیل شد":" | منتظر شکست ۶ کندل؛ برخورد EMA20 فقط هشدار جداگانه است");
   return "<tr><td>"+escapeHTML(x.symbol)+"</td><td class='"+sideClass(x.direction)+"'>"+escapeHTML(x.direction)+"</td><td>"+escapeHTML(x.change)+"</td><td>"+escapeHTML(x.agreement)+"</td><td>"+x.proximityScore+"/100</td><td>"+x.strength+"/100</td><td>"+escapeHTML(x.referenceType)+" | "+escapeHTML(gap)+"</td><td>"+escapeHTML(ema)+"</td><td class='reason'>"+escapeHTML(x.blockers)+"</td></tr>";
  }).join("");
  if(!setupTracker.history.length)history.innerHTML='<tr><td colspan="4">هنوز تغییری ثبت نشده است.</td></tr>';
@@ -2966,9 +3011,9 @@ function showDetails(r,targetId="detailOutput"){
   ${metric("EMA20 ماشه ۵ دقیقه",r.confirm.ema20)}
   ${metric("جهت کندل ۵ دقیقه",r.confirm.candleDirection||"—")}
   ${metric("شکست سقف/کف",r.confirm.breakout?"بله":"خیر")}
-  ${metric("پولبک EMA (اطلاعاتی؛ غیراجباری)",r.confirm.pullback?"مشاهده شد":"مشاهده نشد")}
+  ${metric("هشدار برخورد EMA20 (شرط ورود نیست)",r.confirm.ema20Touch?"برخورد در "+(r.confirm.ema20TouchInfo?.barsAgo??0)+" کندل قبل":"برخورد اخیر ثبت نشد")}
   ${metric("بدنه کافی",r.confirm.bodyPass?"بله":"خیر")}
-  ${metric("شکست معتبر با قیمت بسته‌شدن (رنگ کندل الزامی نیست)",r.confirm.trigger?"تأیید":"رد")}
+  ${metric("ماشه شکست ۶ کندل (تنها ماشه ورود)",r.confirm.trigger?"تأیید":"رد")}
   </div>
   <p class="small">تأیید الگوی کندلی به‌تنهایی مجوز ورود نیست؛ توافق خانواده‌ها، شرایط فنی کامل، اعتبار قیمت، فاصله ورود و نسبت سود به زیان نیز باید تأیید شوند.</p>`;
  }
@@ -3475,6 +3520,7 @@ log("SHAKIL WHALE HUNTER BALANCED EDITION آماده است.");
 renderTracker();
 renderEngineScorecard();
 renderSetupTracker();
+renderEMA20Alerts();
 loadRemoteScheduleStatus();
 setInterval(updateRemoteCountdown,1000);
 setInterval(loadRemoteScheduleStatus,60000);
