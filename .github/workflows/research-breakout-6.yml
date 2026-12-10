@@ -7,6 +7,8 @@ on:
       - "scripts/remote-scan.cjs"
       - ".github/workflows/research-breakout-6.yml"
   workflow_dispatch:
+  schedule:
+    - cron: "*/15 * * * *"
 permissions:
   contents: read
 jobs:
