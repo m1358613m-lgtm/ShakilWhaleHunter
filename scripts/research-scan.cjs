@@ -1,0 +1,314 @@
+"use strict";
+
+const http = require("node:http");
+const fs = require("node:fs");
+const path = require("node:path");
+const { chromium } = require("playwright");
+
+const PORT = 4173;
+const SYMBOLS = Math.max(5, Math.min(40, Number(process.env.SCAN_SYMBOLS) || 15));
+const RUN_ID = process.env.GITHUB_RUN_ID || String(Date.now());
+const REPORT_DIR = path.join(process.cwd(), "reports");
+const REPORT_PATH = path.join(REPORT_DIR, "research-run-" + RUN_ID + ".json");
+const PAGE_FILE = path.join(process.cwd(), "index.html");
+const HORIZONS_MIN = [15, 30, 60];
+const FEE_PER_SIDE_PCT = 0.06;
+
+function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
+function writeReport(report) {
+  fs.mkdirSync(REPORT_DIR, { recursive: true });
+  fs.writeFileSync(REPORT_PATH, JSON.stringify(report, null, 2) + "\n");
+}
+function numberFromText(value) {
+  const m = String(value || "").replace(/,/g, "").match(/-?\d+(?:\.\d+)?/);
+  return m ? Number(m[0]) : null;
+}
+function pctMove(from, to) {
+  if (!(Number(from) > 0) || !(Number(to) > 0)) return null;
+  return (Number(to) / Number(from) - 1) * 100;
+}
+function bucketReasons(rows) {
+  const buckets = {
+    body_atr: /بدنه|body|atr/i,
+    breakout: /شکست|breakout|سطح ماشه/i,
+    trend_timeframe: /روند|تایم.?فریم|هم.?راستایی|ema/i,
+    family_consensus: /خانواده|توافق|رأی|تعارض|تضاد/i,
+    entry_limit_gap: /ورود|limit|قیمت ورود|فاصله|انحراف/i,
+    risk_reward_fee: /ریسک|نسبت سود|کارمزد|rr|سود خالص/i,
+    data_quality: /داده|کندل|کهنه|خطا|atr معتبر/i
+  };
+  const counts = {};
+  for (const [key, regex] of Object.entries(buckets)) {
+    counts[key] = rows.filter(row => regex.test([
+      row.reason, row.entryConfirmation, row.decisionStages
+    ].join(" "))).length;
+  }
+  const exact = {};
+  for (const row of rows) {
+    const reason = [row.reason, row.entryConfirmation].filter(Boolean).join(" | ").trim() || "علت ثبت نشده";
+    exact[reason] = (exact[reason] || 0) + 1;
+  }
+  return {
+    categoryCounts: counts,
+    exactReasonCounts: Object.entries(exact)
+      .sort((a, b) => b[1] - a[1])
+      .map(([reason, count]) => ({ reason, count }))
+  };
+}
+
+(async () => {
+  if (!fs.existsSync(PAGE_FILE)) throw new Error("index.html در checkout شاخه تحقیقاتی پیدا نشد.");
+  const server = http.createServer((req, res) => {
+    const urlPath = new URL(req.url, "http://127.0.0.1").pathname;
+    if (urlPath !== "/" && urlPath !== "/index.html") {
+      res.writeHead(404); res.end("Not found"); return;
+    }
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+    fs.createReadStream(PAGE_FILE).pipe(res);
+  });
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(PORT, "127.0.0.1", resolve);
+  });
+
+  let browser;
+  const startedAt = new Date();
+  const report = {
+    schemaVersion: 1,
+    experiment: "entry-body-0.20ATR_breakout-6-candles",
+    sourceBranch: "research-entry-filters-020-6",
+    sourceCommit: process.env.GITHUB_SHA || null,
+    runId: RUN_ID,
+    runNumber: process.env.GITHUB_RUN_NUMBER || null,
+    startedAt: startedAt.toISOString(),
+    finishedAt: null,
+    scanSymbolsRequested: SYMBOLS,
+    scanStatus: "not_started",
+    status: "running",
+    configuration: {
+      bodyThresholdATR: 0.20,
+      breakoutPriorClosedCandles: 6,
+      minIndependentFamilies: 2,
+      minTrendStrength: 60,
+      maxEntryDeviationPct: 0.30,
+      feePerSidePct: FEE_PER_SIDE_PCT,
+      horizonsMinutes: HORIZONS_MIN
+    },
+    summary: {},
+    scanRows: [],
+    nearCandidates: [],
+    rejectionAnalysis: {},
+    marketSnapshots: [],
+    hypotheticalSignalPerformance: [],
+    limitations: [
+      "این آزمایش فقط تحلیل و ردیابی کاغذی است و سفارش واقعی ثبت نمی‌کند.",
+      "بازده فرضی بر اساس قیمت ورود پیشنهادی محاسبه می‌شود؛ پرشدن واقعی Limit تأیید نشده است.",
+      "بازده خالص فرضی فقط کارمزد رفت‌وبرگشت 0.12% را کم می‌کند؛ اسلیپیج و فاندینگ لحاظ نشده‌اند.",
+      "نمونه‌های 15/30/60 دقیقه‌ای قیمت لحظه‌ای در همان زمان‌اند، نه اثبات ترتیب برخورد SL/TP درون کندل."
+    ],
+    error: null
+  };
+
+  try {
+    browser = await chromium.launch({ headless: true });
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
+    page.setDefaultTimeout(45000);
+    await page.goto("http://127.0.0.1:" + PORT + "/", { waitUntil: "domcontentloaded", timeout: 30000 });
+
+    await page.waitForFunction(() => {
+      const t = document.querySelector("#connection")?.innerText || "";
+      return t.includes("متصل") || t.includes("برقرار") || t.includes("خطا");
+    }, undefined, { timeout: 90000 });
+    await page.waitForFunction(() => {
+      const b = document.querySelector("#testConnection");
+      return b && !b.disabled;
+    }, undefined, { timeout: 45000 });
+
+    await page.locator("#maxSymbols").fill(String(SYMBOLS));
+    await page.locator("#minFamilies").selectOption("2");
+    await page.locator("#minStrength").fill("60");
+    await page.locator("#scanInterval").fill("900");
+    await page.locator("#scanBtn").click();
+
+    await page.waitForFunction(() => {
+      const t = document.querySelector("#scanStatus")?.innerText || "";
+      return t.includes("پایان موفق") || t.includes("خطا:");
+    }, undefined, { timeout: 12 * 60 * 1000 });
+
+    const scanData = await page.evaluate(() => {
+      const txt = id => document.getElementById(id)?.innerText?.trim() || "";
+      const cells = selector => [...document.querySelectorAll(selector)].map(tr =>
+        [...tr.querySelectorAll("td")].map(td => td.innerText.trim())
+      ).filter(row => row.length);
+
+      const scanRows = cells("#results tr").map(c => ({
+        symbol: c[0] || "",
+        status: c[1] || "",
+        familyAgreement: c[2] || "",
+        familyVotes: c[3] || "",
+        marketPriceText: c[4] || "",
+        entryPriceText: c[5] || "",
+        stopText: c[6] || "",
+        tp1Text: c[7] || "",
+        tp2Text: c[8] || "",
+        tp3Text: c[9] || "",
+        trendStrength: c[10] || "",
+        reason: c[11] || "",
+        entryConfirmation: c[12] || "",
+        decisionStages: c[13] || ""
+      })).filter(r => r.symbol && !r.symbol.includes("داده‌ای برای نمایش"));
+
+      const nearCandidates = cells("#nearSignalRows tr").map(c => ({
+        symbol: c[0] || "",
+        direction: c[1] || "",
+        agreement: c[2] || "",
+        proximityScore: c[3] || "",
+        trendStrength: c[4] || "",
+        trendVote: c[5] || "",
+        scalpVote: c[6] || "",
+        stage: c[7] || "",
+        blockers: c[8] || ""
+      })).filter(r => r.symbol && !r.symbol.includes("در این اسکن"));
+
+      const errText = txt("scanErrors");
+      const errorDetails = errText && !errText.includes("خطای داده ثبت نشد")
+        ? errText.split("\n").filter(Boolean) : [];
+
+      const number = value => {
+        const m = String(value || "").replace(/,/g, "").match(/-?\d+(?:\.\d+)?/);
+        return m ? Number(m[0]) : null;
+      };
+      for (const row of scanRows) {
+        row.marketPrice = number(row.marketPriceText);
+        row.entryPrice = number(row.entryPriceText);
+        row.stop = number(row.stopText);
+        row.tp1 = number(row.tp1Text);
+        row.tp2 = number(row.tp2Text);
+        row.tp3 = number(row.tp3Text);
+        row.confirmedDirection = ["LONG", "SHORT"].includes(row.status) ? row.status : null;
+      }
+      const signals = scanRows.filter(r => r.confirmedDirection);
+      const rejected = scanRows.filter(r => !r.confirmedDirection);
+      return {
+        connectionStatus: txt("connection"),
+        scanStatus: txt("scanStatus"),
+        scanProgress: txt("scanProgress"),
+        requestedSymbols: Number(txt("maxSymbols")) || 0,
+        successfulSymbols: scanRows.length,
+        signalCount: signals.length,
+        waitCount: rejected.length,
+        errorCount: Number(txt("statErrors")) || errorDetails.length,
+        errorDetails: errorDetails.slice(0, 40),
+        scanRows,
+        nearCandidates,
+        rejectionRows: rejected,
+        signalRows: signals
+      };
+    });
+
+    Object.assign(report, scanData);
+    report.scanStatus = scanData.scanStatus;
+    report.status = scanData.scanStatus.includes("پایان موفق") ? "scan_success_tracking" : "scan_error";
+    report.rejectionAnalysis = bucketReasons(scanData.rejectionRows);
+    report.summary = {
+      requested: scanData.requestedSymbols,
+      analyzed: scanData.successfulSymbols,
+      dataErrors: scanData.errorCount,
+      confirmedSignals: scanData.signalCount,
+      waitingOrRejected: scanData.waitCount,
+      nearCandidates: scanData.nearCandidates.length,
+      signalRatePct: scanData.successfulSymbols
+        ? Number((scanData.signalCount / scanData.successfulSymbols * 100).toFixed(2)) : 0
+    };
+    report.scanCompletedAt = new Date().toISOString();
+    writeReport(report);
+
+    const tracked = new Map();
+    for (const r of [...scanData.signalRows, ...scanData.nearCandidates]) {
+      if (r.symbol && !tracked.has(r.symbol)) tracked.set(r.symbol, r);
+    }
+    const symbols = [...tracked.keys()].slice(0, 30);
+
+    for (const horizon of HORIZONS_MIN) {
+      const target = startedAt.getTime() + horizon * 60 * 1000;
+      const waitMs = target - Date.now();
+      if (waitMs > 0) await sleep(waitMs);
+
+      let prices = {};
+      let priceError = null;
+      try {
+        prices = await page.evaluate(async symbolsToRead => {
+          const raw = await api(API_BASE + "/ticker");
+          const list = parseArray(raw);
+          const map = {};
+          for (const s of symbolsToRead) {
+            const t = list.find(x => (x.symbol || x.contractCode) === s);
+            const p = Number(t?.lastPrice ?? t?.last ?? t?.price);
+            map[s] = Number.isFinite(p) && p > 0 ? p : null;
+          }
+          return map;
+        }, symbols);
+      } catch (e) {
+        priceError = String(e?.message || e);
+      }
+
+      const sample = {
+        horizonMinutes: horizon,
+        sampledAt: new Date().toISOString(),
+        prices,
+        priceError,
+        marketMoves: [],
+        hypotheticalSignalPerformance: []
+      };
+
+      for (const r of scanData.nearCandidates) {
+        const current = prices[r.symbol];
+        const baseline = numberFromText(r.marketPriceText);
+        sample.marketMoves.push({
+          symbol: r.symbol,
+          direction: r.direction,
+          baselinePrice: baseline,
+          currentPrice: current ?? null,
+          priceMovePct: pctMove(baseline, current)
+        });
+      }
+      for (const r of scanData.signalRows) {
+        const current = prices[r.symbol];
+        const entry = r.entryPrice;
+        const gross = entry && current
+          ? ((r.confirmedDirection === "LONG" ? 1 : -1) * (current / entry - 1) * 100)
+          : null;
+        sample.hypotheticalSignalPerformance.push({
+          symbol: r.symbol,
+          direction: r.confirmedDirection,
+          proposedEntry: entry,
+          currentPrice: current ?? null,
+          grossReturnPct: gross === null ? null : Number(gross.toFixed(4)),
+          netReturnPctAfterFees: gross === null ? null : Number((gross - 2 * FEE_PER_SIDE_PCT).toFixed(4)),
+          fillStatus: "UNVERIFIED_NOT_AN_EXECUTED_ORDER"
+        });
+      }
+      report.marketSnapshots.push(sample);
+      report.hypotheticalSignalPerformance = sample.hypotheticalSignalPerformance;
+      report.status = report.scanStatus.includes("پایان موفق") ? "scan_success_tracking" : "scan_error";
+      writeReport(report);
+    }
+
+    report.status = report.scanStatus.includes("پایان موفق") ? "completed" : "scan_error";
+  } catch (error) {
+    report.error = String(error?.stack || error);
+    report.status = "error";
+  } finally {
+    report.finishedAt = new Date().toISOString();
+    writeReport(report);
+    if (browser) await browser.close().catch(() => {});
+    await new Promise(resolve => server.close(resolve));
+  }
+
+  console.log("Research report written: " + REPORT_PATH);
+  console.log(JSON.stringify(report.summary || {}, null, 2));
+  if (report.error) {
+    console.error(report.error);
+    process.exitCode = 1;
+  }
+})();
