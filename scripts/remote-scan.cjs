@@ -147,6 +147,34 @@ function nextScheduledSlot(date = new Date()) {
     });
 
     Object.assign(report, data);
+    const variants = ["four", "five", "six"];
+    report.breakoutABCSummary = Object.fromEntries(variants.map(key => {
+      const records = (data.breakoutComparison || []).filter(row => row && row[key]);
+      const count = predicate => records.filter(row => predicate(row[key])).length;
+      const reasons = {};
+      for (const row of records) {
+        const reason = String(row[key].reason || "بدون دلیل ثبت‌شده");
+        reasons[reason] = (reasons[reason] || 0) + 1;
+      }
+      return [key, {
+        evaluated: records.length,
+        breakout: count(v => v.breakout === true),
+        bodyPass: count(v => v.bodyPass === true),
+        accepted: count(v => v.status === "LONG" || v.status === "SHORT"),
+        rejectedOrWait: count(v => v.status !== "LONG" && v.status !== "SHORT"),
+        reasons
+      }];
+    }));
+    report.breakoutABCCheck = {
+      comparisonRecords: (data.breakoutComparison || []).length,
+      sameClosedCandleAcrossVariants: (data.breakoutComparison || []).every(row =>
+        row?.four?.candleTime && row.four.candleTime === row.five?.candleTime &&
+        row.four.candleTime === row.six?.candleTime
+      ),
+      allThreeVariantsPresent: (data.breakoutComparison || []).every(row =>
+        !!row?.four && !!row?.five && !!row?.six
+      )
+    };
     report.scannedAt = new Date().toISOString();
     report.status = data.scanStatus.includes("پایان موفق") ? "success" : "error";
   } catch (error) {
