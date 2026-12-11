@@ -1529,53 +1529,63 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   }
  }
 
- // Parallel historical A/B diagnostic: same closed 5m candles, same votes and filters.
- // The live signal remains the six-candle result; four-candle output is research-only.
- let confirm4=entryConfirmation(
-  diagnosticDirection,c5,diagnosticTrendAligned,strength,
-  requiredStrength,votes.SCALP,price,4
- );
- let status4="WAIT",reason4="",levels4={entry:null,sl:null,tp1:null,tp2:null,tp3:null},rewardRisk4=null;
- if(conflict) reason4="CONFLICT: رأی خانواده‌ها متعارض است.";
- else if(!allFamiliesActive||!consensusReady) reason4="توافق لازم خانواده‌ها برقرار نیست.";
- else if(!trendAligned||strength<requiredStrength) reason4="فیلتر روند/قدرت روند برقرار نیست.";
- else if(!confirm4.ok) reason4=confirm4.reason;
- else if(!marketPriceValid||!Number.isFinite(confirm4.limitEntry)||confirm4.limitEntry<=0) reason4="قیمت بازار یا Limit چهارکندلی معتبر نیست.";
- else{
-  const e4=confirm4.limitEntry;
-  const sd4=Math.max(i15.atr*1.5,e4*.002);
-  const sl4=direction==="LONG"?e4-sd4:e4+sd4;
-  const r4=Math.abs(e4-sl4);
-  const t14=direction==="LONG"?e4+r4:e4-r4;
-  const t24=direction==="LONG"?e4+2*r4:e4-2*r4;
-  const t34=direction==="LONG"?e4+3*r4:e4-3*r4;
-  levels4={entry:e4,sl:sl4,tp1:t14,tp2:t24,tp3:t34};
-  rewardRisk4=calculateNetRewardRisk(direction,e4,sl4,t14,t24);
-  if(!rewardRisk4.tp1NetPositive) reason4="سود خالص TP1 پس از کارمزد مثبت نیست.";
-  else if(rewardRisk4.netRRTP2<MIN_NET_RR_TP2) reason4="نسبت سود به زیان خالص TP2 کمتر از حداقل "+MIN_NET_RR_TP2+" است.";
-  else {status4=direction;reason4="تمام فیلترهای مشترک و شکست چهارکندلی تأیید شدند.";}
+  // Parallel A/B/C research: evaluate 4, 5 and 6 closed-candle windows
+ // against the exact same fetched candles, family votes and remaining filters.
+ function evaluateBreakoutVariant(lookback){
+  const cv=entryConfirmation(
+   diagnosticDirection,c5,diagnosticTrendAligned,strength,
+   requiredStrength,votes.SCALP,price,lookback
+  );
+  let sv="WAIT",rv="",lv={entry:null,sl:null,tp1:null,tp2:null,tp3:null},rr=null;
+  if(conflict) rv="CONFLICT: رأی خانواده‌ها متعارض است.";
+  else if(!allFamiliesActive||!consensusReady) rv="توافق لازم خانواده‌ها برقرار نیست.";
+  else if(!trendAligned||strength<requiredStrength) rv="فیلتر روند/قدرت روند برقرار نیست.";
+  else if(!cv.ok) rv=cv.reason;
+  else if(!marketPriceValid||!Number.isFinite(cv.limitEntry)||cv.limitEntry<=0) rv="قیمت بازار یا Limit معتبر نیست.";
+  else{
+   const en=cv.limitEntry;
+   const sd=Math.max(i15.atr*1.5,en*.002);
+   const sl=direction==="LONG"?en-sd:en+sd;
+   const risk=Math.abs(en-sl);
+   const t1=direction==="LONG"?en+risk:en-risk;
+   const t2=direction==="LONG"?en+2*risk:en-2*risk;
+   const t3=direction==="LONG"?en+3*risk:en-3*risk;
+   lv={entry:en,sl,tp1:t1,tp2:t2,tp3:t3};
+   rr=calculateNetRewardRisk(direction,en,sl,t1,t2);
+   if(!rr.tp1NetPositive) rv="سود خالص TP1 پس از کارمزد مثبت نیست.";
+   else if(rr.netRRTP2<MIN_NET_RR_TP2) rv="نسبت سود به زیان خالص TP2 کمتر از حداقل "+MIN_NET_RR_TP2+" است.";
+   else {sv=direction;rv="تمام فیلترهای مشترک و شکست "+lookback+" کندلی تأیید شدند.";}
+  }
+  return {
+   status:sv,reason:rv,breakout:!!cv.breakout,trigger:!!cv.trigger,
+   priorCandleCount:cv.priorCandleCount,priorHigh:cv.priorHigh,
+   priorLow:cv.priorLow,reference:cv.breakoutReference,
+   candleTime:cv.lastCandleTime,closeTime:cv.lastCandleCloseTime,
+   bodyAtr:cv.ratio,bodyPass:cv.bodyPass,limitEntry:cv.limitEntry,
+   limitGapPct:cv.limitGapPct,netRRTP2:rr?.netRRTP2??null,
+   entry:lv.entry,sl:lv.sl,tp1:lv.tp1,tp2:lv.tp2,tp3:lv.tp3
+  };
  }
+ const variant4=evaluateBreakoutVariant(4);
+ const variant5=evaluateBreakoutVariant(5);
+ const variant6={
+  status,reason,breakout:!!confirm.breakout,trigger:!!confirm.trigger,
+  priorCandleCount:confirm.priorCandleCount,priorHigh:confirm.priorHigh,
+  priorLow:confirm.priorLow,reference:confirm.breakoutReference,
+  candleTime:confirm.lastCandleTime,closeTime:confirm.lastCandleCloseTime,
+  bodyAtr:confirm.ratio,bodyPass:confirm.bodyPass,limitEntry:confirm.limitEntry,
+  limitGapPct:confirm.limitGapPct,netRRTP2:rewardRisk?.netRRTP2??null,
+  entry:levels.entry,sl:levels.sl,tp1:levels.tp1,tp2:levels.tp2,tp3:levels.tp3
+ };
  const abRecord={
   symbol,direction:diagnosticDirection,marketPrice:price,
   scannedAt:new Date().toISOString(),
   consensusReady,conflict,familyCount,requiredFamilies,activeFamilyCount,
   trendAligned,strength,requiredStrength,
-  six:{status,reason,breakout:!!confirm.breakout,trigger:!!confirm.trigger,
-   priorCandleCount:confirm.priorCandleCount,priorHigh:confirm.priorHigh,
-   priorLow:confirm.priorLow,reference:confirm.breakoutReference,
-   candleTime:confirm.lastCandleTime,closeTime:confirm.lastCandleCloseTime,
-   bodyAtr:confirm.ratio,bodyPass:confirm.bodyPass,limitEntry:confirm.limitEntry,
-   limitGapPct:confirm.limitGapPct,netRRTP2:rewardRisk?.netRRTP2??null},
-  four:{status:status4,reason:reason4,breakout:!!confirm4.breakout,trigger:!!confirm4.trigger,
-   priorCandleCount:confirm4.priorCandleCount,priorHigh:confirm4.priorHigh,
-   priorLow:confirm4.priorLow,reference:confirm4.breakoutReference,
-   candleTime:confirm4.lastCandleTime,closeTime:confirm4.lastCandleCloseTime,
-   bodyAtr:confirm4.ratio,bodyPass:confirm4.bodyPass,limitEntry:confirm4.limitEntry,
-   limitGapPct:confirm4.limitGapPct,netRRTP2:rewardRisk4?.netRRTP2??null,
-   entry:levels4.entry,sl:levels4.sl,tp1:levels4.tp1,tp2:levels4.tp2,tp3:levels4.tp3}
+  four:variant4,five:variant5,six:variant6
  };
- if(!Array.isArray(window.__WH_BREAKOUT_AB))window.__WH_BREAKOUT_AB=[];
- window.__WH_BREAKOUT_AB.push(abRecord);
+ if(!Array.isArray(window.__WH_BREAKOUT_456))window.__WH_BREAKOUT_456=[];
+ window.__WH_BREAKOUT_456.push(abRecord);
 
  const entryStrength=entryStrengthScore(votes.SCALP,confirm);
 
