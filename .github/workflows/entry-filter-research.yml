@@ -29,7 +29,7 @@ jobs:
         with:
           ref: research-entry-filters-020-6
           path: research
-          token: \${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Set up Node
         uses: actions/setup-node@v7
@@ -45,18 +45,18 @@ jobs:
       - name: Run isolated scan and 15/30/60 minute tracking
         working-directory: research
         env:
-          SCAN_SYMBOLS: \${{ inputs.scan_symbols }}
-          GITHUB_RUN_ID: \${{ github.run_id }}
-          GITHUB_RUN_NUMBER: \${{ github.run_number }}
-          GITHUB_SHA: \${{ github.sha }}
+          SCAN_SYMBOLS: ${{ inputs.scan_symbols }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+          GITHUB_SHA: ${{ github.sha }}
         run: node scripts/research-scan.cjs
 
       - name: Upload complete research report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: entry-filter-research-\${{ github.run_id }}
-          path: research/reports/research-run-\${{ github.run_id }}.json
+          name: entry-filter-research-${{ github.run_id }}
+          path: research/reports/research-run-${{ github.run_id }}.json
           if-no-files-found: warn
           retention-days: 30
 
@@ -64,15 +64,15 @@ jobs:
         if: always()
         working-directory: research
         env:
-          RUN_ID: \${{ github.run_id }}
+          RUN_ID: ${{ github.run_id }}
         run: |
-          REPORT="reports/research-run-\${RUN_ID}.json"
+          REPORT="reports/research-run-${RUN_ID}.json"
           if [ -f "$REPORT" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add "$REPORT"
             if ! git diff --cached --quiet; then
-              git commit -m "Research scan report \${RUN_ID}"
+              git commit -m "Research scan report ${RUN_ID}"
               git push origin HEAD:research-entry-filters-020-6
             fi
           else
