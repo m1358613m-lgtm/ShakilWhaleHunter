@@ -1173,6 +1173,33 @@ function familyVote(name,engineVotes,enabled){
  };
 }
 
+/* AUDITABLE VOTE METRICS — SCALP is entry-only and excluded from consensus */
+function calculateVoteMetrics(votes,families,enabled,direction,familyCount,activeFamilyCount,conflict){
+ const primaryIds=["WHALE","FLOW","LIQ","SMC","TREND"];
+ const activeIds=primaryIds.filter(id=>enabled.includes(id));
+ const directional=activeIds.map(id=>({id,direction:votes[id]?.direction||"WAIT"}))
+  .filter(x=>x.direction==="LONG"||x.direction==="SHORT");
+ const longCount=directional.filter(x=>x.direction==="LONG").length;
+ const shortCount=directional.filter(x=>x.direction==="SHORT").length;
+ const alignedCount=direction==="LONG"?longCount:direction==="SHORT"?shortCount:0;
+ const opposingCount=direction==="LONG"?shortCount:direction==="SHORT"?longCount:0;
+ const waitCount=activeIds.length-directional.length;
+ const familyStates=EVIDENCE_FAMILIES.map(name=>families[name]?.direction||"OFF");
+ const familyConflict=familyStates.includes("CONFLICT")||(longCount>0&&shortCount>0);
+ const safeAgreement=!conflict&&!familyConflict&&["LONG","SHORT"].includes(direction);
+ return {
+  direction,
+  familyAgreementPct:Math.round(familyCount/3*100),
+  familyCoveragePct:Math.round(activeFamilyCount/3*100),
+  motorAgreementPct:safeAgreement&&directional.length?Math.round(alignedCount/directional.length*100):0,
+  motorCoveragePct:activeIds.length?Math.round(directional.length/activeIds.length*100):0,
+  activePrimaryEngines:activeIds.length,directionalEngineCount:directional.length,
+  alignedEngineCount:alignedCount,opposingEngineCount:opposingCount,waitEngineCount:waitCount,
+  longEngineCount:longCount,shortEngineCount:shortCount,
+  conflict:!!conflict||familyConflict,scalpExcluded:true
+ };
+}
+
 /* TREND STRENGTH */
 function trendStrengthScore(trend,indicators,direction){
  if(!direction||direction==="WAIT")return 0;
@@ -1368,6 +1395,7 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   votes.TREND.direction===direction;
 
  const allFamiliesActive=activeFamilyCount===3;
+ const voteMetrics=calculateVoteMetrics(votes,families,enabled,direction,familyCount,activeFamilyCount,conflict);
 
  const consensusReady=!conflict&&
   direction!=="WAIT"&&
@@ -1581,7 +1609,7 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   symbol,direction:diagnosticDirection,marketPrice:price,
   scannedAt:new Date().toISOString(),
   consensusReady,conflict,familyCount,requiredFamilies,activeFamilyCount,
-  trendAligned,strength,requiredStrength,
+  voteMetrics,trendAligned,strength,requiredStrength,
   four:variant4,five:variant5,six:variant6
  };
  if(!Array.isArray(window.__WH_BREAKOUT_456))window.__WH_BREAKOUT_456=[];
@@ -1602,6 +1630,7 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   entrySetupType:confirm.setupType,
   families,
   votes,
+  voteMetrics,
   conflict,
   familyCount,
   requiredFamilies,
@@ -2860,9 +2889,12 @@ function renderResults(){
 
   const l=r.levels;
 
+  const vm=r.voteMetrics||{};
   const agreement=
-   r.familyCount+" خانواده هم‌جهت از ۳ خانواده مستقل | فعال: "+
-   r.activeFamilyCount+"/3 | حداقل لازم: "+r.requiredFamilies;
+   r.familyCount+"/3 خانواده ("+(vm.familyAgreementPct??Math.round(r.familyCount/3*100))+"٪)"+
+   " | موتورهای هم‌جهت: "+(vm.alignedEngineCount??"—")+"/"+(vm.directionalEngineCount??"—")+
+   " ("+(vm.motorAgreementPct??0)+"٪) | پوشش موتور: "+(vm.motorCoveragePct??0)+"٪"+
+   " | حداقل خانواده: "+r.requiredFamilies;
 
   return `<tr>
   <td>${escapeHTML(r.symbol)}</td>
@@ -2961,7 +2993,8 @@ function renderCustomAnalysis(r){
   ["Hour4","۴ ساعته"],["Min60","۱ ساعته"],["Min15","۱۵ دقیقه"],["Min5","۵ دقیقه"]
  ];
  let html='<div class="panel"><h2>خلاصه تحلیل '+escapeHTML(r.symbol)+'</h2>';
- html+='<div class="stats"><div class="stat"><strong class="'+sideClass(r.status)+'">'+escapeHTML(r.status)+'</strong><span>تصمیم نهایی</span></div><div class="stat"><strong>'+r.familyCount+'/3</strong><span>خانواده هم‌جهت</span></div><div class="stat"><strong>'+r.strength+'/100</strong><span>قدرت روند کلی</span></div><div class="stat"><strong>'+escapeHTML(fmtPrice(r.signalPrice,r.symbol))+'</strong><span>قیمت بازار</span></div></div>';
+ const vm=r.voteMetrics||{};
+ html+='<div class="stats"><div class="stat"><strong class="'+sideClass(r.status)+'">'+escapeHTML(r.status)+'</strong><span>تصمیم نهایی</span></div><div class="stat"><strong>'+(vm.familyAgreementPct??Math.round(r.familyCount/3*100))+'٪</strong><span>توافق خانواده‌ها ('+r.familyCount+'/3)</span></div><div class="stat"><strong>'+(vm.motorAgreementPct??0)+'٪</strong><span>توافق موتورهای جهت‌دار ('+(vm.alignedEngineCount??0)+'/'+(vm.directionalEngineCount??0)+')</span></div><div class="stat"><strong>'+(vm.motorCoveragePct??0)+'٪</strong><span>پوشش موتورهای فعال</span></div><div class="stat"><strong>'+r.strength+'/100</strong><span>قدرت روند کلی</span></div><div class="stat"><strong>'+escapeHTML(fmtPrice(r.signalPrice,r.symbol))+'</strong><span>قیمت بازار</span></div></div>';
  html+='<h3>قدرت روند در تایم‌فریم‌ها</h3><div class="custom-trend-grid">';
  for(const [tf,label] of timeframes){
   const z=timeframeTrendStrength(r.candles[tf]);
@@ -2973,7 +3006,7 @@ function renderCustomAnalysis(r){
   const v=r.votes[id]||{direction:"OFF",reason:"نتیجه در دسترس نیست",score:0};
   html+='<div class="custom-engine"><b>'+escapeHTML(ENGINE_NAMES[id])+'</b><div class="'+sideClass(v.direction)+'">'+escapeHTML(v.direction)+(v.direction==="OFF"?"":" · "+fmt(v.score||0,0)+"/100")+'</div><p class="small">'+escapeHTML(v.reason||"—")+'</p></div>';
  }
- html+='</div><h3>جمع‌بندی تصمیم</h3><p>'+escapeHTML(r.reason)+'</p></div>';
+ html+='</div><h3>جمع‌بندی رأی</h3><p class="small">توافق خانواده‌ها: '+(vm.familyAgreementPct??0)+'٪ | توافق موتورهای جهت‌دار: '+(vm.motorAgreementPct??0)+'٪ | پوشش موتورهای فعال: '+(vm.motorCoveragePct??0)+'٪ | رأی‌های WAIT مخالف محسوب نمی‌شوند؛ SCALP در رأی مستقل وارد نشده است.</p><h3>جمع‌بندی تصمیم</h3><p>'+escapeHTML(r.reason)+'</p></div>';
  $("customAnalysisOutput").innerHTML=html;
  showDetails(r,"customDeepDetails");
 }
@@ -3025,7 +3058,10 @@ function showDetails(r,targetId="detailOutput"){
  html+=`<div class="cardrow"><b>قدرت روند</b><span>${r.consensusDirection==="WAIT"?"قابل محاسبه نیست؛ جهت توافق‌شده وجود ندارد":r.strength+"/100"} | حداقل لازم: ${r.requiredStrength||MIN_TREND_STRENGTH}</span></div>`;
  html+=`<div class="cardrow"><b>قدرت ورود</b><span>${r.entryStrength}/100</span></div>`;
 
- html+=`<div class="cardrow"><b>توافق خانواده‌های مستقل</b><span>${r.familyCount} خانواده هم‌جهت از ۳ خانواده مستقل | فعال: ${r.activeFamilyCount}/3 | حداقل لازم: ${r.requiredFamilies}</span></div>`;
+ const vm=r.voteMetrics||{};
+ html+=`<div class="cardrow"><b>توافق خانواده‌های مستقل</b><span>${r.familyCount}/3 خانواده | ${vm.familyAgreementPct??Math.round(r.familyCount/3*100)}٪ | پوشش خانواده‌ها: ${vm.familyCoveragePct??Math.round(r.activeFamilyCount/3*100)}٪ | حداقل لازم: ${r.requiredFamilies}</span></div>`;
+ html+=`<div class="cardrow"><b>توافق موتورهای جهت‌دار</b><span>${vm.alignedEngineCount??"—"} از ${vm.directionalEngineCount??"—"} موتور هم‌جهت | ${vm.motorAgreementPct??0}٪ | پوشش موتورهای فعال: ${vm.motorCoveragePct??0}٪</span></div>`;
+ html+=`<div class="cardrow"><b>تفکیک رأی موتورها</b><span>LONG: ${vm.longEngineCount??"—"} | SHORT: ${vm.shortEngineCount??"—"} | WAIT: ${vm.waitEngineCount??"—"} | مخالف جهت غالب: ${vm.opposingEngineCount??"—"} | تعارض: ${vm.conflict?"بله":"خیر"} | SCALP: فقط تأیید ورود</span></div>`;
 
  html+=`<div class="cardrow"><b>تصمیم نهایی</b><span>${escapeHTML(r.reason)}</span></div>`;
 
