@@ -261,9 +261,10 @@ function bucketReasons(rows) {
         hypotheticalSignalPerformance: []
       };
 
+      const marketBySymbol = new Map(scanData.scanRows.map(row => [row.symbol, row.marketPrice]));
       for (const r of scanData.nearCandidates) {
         const current = prices[r.symbol];
-        const baseline = numberFromText(r.marketPriceText);
+        const baseline = marketBySymbol.get(r.symbol) ?? null;
         sample.marketMoves.push({
           symbol: r.symbol,
           direction: r.direction,
