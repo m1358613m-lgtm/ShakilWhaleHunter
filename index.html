@@ -1616,6 +1616,13 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
  window.__WH_BREAKOUT_456.push(abRecord);
 
  const entryStrength=entryStrengthScore(votes.SCALP,confirm);
+ if(!Array.isArray(window.__WH_VOTE_AUDIT))window.__WH_VOTE_AUDIT=[];
+ window.__WH_VOTE_AUDIT.push({
+  symbol,status,consensusDirection:direction,familyCount,requiredFamilies,activeFamilyCount,
+  voteMetrics,votes,families,trendAligned,strength,requiredStrength,reason,
+  entry:{entry:levels.entry,sl:levels.sl,tp1:levels.tp1,tp2:levels.tp2,tp3:levels.tp3},
+  candleCloseTime:confirm.lastCandleCloseTime||null
+ });
 
  return {
   symbol,status,
