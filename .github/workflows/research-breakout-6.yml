@@ -1,4 +1,4 @@
-name: Research breakout 6-candle live scan
+name: Research breakout 4-5-6 candle A-B-C live scan
 on:
   push:
     branches: [research-breakout-6]
@@ -36,7 +36,7 @@ jobs:
           done
           cat /tmp/research-http.log
           exit 1
-      - name: Scan 15 live USDT futures symbols using experimental six-candle logic
+      - name: Scan 15 live USDT futures symbols and compare 4, 5 and 6 candle breakouts on identical candles
         run: node scripts/remote-scan.cjs
         env:
           PAGES_URL: http://127.0.0.1:8000/
