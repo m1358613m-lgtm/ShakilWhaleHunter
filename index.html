@@ -1187,9 +1187,13 @@ function calculateVoteMetrics(votes,families,enabled,direction,familyCount,activ
  const familyStates=EVIDENCE_FAMILIES.map(name=>families[name]?.direction||"OFF");
  const familyConflict=familyStates.includes("CONFLICT")||(longCount>0&&shortCount>0);
  const safeAgreement=!conflict&&!familyConflict&&["LONG","SHORT"].includes(direction);
+ const longFamilies=familyStates.filter(x=>x==="LONG").length;
+ const shortFamilies=familyStates.filter(x=>x==="SHORT").length;
+ const waitFamilies=familyStates.filter(x=>x==="WAIT").length;
  return {
   direction,
-  familyAgreementPct:Math.round(familyCount/3*100),
+  familyAgreementPct:safeAgreement?Math.round(familyCount/3*100):0,
+  longFamilyCount:longFamilies,shortFamilyCount:shortFamilies,waitFamilyCount:waitFamilies,
   familyCoveragePct:Math.round(activeFamilyCount/3*100),
   motorAgreementPct:safeAgreement&&directional.length?Math.round(alignedCount/directional.length*100):0,
   motorCoveragePct:activeIds.length?Math.round(directional.length/activeIds.length*100):0,
