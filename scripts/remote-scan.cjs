@@ -72,7 +72,7 @@ function nextScheduledSlot(date = new Date()) {
     await page.locator("#minFamilies").selectOption("2");
     await page.locator("#scanInterval").fill("900");
 
-    await page.evaluate(() => { window.__WH_BREAKOUT_456 = []; });
+    await page.evaluate(() => { window.__WH_BREAKOUT_456 = []; window.__WH_VOTE_AUDIT = []; });
     await page.locator("#scanBtn").click();
     await page.waitForFunction(() => {
       const t = document.querySelector("#scanStatus")?.innerText || "";
@@ -125,6 +125,7 @@ function nextScheduledSlot(date = new Date()) {
         };
       }).filter(Boolean);
       const breakoutComparison = Array.isArray(window.__WH_BREAKOUT_456) ? window.__WH_BREAKOUT_456 : [];
+      const voteAudit = Array.isArray(window.__WH_VOTE_AUDIT) ? window.__WH_VOTE_AUDIT : [];
       const errorText = text("scanErrors");
       const errors = errorText && !errorText.includes("خطای داده ثبت نشد")
         ? errorText.split("\n").filter(Boolean) : [];
@@ -140,6 +141,8 @@ function nextScheduledSlot(date = new Date()) {
         nearCandidates: nearCandidates.slice(0, 100),
         breakoutComparisonCount: breakoutComparison.length,
         breakoutComparison: breakoutComparison.slice(0, 100),
+        voteAuditCount: voteAudit.length,
+        voteAudit: voteAudit.slice(0, 100),
         ema20TouchAlertCount: ema20TouchAlerts.length,
         ema20TouchAlerts: ema20TouchAlerts.slice(0, 100),
         rows: rows.slice(0, 100).map(r => r.slice(0, 13))
