@@ -1244,7 +1244,7 @@ function entryStrengthScore(scalp,confirm){
  if(confirm&&confirm.ok)score+=25;
 
  if(confirm&&Number.isFinite(confirm.ratio)){
-  score+=Math.min(25,Math.max(0,confirm.ratio-0.25)*30);
+  score+=Math.min(25,Math.max(0,confirm.ratio-0.20)*30);
  }
 
  return Math.max(0,Math.min(100,Math.round(score)));
@@ -1293,7 +1293,7 @@ function entryConfirmation(direction,c5,trendAligned,strength,minStrength,scalpV
  }
  const setupType=breakout?"BREAKOUT":"NONE";
  const referenceLevel=direction==="LONG"?high:low;
- const requiredBodyATR=.25;
+ const requiredBodyATR=.20;
  const limitEntry=direction==="LONG"?referenceLevel+a*.05:referenceLevel-a*.05;
  const entryZone={low:referenceLevel-a*.15,high:referenceLevel+a*.15};
  const marketValid=Number.isFinite(Number(marketPrice))&&Number(marketPrice)>0;
