@@ -2395,14 +2395,6 @@ async function scanMarket(){
  const requiredFamilies=Number($("minFamilies").value)||2;
  const selectedFamilies=activeEvidenceFamilies().length;
 
- if(selectedFamilies!==3){
-  $("scanProgress").textContent=
-   "برای منطق ۲ از ۳، هر سه خانواده حجم، ساختار و روند باید فعال باشند.";
-
-  log("اسکن آغاز نشد: هر سه خانواده مستقل باید فعال باشند.");
-  return;
- }
-
  if(requiredFamilies<2||requiredFamilies>3){
   $("scanProgress").textContent="حد نصاب خانواده‌ها باید ۲ یا ۳ باشد.";
   return;
@@ -2513,8 +2505,8 @@ function buildNearSignalCandidates(source=results){
  const minStrength=Math.max(60,Number($("minStrength")?.value)||60);
  return source.filter(r=>
   r&&!r.error&&
-  r.activeFamilyCount===3&&
-  r.familyCount>=2&&
+  r.activeFamilyCount>=Number(r.requiredFamilies||2)&&
+  r.familyCount>=Number(r.requiredFamilies||2)&&
   !r.conflict&&
   ["LONG","SHORT"].includes(r.consensusDirection)
  ).map(r=>{
