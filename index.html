@@ -337,7 +337,7 @@ main,.page,.panel{min-width:0;max-width:100%}
 Precision Scalper به‌صورت پیش‌فرض خاموش است؛ هر زمان خواستی از همین گزینه دستی فعالش کن. در حالت خاموش، ماشه ورود با شروط کندل بسته‌شده و فیلترهای اصلی بررسی می‌شود. SCALP رأی مستقل به توافق خانواده‌ها اضافه نمی‌کند.
 </p>
 <p class="small">
-برای منطق ۲ از ۳، هر سه خانواده مستقل باید فعال باشند؛ اما لازم نیست هر سه خانواده رأی جهت‌دار بدهند.
+برای منطق ۲ از ۳، کافی است حداقل دو خانواده مستقل فعال باشند؛ خانواده سوم می‌تواند خاموش باشد. فقط خانواده‌های فعال در شمارش توافق لحاظ می‌شوند.
 اگر دو موتور یک خانواده خلاف جهت رأی دهند، آن خانواده CONFLICT می‌شود.
 رأی تک‌موتوره فقط زمانی محاسبه می‌شود که موتور هم‌خانواده غیرفعال یا بدون رأی جهت‌دار باشد.
 هر رأی مخالف معتبر بین خانواده‌ها، سیگنال را رد می‌کند.
@@ -1354,12 +1354,14 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
  const trendAligned=direction!=="WAIT"&&
   votes.TREND.direction===direction;
 
- const allFamiliesActive=activeFamilyCount===3;
+ // Only the configured minimum number of independent families must be enabled.
+ // Requiring all three families here silently overrode the 2-of-3 setting.
+ const enoughIndependentFamilies=activeFamilyCount>=requiredFamilies;
 
  const consensusReady=!conflict&&
   direction!=="WAIT"&&
   familyCount>=requiredFamilies&&
-  allFamiliesActive;
+  enoughIndependentFamilies;
 
  const rawPrice=ticker?.lastPrice??ticker?.last??ticker?.price;
  const parsedPrice=Number(rawPrice);
