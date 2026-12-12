@@ -2707,14 +2707,14 @@ function decisionStageText(r){
  const active=Number(r.activeFamilyCount??3),count=Number(r.familyCount??0),required=Number(r.requiredFamilies??2);
  let stage1="۱ توافق خانواده‌ها: تأیید";
  if(conflict)stage1="۱ توافق خانواده‌ها: رد؛ تعارض جهت";
- else if(active<3)stage1="۱ توافق خانواده‌ها: رد؛ خانواده غیرفعال";
+ else if(active<required)stage1="۱ توافق خانواده‌ها: رد؛ خانواده غیرفعال";
  else if(count<required)stage1="۱ توافق خانواده‌ها: رد؛ اجماع ناکافی";
  let stage2="۲ آمادگی ماشه: تأیید";
- if(conflict||active<3||count<required)stage2="۲ آمادگی ماشه: بررسی نشد";
+ if(conflict||active<required||count<required)stage2="۲ آمادگی ماشه: بررسی نشد";
  else if(c.trendAligned===false||reason.includes("روند چندتایم‌فریمی")||reason.includes("قدرت روند"))stage2="۲ آمادگی ماشه: رد؛ فیلتر روند";
  else if(c.bodyPass===false||c.trigger===false||reason.includes("شرایط تشکیل ناحیه ورود")||diagnostic.includes("شکست معتبر")||diagnostic.includes("کندل نزولی")||diagnostic.includes("کندل صعودی"))stage2="۲ آمادگی ماشه: رد؛ شرط شکست/کندل تأییدی";
  let stage3="۳ اعتبار Limit و ریسک: تأیید";
- if(conflict||active<3||count<required||stage2!=="۲ آمادگی ماشه: تأیید")stage3="۳ اعتبار Limit و ریسک: بررسی نشد";
+ if(conflict||active<required||count<required||stage2!=="۲ آمادگی ماشه: تأیید")stage3="۳ اعتبار Limit و ریسک: بررسی نشد";
  else if(c.limitSideValid===false||reason.includes("قیمت بازار از ناحیه Limit عبور کرده")||diagnostic.includes("قیمت بازار از ناحیه Limit عبور کرده"))stage3="۳ اعتبار Limit و ریسک: رد؛ قیمت عبور کرده";
  else if(c.limitReachable===false||reason.includes("بیش از ۱٫۵ ATR")||diagnostic.includes("بیش از ۱٫۵ ATR"))stage3="۳ اعتبار Limit و ریسک: رد؛ فاصله زیاد";
  else if(reason.includes("نسبت سود به زیان")||reason.includes("کارمزد")||diagnostic.includes("سود خالص هدف اول")||diagnostic.includes("نسبت سود به زیان"))stage3="۳ اعتبار Limit و ریسک: رد؛ نسبت سود/هزینه";
