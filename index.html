@@ -320,9 +320,9 @@ main,.page,.panel{min-width:0;max-width:100%}
 <h2>موتورهای فعال</h2>
 <div class="checks" id="engineChecks">
 <div class="check"><label><input type="checkbox" value="WHALE" checked> Whale Tracker</label></div>
-<div class="check"><label><input type="checkbox" value="FLOW" checked> Order Flow</label></div>
+<div class="check"><label><input type="checkbox" value="FLOW" checked> Candle Volume Pressure (proxy)</label></div>
 <div class="check"><label><input type="checkbox" value="LIQ" checked> Liquidity Hunter</label></div>
-<div class="check"><label><input type="checkbox" value="SMC" checked> Smart Money / ICT</label></div>
+<div class="check"><label><input type="checkbox" value="SMC" checked> Breakout & Displacement</label></div>
 <div class="check"><label><input type="checkbox" value="TREND" checked> Trend Hunter</label></div>
 <div class="check"><label><input type="checkbox" value="SCALP"> Precision Scalper (اختیاری / دستی)</label></div>
 </div>
@@ -331,7 +331,7 @@ main,.page,.panel{min-width:0;max-width:100%}
 <button class="btn" id="clearAll">پاک‌کردن انتخاب‌ها</button>
 </div>
 <p class="small">
-خانواده حجم = Whale + Order Flow<br>
+خانواده حجم = Whale + Candle Volume Pressure (proxy)<br>
 خانواده ساختار = Liquidity + Smart Money<br>
 خانواده روند = Trend Hunter<br>
 Precision Scalper به‌صورت پیش‌فرض خاموش است؛ هر زمان خواستی از همین گزینه دستی فعالش کن. در حالت خاموش، ماشه ورود با شروط کندل بسته‌شده و فیلترهای اصلی بررسی می‌شود. SCALP رأی مستقل به توافق خانواده‌ها اضافه نمی‌کند.
@@ -509,9 +509,9 @@ const TF={
 
 const ENGINE_NAMES={
  WHALE:"Whale Tracker",
- FLOW:"Order Flow",
+ FLOW:"Candle Volume Pressure (proxy)",
  LIQ:"Liquidity Hunter",
- SMC:"Smart Money / ICT",
+ SMC:"Breakout & Displacement",
  TREND:"Trend Hunter",
  SCALP:"Precision Scalper"
 };
@@ -916,7 +916,7 @@ function engineWhale(c){
  return vote("WAIT","افزایش حجم دیده شد اما جهت آن تأیید نشد",0,metrics);
 }
 
-/* ENGINE 2: ORDER FLOW ESTIMATE */
+/* ENGINE 2: CANDLE-LOCATION VOLUME PRESSURE PROXY; NOT TRUE ORDER FLOW */
 function engineFlow(c){
  const recent=c.slice(-12);
  let signed=0,total=0;
@@ -931,11 +931,11 @@ function engineFlow(c){
  const metrics={imbalance,threshold:.18,candles:recent.length};
 
  if(imbalance>.18){
-  return vote("LONG","غلبه فشار خرید در توزیع حجم کندل‌ها",imbalance*100,metrics);
+  return vote("LONG","برآورد فشار خرید از محل بسته‌شدن کندل‌ها و حجم؛ بدون داده واقعی سفارشات",imbalance*100,metrics);
  }
 
  if(imbalance<-.18){
-  return vote("SHORT","غلبه فشار فروش در توزیع حجم کندل‌ها",Math.abs(imbalance)*100,metrics);
+  return vote("SHORT","برآورد فشار فروش از محل بسته‌شدن کندل‌ها و حجم؛ بدون داده واقعی سفارشات",Math.abs(imbalance)*100,metrics);
  }
 
  return vote("WAIT","عدم‌تعادل حجمی کافی نیست",Math.abs(imbalance)*100,metrics);
@@ -975,7 +975,7 @@ function engineLiquidity(c){
  return vote("WAIT","بازپس‌گیری معتبر سقف یا کف اخیر تأیید نشد",0,metrics);
 }
 
-/* ENGINE 4: SMC / ICT STRUCTURE */
+/* ENGINE 4: RANGE BREAKOUT WITH ATR DISPLACEMENT; NOT FULL SMC/ICT */
 function engineSMC(c){
  const last=c.at(-1);
  const prior=c.slice(-16,-1);
