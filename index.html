@@ -1456,8 +1456,8 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   }
   reason="CONFLICT: "+(conflictParts.join("؛ ")||"رأی‌های جهت‌دار معتبر با یکدیگر ناسازگارند.");
 
- }else if(!allFamiliesActive){
-  reason="NO SETUP: هر سه خانواده مستقل حجم، ساختار و روند باید فعال باشند.";
+ }else if(!enoughIndependentFamilies){
+  reason="NO SETUP: فقط "+activeFamilyCount+" خانواده مستقل فعال است؛ حداقل "+requiredFamilies+" خانواده لازم است.";
 
  }else if(!consensusReady){
   reason="NO SETUP: فقط "+familyCount+" خانواده هم‌جهت هستند؛ حداقل "+requiredFamilies+" خانواده لازم است.";
