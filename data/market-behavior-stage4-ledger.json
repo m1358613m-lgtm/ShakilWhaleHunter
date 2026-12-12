@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "experiment": "SHAKIL_MARKET_BEHAVIOR_LAB_STAGE_4",
   "createdAt": "2026-12-10T10:10:41.745Z",
-  "updatedAt": "2026-12-12T15:29:40.076Z",
+  "updatedAt": "2026-12-12T16:38:58.323Z",
   "assumptions": {
     "hypothesis": "Frozen Stage 3 REGIME_BREAKOUT: 20-bar range breakout after 20-bar volatility contraction; symbol EMA20/50/200 regime gates direction, while BTC regime is recorded independently and never gates entry.",
     "timeframe": "15m",
@@ -58,49 +58,49 @@
     "MANA_USDT"
   ],
   "health": {
-    "runs": 38,
-    "successfulSymbols": 19,
-    "failedSymbols": 21,
-    "lastRun": "2026-12-12T15:29:40.076Z"
+    "runs": 39,
+    "successfulSymbols": 37,
+    "failedSymbols": 3,
+    "lastRun": "2026-12-12T16:38:58.323Z"
   },
   "lastProcessed": {
-    "BTC_USDT": 1797087600000,
-    "ETH_USDT": 1797087600000,
-    "SOL_USDT": 1797087600000,
-    "XRP_USDT": 1797087600000,
-    "BNB_USDT": 1797087600000,
-    "DOGE_USDT": 1797087600000,
-    "ADA_USDT": 1797087600000,
-    "AVAX_USDT": 1797087600000,
-    "LINK_USDT": 1797087600000,
-    "LTC_USDT": 1797087600000,
-    "BCH_USDT": 1797087600000,
-    "DOT_USDT": 1797087600000,
-    "UNI_USDT": 1797087600000,
-    "APT_USDT": 1797087600000,
-    "SUI_USDT": 1797087600000,
-    "NEAR_USDT": 1797087600000,
-    "ARB_USDT": 1797087600000,
-    "OP_USDT": 1797087600000,
-    "INJ_USDT": 1797087600000,
-    "ETC_USDT": 1797084000000,
-    "ATOM_USDT": 1797084000000,
-    "TRX_USDT": 1797084000000,
-    "SEI_USDT": 1797084000000,
-    "TIA_USDT": 1797084000000,
-    "WIF_USDT": 1797084000000,
-    "PEPE_USDT": 1797084000000,
-    "SHIB_USDT": 1797084000000,
-    "HBAR_USDT": 1797084000000,
-    "XLM_USDT": 1797084000000,
-    "ICP_USDT": 1797084000000,
-    "RUNE_USDT": 1797084000000,
-    "AAVE_USDT": 1797084000000,
-    "CRV_USDT": 1797084000000,
-    "FET_USDT": 1797084000000,
-    "GALA_USDT": 1797084000000,
-    "SAND_USDT": 1797084000000,
-    "MANA_USDT": 1797084000000
+    "BTC_USDT": 1797092100000,
+    "ETH_USDT": 1797092100000,
+    "SOL_USDT": 1797092100000,
+    "XRP_USDT": 1797092100000,
+    "BNB_USDT": 1797092100000,
+    "DOGE_USDT": 1797092100000,
+    "ADA_USDT": 1797092100000,
+    "AVAX_USDT": 1797092100000,
+    "LINK_USDT": 1797092100000,
+    "LTC_USDT": 1797092100000,
+    "BCH_USDT": 1797092100000,
+    "DOT_USDT": 1797092100000,
+    "UNI_USDT": 1797092100000,
+    "APT_USDT": 1797092100000,
+    "SUI_USDT": 1797092100000,
+    "NEAR_USDT": 1797092100000,
+    "ARB_USDT": 1797092100000,
+    "OP_USDT": 1797092100000,
+    "INJ_USDT": 1797092100000,
+    "ETC_USDT": 1797092100000,
+    "ATOM_USDT": 1797092100000,
+    "TRX_USDT": 1797092100000,
+    "SEI_USDT": 1797092100000,
+    "TIA_USDT": 1797092100000,
+    "WIF_USDT": 1797092100000,
+    "PEPE_USDT": 1797092100000,
+    "SHIB_USDT": 1797092100000,
+    "HBAR_USDT": 1797092100000,
+    "XLM_USDT": 1797092100000,
+    "ICP_USDT": 1797092100000,
+    "RUNE_USDT": 1797092100000,
+    "AAVE_USDT": 1797092100000,
+    "CRV_USDT": 1797092100000,
+    "FET_USDT": 1797092100000,
+    "GALA_USDT": 1797092100000,
+    "SAND_USDT": 1797092100000,
+    "MANA_USDT": 1797092100000
   },
   "openTrades": [],
   "closedTrades": [
@@ -909,83 +909,11 @@
       "error": "insufficient or stale closed candles"
     },
     {
-      "symbol": "ETC_USDT",
-      "error": "insufficient or stale closed candles"
-    },
-    {
-      "symbol": "ATOM_USDT",
-      "error": "insufficient or stale closed candles"
-    },
-    {
-      "symbol": "TRX_USDT",
-      "error": "insufficient or stale closed candles"
-    },
-    {
       "symbol": "TON_USDT",
       "error": "insufficient or stale closed candles"
     },
     {
-      "symbol": "SEI_USDT",
-      "error": "insufficient or stale closed candles"
-    },
-    {
-      "symbol": "TIA_USDT",
-      "error": "insufficient or stale closed candles"
-    },
-    {
-      "symbol": "WIF_USDT",
-      "error": "insufficient or stale closed candles"
-    },
-    {
-      "symbol": "PEPE_USDT",
-      "error": "insufficient or stale closed candles"
-    },
-    {
-      "symbol": "SHIB_USDT",
-      "error": "insufficient or stale closed candles"
-    },
-    {
-      "symbol": "HBAR_USDT",
-      "error": "insufficient or stale closed candles"
-    },
-    {
-      "symbol": "XLM_USDT",
-      "error": "insufficient or stale closed candles"
-    },
-    {
-      "symbol": "ICP_USDT",
-      "error": "insufficient or stale closed candles"
-    },
-    {
-      "symbol": "RUNE_USDT",
-      "error": "insufficient or stale closed candles"
-    },
-    {
-      "symbol": "AAVE_USDT",
-      "error": "insufficient or stale closed candles"
-    },
-    {
       "symbol": "MKR_USDT",
-      "error": "insufficient or stale closed candles"
-    },
-    {
-      "symbol": "CRV_USDT",
-      "error": "insufficient or stale closed candles"
-    },
-    {
-      "symbol": "FET_USDT",
-      "error": "insufficient or stale closed candles"
-    },
-    {
-      "symbol": "GALA_USDT",
-      "error": "insufficient or stale closed candles"
-    },
-    {
-      "symbol": "SAND_USDT",
-      "error": "insufficient or stale closed candles"
-    },
-    {
-      "symbol": "MANA_USDT",
       "error": "insufficient or stale closed candles"
     }
   ],
@@ -1000,83 +928,11 @@
         "error": "insufficient or stale closed candles"
       },
       {
-        "symbol": "ETC_USDT",
-        "error": "insufficient or stale closed candles"
-      },
-      {
-        "symbol": "ATOM_USDT",
-        "error": "insufficient or stale closed candles"
-      },
-      {
-        "symbol": "TRX_USDT",
-        "error": "insufficient or stale closed candles"
-      },
-      {
         "symbol": "TON_USDT",
         "error": "insufficient or stale closed candles"
       },
       {
-        "symbol": "SEI_USDT",
-        "error": "insufficient or stale closed candles"
-      },
-      {
-        "symbol": "TIA_USDT",
-        "error": "insufficient or stale closed candles"
-      },
-      {
-        "symbol": "WIF_USDT",
-        "error": "insufficient or stale closed candles"
-      },
-      {
-        "symbol": "PEPE_USDT",
-        "error": "insufficient or stale closed candles"
-      },
-      {
-        "symbol": "SHIB_USDT",
-        "error": "insufficient or stale closed candles"
-      },
-      {
-        "symbol": "HBAR_USDT",
-        "error": "insufficient or stale closed candles"
-      },
-      {
-        "symbol": "XLM_USDT",
-        "error": "insufficient or stale closed candles"
-      },
-      {
-        "symbol": "ICP_USDT",
-        "error": "insufficient or stale closed candles"
-      },
-      {
-        "symbol": "RUNE_USDT",
-        "error": "insufficient or stale closed candles"
-      },
-      {
-        "symbol": "AAVE_USDT",
-        "error": "insufficient or stale closed candles"
-      },
-      {
         "symbol": "MKR_USDT",
-        "error": "insufficient or stale closed candles"
-      },
-      {
-        "symbol": "CRV_USDT",
-        "error": "insufficient or stale closed candles"
-      },
-      {
-        "symbol": "FET_USDT",
-        "error": "insufficient or stale closed candles"
-      },
-      {
-        "symbol": "GALA_USDT",
-        "error": "insufficient or stale closed candles"
-      },
-      {
-        "symbol": "SAND_USDT",
-        "error": "insufficient or stale closed candles"
-      },
-      {
-        "symbol": "MANA_USDT",
         "error": "insufficient or stale closed candles"
       }
     ]
