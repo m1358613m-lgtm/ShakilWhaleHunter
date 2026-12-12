@@ -1,16 +1,21 @@
 name: SHAKIL WHALE HUNTER research entry-filter test
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/entry-filter-research.yml"
   workflow_dispatch:
     inputs:
       scan_symbols:
-        description: Number of symbols to scan (start with 15)
+        description: Scan 40 liquid MEXC USDT crypto perpetuals (20 gainers and 20 losers)
         required: true
         type: choice
         options:
           - "15"
           - "40"
-        default: "15"
+        default: "40"
 
 permissions:
   contents: write
