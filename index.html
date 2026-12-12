@@ -2794,8 +2794,9 @@ async function scanCustomSymbol(){
   return;
  }
  const enabled=activeEngines();
- if(activeEvidenceFamilies().length!==3){
-  $("customScanStatus").textContent="برای تحلیل متعادل، هر سه خانواده مستقل حجم، ساختار و روند باید فعال باشند.";
+ const requiredFamilies=Number($("minFamilies").value)||2;
+ if(activeEvidenceFamilies().length<requiredFamilies){
+  $("customScanStatus").textContent="برای تحلیل، حداقل "+requiredFamilies+" خانواده مستقل را فعال کن.";
   return;
  }
  let symbol=input;
