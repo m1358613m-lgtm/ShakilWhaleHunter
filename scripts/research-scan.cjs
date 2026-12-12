@@ -6,7 +6,7 @@ const path = require("node:path");
 const { chromium } = require("playwright");
 
 const PORT = 4173;
-const SYMBOLS = Math.max(5, Math.min(40, Number(process.env.SCAN_SYMBOLS) || 15));
+const SYMBOLS = Math.max(5, Math.min(40, Number(process.env.SCAN_SYMBOLS) || 40));
 const RUN_ID = process.env.GITHUB_RUN_ID || String(Date.now());
 const REPORT_DIR = path.join(process.cwd(), "reports");
 const REPORT_PATH = path.join(REPORT_DIR, "research-run-" + RUN_ID + ".json");
@@ -28,27 +28,26 @@ function pctMove(from, to) {
   return (Number(to) / Number(from) - 1) * 100;
 }
 function bucketReasons(rows) {
-  const buckets = {
-    body_atr: /بدنه|body|atr/i,
-    breakout: /شکست|breakout|سطح ماشه/i,
-    trend_timeframe: /روند|تایم.?فریم|هم.?راستایی|ema/i,
-    family_consensus: /خانواده|توافق|رأی|تعارض|تضاد/i,
-    entry_limit_gap: /ورود|limit|قیمت ورود|فاصله|انحراف/i,
-    risk_reward_fee: /ریسک|نسبت سود|کارمزد|rr|سود خالص/i,
-    data_quality: /داده|کندل|کهنه|خطا|atr معتبر/i
+  const stageCount = (stage, state) => rows.filter(row =>
+    String(row.decisionStages || "").includes(stage + ": " + state)
+  ).length;
+  const counts = {
+    stage1_consensus_approved: stageCount("۱ توافق خانواده‌ها", "تأیید"),
+    stage1_consensus_rejected: rows.filter(row => /۱ توافق خانواده‌ها: رد/.test(row.decisionStages || "")).length,
+    stage2_trigger_approved: stageCount("۲ آمادگی ماشه", "تأیید"),
+    stage2_trigger_rejected: rows.filter(row => /۲ آمادگی ماشه: رد/.test(row.decisionStages || "")).length,
+    stage2_not_evaluated: rows.filter(row => /۲ آمادگی ماشه: بررسی نشد/.test(row.decisionStages || "")).length,
+    stage3_risk_approved: stageCount("۳ اعتبار Limit و ریسک", "تأیید"),
+    stage3_risk_rejected: rows.filter(row => /۳ اعتبار Limit و ریسک: رد/.test(row.decisionStages || "")).length,
+    stage3_not_evaluated: rows.filter(row => /۳ اعتبار Limit و ریسک: بررسی نشد/.test(row.decisionStages || "")).length
   };
-  const counts = {};
-  for (const [key, regex] of Object.entries(buckets)) {
-    counts[key] = rows.filter(row => regex.test([
-      row.reason, row.entryConfirmation, row.decisionStages
-    ].join(" "))).length;
-  }
   const exact = {};
   for (const row of rows) {
-    const reason = [row.reason, row.entryConfirmation].filter(Boolean).join(" | ").trim() || "علت ثبت نشده";
+    const reason = [row.reason, row.entryConfirmation, row.decisionStages].filter(Boolean).join(" | ").trim() || "علت ثبت نشده";
     exact[reason] = (exact[reason] || 0) + 1;
   }
   return {
+    countingMethod: "Stage-based; downstream stages marked not_evaluated are not counted as rejections.",
     categoryCounts: counts,
     exactReasonCounts: Object.entries(exact)
       .sort((a, b) => b[1] - a[1])
@@ -104,7 +103,8 @@ function bucketReasons(rows) {
       "این آزمایش فقط تحلیل و ردیابی کاغذی است و سفارش واقعی ثبت نمی‌کند.",
       "بازده فرضی بر اساس قیمت ورود پیشنهادی محاسبه می‌شود؛ پرشدن واقعی Limit تأیید نشده است.",
       "بازده خالص فرضی فقط کارمزد رفت‌وبرگشت 0.12% را کم می‌کند؛ اسلیپیج و فاندینگ لحاظ نشده‌اند.",
-      "نمونه‌های 15/30/60 دقیقه‌ای قیمت لحظه‌ای در همان زمان‌اند، نه اثبات ترتیب برخورد SL/TP درون کندل."
+      "نمونه‌های 15/30/60 دقیقه‌ای قیمت لحظه‌ای تمام نمادهای انتخاب‌شده‌اند، نه اثبات ترتیب برخورد SL/TP درون کندل.",
+      "فهرست Movers40 فقط وقتی معتبر است که universe=movers40 فعال باشد و metadata انتخاب 20 برنده/20 بازنده در گزارش ثبت شود."
     ],
     error: null
   };
@@ -113,7 +113,7 @@ function bucketReasons(rows) {
     browser = await chromium.launch({ headless: true });
     const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
     page.setDefaultTimeout(45000);
-    await page.goto("http://127.0.0.1:" + PORT + "/", { waitUntil: "domcontentloaded", timeout: 30000 });
+    await page.goto("http://127.0.0.1:" + PORT + "/?universe=movers40", { waitUntil: "domcontentloaded", timeout: 30000 });
 
     await page.waitForFunction(() => {
       const t = document.querySelector("#connection")?.innerText || "";
@@ -193,7 +193,7 @@ function bucketReasons(rows) {
         connectionStatus: txt("connection"),
         scanStatus: txt("scanStatus"),
         scanProgress: txt("scanProgress"),
-        requestedSymbols: Number(txt("maxSymbols")) || 0,
+        requestedSymbols: Number(document.getElementById("maxSymbols")?.value) || SYMBOLS,
         successfulSymbols: scanRows.length,
         signalCount: signals.length,
         waitCount: rejected.length,
@@ -202,14 +202,15 @@ function bucketReasons(rows) {
         scanRows,
         nearCandidates,
         rejectionRows: rejected,
-        signalRows: signals
+        signalRows: signals,
+        universeMeta: window.__WH_MOVER_META || null
       };
     });
 
     Object.assign(report, scanData);
     report.scanStatus = scanData.scanStatus;
     report.status = scanData.scanStatus.includes("پایان موفق") ? "scan_success_tracking" : "scan_error";
-    report.rejectionAnalysis = bucketReasons(scanData.rejectionRows);
+    report.rejectionAnalysis = bucketReasons(scanData.scanRows);
     report.summary = {
       requested: scanData.requestedSymbols,
       analyzed: scanData.successfulSymbols,
@@ -223,11 +224,13 @@ function bucketReasons(rows) {
     report.scanCompletedAt = new Date().toISOString();
     writeReport(report);
 
+    // Track the full selected universe, not only signals/candidates.
+    // This lets us measure whether rejected setups later moved in their proposed direction.
     const tracked = new Map();
-    for (const r of [...scanData.signalRows, ...scanData.nearCandidates]) {
+    for (const r of scanData.scanRows) {
       if (r.symbol && !tracked.has(r.symbol)) tracked.set(r.symbol, r);
     }
-    const symbols = [...tracked.keys()].slice(0, 30);
+    const symbols = [...tracked.keys()].slice(0, SYMBOLS);
 
     for (const horizon of HORIZONS_MIN) {
       const target = startedAt.getTime() + horizon * 60 * 1000;
@@ -262,15 +265,24 @@ function bucketReasons(rows) {
       };
 
       const marketBySymbol = new Map(scanData.scanRows.map(row => [row.symbol, row.marketPrice]));
-      for (const r of scanData.nearCandidates) {
+      for (const r of scanData.scanRows) {
         const current = prices[r.symbol];
         const baseline = marketBySymbol.get(r.symbol) ?? null;
+        const votes = String(r.familyVotes || "");
+        const longVotes = (votes.match(/:LONG/g) || []).length;
+        const shortVotes = (votes.match(/:SHORT/g) || []).length;
+        const direction = r.confirmedDirection ||
+          (longVotes > shortVotes ? "LONG" : shortVotes > longVotes ? "SHORT" : "WAIT");
+        const move = pctMove(baseline, current);
         sample.marketMoves.push({
           symbol: r.symbol,
-          direction: r.direction,
+          status: r.status,
+          direction,
           baselinePrice: baseline,
           currentPrice: current ?? null,
-          priceMovePct: pctMove(baseline, current)
+          priceMovePct: move,
+          directionalMovePct: move === null || direction === "WAIT"
+            ? null : Number((direction === "LONG" ? move : -move).toFixed(4))
         });
       }
       for (const r of scanData.signalRows) {
