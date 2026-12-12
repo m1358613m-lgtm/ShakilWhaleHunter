@@ -222,6 +222,8 @@ function bucketReasons(rows) {
         ? Number((scanData.signalCount / scanData.successfulSymbols * 100).toFixed(2)) : 0
     };
     report.scanCompletedAt = new Date().toISOString();
+    const trackingStartedAt = new Date();
+    report.trackingStartedAt = trackingStartedAt.toISOString();
     writeReport(report);
 
     // Track the full selected universe, not only signals/candidates.
@@ -233,7 +235,7 @@ function bucketReasons(rows) {
     const symbols = [...tracked.keys()].slice(0, SYMBOLS);
 
     for (const horizon of HORIZONS_MIN) {
-      const target = startedAt.getTime() + horizon * 60 * 1000;
+      const target = trackingStartedAt.getTime() + horizon * 60 * 1000;
       const waitMs = target - Date.now();
       if (waitMs > 0) await sleep(waitMs);
 
