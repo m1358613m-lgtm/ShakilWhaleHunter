@@ -2356,7 +2356,7 @@ function renderRemoteResults(rows){
    ?"CONFLICT: تعارض بین خانواده‌ها: "+longParts.join("، ")+" در برابر "+shortParts.join("، ")
    :String(v[11]||"");
   const familyCount=Number((String(v[2]||"").match(/^(\d+)/)||[])[1]||0);
-  const stageText=decisionStageText({status:direction,reason,familyCount,requiredFamilies:2,activeFamilyCount:3,confirm:{diagnosticSummary:String(v[12]||""),reason:String(v[12]||""),trendAligned:!reason.includes("روند چندتایم‌فریمی"),trigger:!String(v[12]||"").includes("شکست معتبر")&&!String(v[12]||"").includes("نه شکست"),bodyPass:!String(v[12]||"").includes("۰٫۲۵ ATR"),limitSideValid:!String(v[12]||"").includes("عبور کرده"),limitReachable:!String(v[12]||"").includes("بیش از ۱٫۵ ATR")}});
+  const stageText=String(v[13]||"مراحل تصمیم در گزارش موجود نیست.");
   const cells=[v[0],direction,v[2],votes,v[4],v[5],v[6],v[7],v[8],v[9],v[10],reason,v[12],stageText,"اسکن مستقل GitHub"];
   return "<tr>"+cells.map((value,i)=>"<td class='"+(i===1?sideClass(direction):i===11?"reason":"")+"'>"+escapeHTML(String(value??"—"))+"</td>").join("")+"</tr>";
  }).join("");
