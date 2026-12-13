@@ -2705,7 +2705,8 @@ function decisionStageText(r){
  let stage3="۳ اعتبار ورود بازار و ریسک: تأیید";
  if(conflict||active<required||count<required||stage2!=="۲ آمادگی ماشه: تأیید")stage3="۳ اعتبار ورود بازار و ریسک: بررسی نشد";
  else if(reason.includes("قیمت لحظه‌ای بازار معتبر نیست"))stage3="۳ اعتبار ورود بازار و ریسک: رد؛ قیمت نامعتبر";
- else if(reason.includes("نسبت سود به زیان")||reason.includes("کارمزد")||diagnostic.includes("سود خالص هدف اول")||diagnostic.includes("نسبت سود به زیان"))stage3="۳ اعتبار ورود بازار و ریسک: رد؛ نسبت سود/هزینه";
+ else if(["LONG","SHORT"].includes(String(r.status||"")))stage3="۳ اعتبار ورود بازار و ریسک: تأیید";
+ else if(/نسبت هزینه به فاصله حد سود|نسبت سود به زیان پس از کارمزد|سود خالص هدف اول پس از کسر کارمزد|کارمزد/.test(reason+" "+diagnostic))stage3="۳ اعتبار ورود بازار و ریسک: رد؛ نسبت سود/هزینه";
  else if(String(r.status||"")==="WAIT"&&!c.ok)stage3="۳ اعتبار ورود بازار و ریسک: رد؛ فیلتر نهایی";
  return stage1+" | "+stage2+" | "+stage3;
 }
