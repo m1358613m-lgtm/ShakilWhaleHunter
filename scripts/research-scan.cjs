@@ -5,6 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { chromium } = require("playwright");
 const { runBreakoutRetestLab } = require("./breakout-retest-lab.cjs");
+const { runFinalValidationLab } = require("./final-validation-lab.cjs");
 
 const PORT = 4173;
 const SYMBOLS = Math.max(5, Math.min(40, Number(process.env.SCAN_SYMBOLS) || 40));
@@ -512,6 +513,7 @@ function bucketReasons(rows) {
         if (item.maePct !== null) b.mae.push(item.maePct);
       }
     }
+    report.finalValidationLab = runFinalValidationLab(scanData.signalEvidence || [], report.marketSnapshots || []);
     report.engineScorecard = [...engineBuckets.values()].map(b => ({
       engine:b.engine,horizonMinutes:b.horizonMinutes,
       observations:b.observations,positive:b.positive,negative:b.negative,
