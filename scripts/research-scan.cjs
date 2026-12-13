@@ -219,6 +219,7 @@ function bucketReasons(rows) {
     }
 
     const scanData = await page.evaluate(() => {
+      const evidence = Array.isArray(window.__WH_LAST_SCAN_RESULTS) ? window.__WH_LAST_SCAN_RESULTS : [];
       const txt = id => document.getElementById(id)?.innerText?.trim() || "";
       const cells = selector => [...document.querySelectorAll(selector)].map(tr =>
         [...tr.querySelectorAll("td")].map(td => td.innerText.trim())
@@ -286,7 +287,8 @@ function bucketReasons(rows) {
         nearCandidates,
         rejectionRows: rejected,
         signalRows: signals,
-        universeMeta: window.__WH_MOVER_META || null
+        universeMeta: window.__WH_MOVER_META || null,
+        signalEvidence: evidence
       };
     });
 
@@ -294,6 +296,8 @@ function bucketReasons(rows) {
     report.scanStatus = scanData.scanStatus;
     report.status = scanData.scanStatus.includes("پایان موفق") ? "scan_success_tracking" : "scan_error";
     report.rejectionAnalysis = bucketReasons(scanData.scanRows);
+    report.signalEvidence = scanData.signalEvidence || [];
+    report.signalEvidenceCapturedAt = new Date().toISOString();
     report.summary = {
       requested: scanData.requestedSymbols,
       analyzed: scanData.successfulSymbols,
