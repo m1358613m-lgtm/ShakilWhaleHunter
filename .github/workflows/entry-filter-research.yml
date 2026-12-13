@@ -4,8 +4,11 @@ on:
   push:
     branches:
       - main
+      - research-entry-filters-020-6
     paths:
       - ".github/workflows/entry-filter-research.yml"
+      - "index.html"
+      - "scripts/research-scan.cjs"
   workflow_dispatch:
     inputs:
       scan_symbols:
@@ -47,7 +50,7 @@ jobs:
           npm install --no-save playwright
           npx playwright install --with-deps chromium
 
-      - name: Run isolated scan and 15/30/60 minute tracking
+      - name: Run isolated scan, closed-candle evidence, and 15/30/60 minute tracking
         working-directory: research
         env:
           SCAN_SYMBOLS: ${{ inputs.scan_symbols }}
