@@ -1406,7 +1406,31 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
  confirm.diagnosticReasons=entryChecks;
  confirm.diagnosticSummary=entryChecks.length?entryChecks.join("؛ "):"شرط‌های تشخیصی ماشه برقرارند";
 
-   reason="CONFLICT: "+(conflictParts.join("؛ ")||"رأی‌های جهت‌دار معتبر با یکدیگر ناسازگارند.");
+ let status="WAIT";
+ let reason="";
+
+ let levels={
+  entry:null,sl:null,tp1:null,tp2:null,tp3:null
+ };
+
+ let rewardRisk=null;
+
+ if(conflict){
+  const conflictParts=[];
+  const familyEntries=Object.entries(families);
+  const innerConflicts=familyEntries.filter(([name,x])=>x.direction==="CONFLICT");
+  innerConflicts.forEach(([name,x])=>{
+   const longIds=x.votes.filter(v=>v.direction==="LONG").map(v=>v.id).join("+");
+   const shortIds=x.votes.filter(v=>v.direction==="SHORT").map(v=>v.id).join("+");
+   conflictParts.push(name+" ("+(longIds||"—")+" LONG در برابر "+(shortIds||"—")+" SHORT)");
+  });
+  if(longs>0&&shorts>0){
+   const familyNames=["VOLUME","STRUCTURE","TREND"];
+   const longNames=familyNames.filter(name=>families[name]?.direction==="LONG").map(name=>name+":LONG").join("، ");
+   const shortNames=familyNames.filter(name=>families[name]?.direction==="SHORT").map(name=>name+":SHORT").join("، ");
+   conflictParts.push("تعارض بین خانواده‌ها: "+longNames+" در برابر "+shortNames);
+  }
+  reason="CONFLICT: "+(conflictParts.join("؛ ")||"رأی‌های جهت‌دار معتبر با یکدیگر ناسازگارند.");
 
  }else if(!enoughIndependentFamilies){
   reason="NO SETUP: فقط "+activeFamilyCount+" خانواده مستقل فعال است؛ حداقل "+requiredFamilies+" خانواده لازم است.";
