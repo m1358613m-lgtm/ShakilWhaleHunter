@@ -184,6 +184,40 @@ function bucketReasons(rows) {
       return t.includes("پایان موفق") || t.includes("خطا:");
     }, undefined, { timeout: 12 * 60 * 1000 });
 
+    // Never scrape stale rows left in the UI when getMarket() fails before scan initialization.
+    const terminalScanStatus = await page.locator("#scanStatus").innerText().catch(() => "");
+    if (terminalScanStatus.includes("خطا:")) {
+      const failedState = await page.evaluate(() => ({
+        scanStatus: document.querySelector("#scanStatus")?.innerText || "",
+        scanProgress: document.querySelector("#scanProgress")?.innerText || "",
+        scanErrors: document.querySelector("#scanErrors")?.innerText || "",
+        connection: document.querySelector("#connection")?.innerText || "",
+        marketDiagnostics: window.__WH_MARKET_DIAGNOSTICS || null,
+        universeMeta: window.__WH_MOVER_META || null
+      }));
+      report.scanStatus = failedState.scanStatus;
+      report.status = "scan_error";
+      report.summary = {
+        requested: SYMBOLS, analyzed: 0, dataErrors: 1,
+        confirmedSignals: 0, waitingOrRejected: 0, nearCandidates: 0,
+        signalRatePct: 0
+      };
+      report.scanRows = [];
+      report.nearCandidates = [];
+      report.rejectionRows = [];
+      report.signalRows = [];
+      report.marketSnapshots = [];
+      report.hypotheticalSignalPerformance = [];
+      report.errorDetails = [failedState.scanErrors, failedState.marketDiagnostics].filter(Boolean);
+      report.marketDiagnostics = failedState.marketDiagnostics;
+      report.universeMeta = failedState.universeMeta;
+      report.failureDiagnostics = failedState;
+      report.scanCompletedAt = new Date().toISOString();
+      writeReport(report);
+      throw new Error("اسکن پیش از شروع تحلیل متوقف شد؛ ردیف‌های قدیمی UI عمداً نادیده گرفته شدند. " +
+        JSON.stringify(failedState).slice(0, 10000));
+    }
+
     const scanData = await page.evaluate(() => {
       const txt = id => document.getElementById(id)?.innerText?.trim() || "";
       const cells = selector => [...document.querySelectorAll(selector)].map(tr =>
