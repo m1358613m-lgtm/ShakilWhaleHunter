@@ -328,8 +328,10 @@ function bucketReasons(rows) {
 
       let prices = {};
       let priceError = null;
+      let forwardCandles5m = {};
+      let candleError = null;
       try {
-        prices = await page.evaluate(async symbolsToRead => {
+        const captured = await page.evaluate(async ({ symbolsToRead, fromTime }) => {
           const raw = await api(API_BASE + "/ticker");
           const list = parseArray(raw);
           const map = {};
@@ -338,10 +340,29 @@ function bucketReasons(rows) {
             const p = Number(t?.lastPrice ?? t?.last ?? t?.price);
             map[s] = Number.isFinite(p) && p > 0 ? p : null;
           }
-          return map;
-        }, symbols);
+          const candles = {};
+          const signalRows = (window.__WH_LAST_SCAN_RESULTS || []).filter(x => ["LONG","SHORT"].includes(x.status));
+          for (const signal of signalRows) {
+            const s = signal.symbol;
+            const url = API_BASE + "/kline/" + encodeURIComponent(s) +
+              "?interval=Min5&start=" + Math.floor(fromTime / 1000) +
+              "&end=" + Math.floor(Date.now() / 1000);
+            try {
+              const k = normalizeKlines(await api(url));
+              candles[s] = k.map(c => ({
+                time:c.time,open:c.open,high:c.high,low:c.low,close:c.close,volume:c.volume
+              }));
+            } catch (e) {
+              candles[s] = { error:String(e?.message || e) };
+            }
+          }
+          return { prices:map, candles };
+        }, { symbolsToRead:symbols, fromTime:trackingStartedAt.getTime() });
+        prices = captured.prices || {};
+        forwardCandles5m = captured.candles || {};
       } catch (e) {
         priceError = String(e?.message || e);
+        candleError = priceError;
       }
 
       const sample = {
@@ -349,6 +370,8 @@ function bucketReasons(rows) {
         sampledAt: new Date().toISOString(),
         prices,
         priceError,
+        forwardCandles5m,
+        candleError,
         marketMoves: [],
         hypotheticalSignalPerformance: []
       };
@@ -380,14 +403,31 @@ function bucketReasons(rows) {
         const gross = entry && current
           ? ((r.confirmedDirection === "LONG" ? 1 : -1) * (current / entry - 1) * 100)
           : null;
+        const path = Array.isArray(forwardCandles5m[r.symbol]) ? forwardCandles5m[r.symbol] : [];
+        const sl = r.stop, tp1 = r.tp1, tp2 = r.tp2, tp3 = r.tp3;
+        let firstTouch = null;
+        for (const candle of path) {
+          const stopHit = r.confirmedDirection === "LONG" ? candle.low <= sl : candle.high >= sl;
+          const tp1Hit = r.confirmedDirection === "LONG" ? candle.high >= tp1 : candle.low <= tp1;
+          if (stopHit && tp1Hit) {
+            firstTouch = { outcome:"AMBIGUOUS_SAME_5M_CANDLE", candleTime:candle.time, conservativeAssumption:"STOP_FIRST" };
+            break;
+          }
+          if (stopHit) { firstTouch = { outcome:"STOP_LOSS", candleTime:candle.time }; break; }
+          if (tp1Hit) { firstTouch = { outcome:"TP1", candleTime:candle.time }; break; }
+        }
         sample.hypotheticalSignalPerformance.push({
           symbol: r.symbol,
           direction: r.confirmedDirection,
           proposedEntry: entry,
+          stop:sl,tp1,tp2,tp3,
           currentPrice: current ?? null,
           grossReturnPct: gross === null ? null : Number(gross.toFixed(4)),
           netReturnPctAfterFees: gross === null ? null : Number((gross - 2 * FEE_PER_SIDE_PCT).toFixed(4)),
-          fillStatus: "UNVERIFIED_NOT_AN_EXECUTED_ORDER"
+          forwardClosed5mCandleCount:path.length,
+          firstTouch,
+          fillStatus: "UNVERIFIED_NOT_AN_EXECUTED_ORDER",
+          executionModel:"MARKET_ENTRY_ASSUMED; 5M OHLC; SAME_CANDLE_SL_TP_IS_AMBIGUOUS_AND_COUNTED_STOP_FIRST"
         });
       }
       report.marketSnapshots.push(sample);
