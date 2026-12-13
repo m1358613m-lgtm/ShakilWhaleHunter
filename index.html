@@ -2446,6 +2446,32 @@ async function scanMarket(){
    return rank(b)-rank(a)||b.strength-a.strength;
   });
 
+  // Expose an auditable, bounded snapshot for the research runner.
+  // Keep raw closed candles only for accepted signals and the strongest near setups.
+  window.__WH_LAST_SCAN_RESULTS=results
+   .filter(x=>x.status==="LONG"||x.status==="SHORT"||x.familyCount>=2)
+   .slice(0,12)
+   .map(x=>({
+    symbol:x.symbol,status:x.status,direction:x.direction,
+    consensusDirection:x.consensusDirection,
+    price:x.price,signalPrice:x.signalPrice,
+    levels:x.levels,rewardRisk:x.rewardRisk,
+    strength:x.strength,familyCount:x.familyCount,
+    activeFamilyCount:x.activeFamilyCount,
+    families:x.families,votes:x.votes,
+    reason:x.reason,confirm:{
+     ok:x.confirm?.ok,reason:x.confirm?.reason,
+     diagnosticSummary:x.confirm?.diagnosticSummary,
+     bodyRatio:x.confirm?.bodyRatio,
+     breakout:x.confirm?.breakout
+    },
+    candleSnapshot:Object.fromEntries(["Min5","Min15","Min60","Hour4"].map(tf=>[
+     tf,(x.candles?.[tf]||[]).slice(-40).map(c=>({
+      time:c.time,open:c.open,high:c.high,low:c.low,close:c.close,volume:c.volume
+     }))
+    ]))
+   }));
+
   renderNearSignals(results,"اسکن همین صفحه");
   updateSetupTracker(results);
   lastScanAt=Date.now();
