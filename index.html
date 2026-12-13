@@ -1487,8 +1487,8 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
    }else{
     status=direction;
     reason="سیگنال "+direction+
-      (scalpEnabled?": توافق ۲ از ۳ خانواده، روند قوی، SCALP، کندل بسته‌شده و نسبت سود به زیان تأیید شدند.":
-       ": توافق ۲ از ۳ خانواده، روند قوی، ماشه کندل بسته‌شده و نسبت سود به زیان تأیید شدند؛ SCALP خاموش است.");
+      (scalpEnabled?": توافق "+familyCount+" از "+activeFamilyCount+" خانواده مستقل، روند قوی، SCALP، کندل بسته‌شده و نسبت سود به زیان تأیید شدند.":
+       ": توافق "+familyCount+" از "+activeFamilyCount+" خانواده مستقل، روند قوی، ماشه کندل بسته‌شده و نسبت سود به زیان تأیید شدند؛ SCALP خاموش است.");
    }
   }
  }
