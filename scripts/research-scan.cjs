@@ -101,7 +101,7 @@ function bucketReasons(rows) {
     hypotheticalSignalPerformance: [],
     limitations: [
       "این آزمایش فقط تحلیل و ردیابی کاغذی است و سفارش واقعی ثبت نمی‌کند.",
-      "بازده فرضی بر اساس قیمت ورود پیشنهادی محاسبه می‌شود؛ پرشدن واقعی Limit تأیید نشده است.",
+      "ورود در این آزمایش با قیمت بازار ثبت می‌شود؛ هیچ سفارش واقعی اجرا نمی‌شود.",
       "بازده خالص فرضی فقط کارمزد رفت‌وبرگشت 0.12% را کم می‌کند؛ اسلیپیج و فاندینگ لحاظ نشده‌اند.",
       "نمونه‌های 15/30/60 دقیقه‌ای قیمت لحظه‌ای تمام نمادهای انتخاب‌شده‌اند، نه اثبات ترتیب برخورد SL/TP درون کندل.",
       "فهرست Movers40 فقط وقتی معتبر است که universe=movers40 فعال باشد و metadata انتخاب 20 برنده/20 بازنده در گزارش ثبت شود."
@@ -113,16 +113,65 @@ function bucketReasons(rows) {
     browser = await chromium.launch({ headless: true });
     const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
     page.setDefaultTimeout(45000);
+    const browserDiagnostics = [];
+    page.on("pageerror", error => browserDiagnostics.push({ type: "pageerror", message: String(error?.stack || error) }));
+    page.on("console", message => {
+      if (message.type() === "error") browserDiagnostics.push({ type: "console", message: message.text() });
+    });
+    page.on("requestfailed", request => browserDiagnostics.push({
+      type: "requestfailed", url: request.url(), error: request.failure()?.errorText || "unknown"
+    }));
     await page.goto("http://127.0.0.1:" + PORT + "/?universe=movers40", { waitUntil: "domcontentloaded", timeout: 30000 });
 
-    await page.waitForFunction(() => {
-      const t = document.querySelector("#connection")?.innerText || "";
-      return t.includes("متصل") || t.includes("برقرار") || t.includes("خطا");
-    }, undefined, { timeout: 90000 });
+    // The UI's automatic connection test may not start if an earlier startup routine throws.
+    // Wait briefly, then invoke the same public test function once as a controlled fallback.
+    await page.waitForTimeout(12000);
+    let readiness = await page.evaluate(() => ({
+      connection: document.querySelector("#connection")?.innerText || "",
+      testButtonExists: !!document.querySelector("#testConnection"),
+      testButtonDisabled: !!document.querySelector("#testConnection")?.disabled,
+      scanButtonExists: !!document.querySelector("#scanBtn"),
+      testFunctionExists: typeof window.testConnection === "function",
+      scanFunctionExists: typeof window.scanMarket === "function",
+      readyState: document.readyState
+    }));
+    if (readiness.testFunctionExists && /در حال بررسی اتصال Worker/.test(readiness.connection)) {
+      await page.evaluate(() => window.testConnection());
+    }
+
+    try {
+      await page.waitForFunction(() => {
+        const t = document.querySelector("#connection")?.innerText || "";
+        return /متصل|برقرار|خطا/.test(t) && !/در حال آزمایش/.test(t);
+      }, undefined, { timeout: 35000 });
+    } catch (error) {
+      const diagnosticState = await page.evaluate(() => ({
+        connection: document.querySelector("#connection")?.innerText || "",
+        scanStatus: document.querySelector("#scanStatus")?.innerText || "",
+        testButtonDisabled: !!document.querySelector("#testConnection")?.disabled,
+        scanButtonDisabled: !!document.querySelector("#scanBtn")?.disabled,
+        testFunctionExists: typeof window.testConnection === "function",
+        scanFunctionExists: typeof window.scanMarket === "function",
+        readyState: document.readyState,
+        pageText: (document.body?.innerText || "").slice(0, 2500)
+      })).catch(e => ({ evaluationError: String(e) }));
+      report.browserDiagnostics = browserDiagnostics;
+      report.readinessDiagnostics = { initial: readiness, final: diagnosticState };
+      throw new Error("برنامه در مرحله آماده‌سازی اتصال متوقف شد: " +
+        JSON.stringify({ readiness: diagnosticState, browserDiagnostics }).slice(0, 12000) +
+        " | Original: " + String(error?.message || error));
+    }
     await page.waitForFunction(() => {
       const b = document.querySelector("#testConnection");
       return b && !b.disabled;
     }, undefined, { timeout: 45000 });
+    report.browserDiagnostics = browserDiagnostics;
+    report.readinessDiagnostics = { initial: readiness, final: await page.evaluate(() => ({
+      connection: document.querySelector("#connection")?.innerText || "",
+      testButtonDisabled: !!document.querySelector("#testConnection")?.disabled,
+      scanButtonDisabled: !!document.querySelector("#scanBtn")?.disabled,
+      readyState: document.readyState
+    })) };
 
     await page.locator("#maxSymbols").fill(String(SYMBOLS));
     await page.locator("#minFamilies").selectOption("2");
