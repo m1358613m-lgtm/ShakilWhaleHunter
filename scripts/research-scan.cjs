@@ -85,11 +85,11 @@ function bucketReasons(rows) {
     scanStatus: "not_started",
     status: "running",
     configuration: {
+      entryMode: "MARKET",
       bodyThresholdATR: 0.20,
       breakoutPriorClosedCandles: 6,
       minIndependentFamilies: 2,
       minTrendStrength: 60,
-      maxEntryDeviationPct: 0.30,
       feePerSidePct: FEE_PER_SIDE_PCT,
       horizonsMinutes: HORIZONS_MIN
     },
