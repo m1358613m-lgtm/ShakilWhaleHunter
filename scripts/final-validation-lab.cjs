@@ -27,7 +27,7 @@ function classifyRegime(evidence) {
   };
 }
 function summarize(rows) {
-  const values=rows.map(x=>Number(x.netReturnPctAfterFees)).filter(Number.isFinite);
+  const values=rows.filter(x=>x.netReturnPctAfterFees!==null && x.netReturnPctAfterFees!==undefined).map(x=>Number(x.netReturnPctAfterFees)).filter(Number.isFinite);
   const n=values.length, positive=values.filter(x=>x>0).length;
   const avg=n?values.reduce((a,b)=>a+b,0)/n:null;
   const sorted=[...values].sort((a,b)=>a-b);
