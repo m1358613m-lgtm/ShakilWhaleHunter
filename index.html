@@ -288,7 +288,7 @@ main,.page,.panel{min-width:0;max-width:100%}
 <div class="tablewrap"><table>
 <thead><tr>
 <th>نماد</th><th>جهت</th><th>توافق خانواده</th><th>رأی خانواده‌ها</th>
-<th>قیمت بازار</th><th>قیمت Limit / تشخیصی</th><th>SL</th><th>TP1</th><th>TP2</th><th>TP3</th>
+<th>قیمت ورود بازار</th><th>SL</th><th>TP1</th><th>TP2</th><th>TP3</th>
 <th>قدرت روند</th><th>علت تصمیم</th><th>تأیید ورود</th><th>مراحل تصمیم</th><th>جزئیات</th>
 </tr></thead>
 <tbody id="results"><tr><td colspan="15" class="muted">هنوز اسکن انجام نشده است.</td></tr></tbody>
@@ -1250,14 +1250,9 @@ function entryConfirmation(direction,c5,trendAligned,strength,minStrength,scalpV
  }
  const setupType=breakout?"BREAKOUT":"NONE";
  const referenceLevel=direction==="LONG"?high:low;
- const limitEntry=direction==="LONG"?referenceLevel+a*.05:referenceLevel-a*.05;
  const entryZone={low:referenceLevel-a*.15,high:referenceLevel+a*.15};
  const marketValid=Number.isFinite(Number(marketPrice))&&Number(marketPrice)>0;
- const limitSideValid=marketValid;
- const limitGapPct=marketValid?Math.abs(Number(marketPrice)-limitEntry)/Number(marketPrice)*100:null;
- const limitDistanceATR=marketValid?Math.abs(Number(marketPrice)-limitEntry)/a:Infinity;
- const limitReachable=marketValid;
- const metrics={...baseMetrics,body,atr:a,ratio,ema20:e20,emaDistanceATR,pullbackLookbackCandles:pullbackLookback,pullbackTouchBarsAgo,pullbackTouchToleranceATR,maxPullbackReclaimDistanceATR,priorCandleCount:prior.length,priorWindowStart,priorWindowEnd,priorHigh:high,priorLow:low,breakoutReference,breakoutDistance,breakoutDistancePct,breakoutDistanceATR,lastCandleTime,lastCandleCloseTime,breakout,pullback,trigger,requiredBodyATR:.20,setupType,referenceLevel,limitEntry,entryZone,limitGapPct,limitDistanceATR,limitReachable,candleOpen:last.open,candleClose:last.close,candleHigh:last.high,candleLow:last.low,candleDirection,aboveEma20,belowEma20,bodyPass:ratio>=.20,trendAligned,strength,minStrength,scalpDirection};
+ const metrics={...baseMetrics,body,atr:a,ratio,ema20:e20,emaDistanceATR,pullbackLookbackCandles:pullbackLookback,pullbackTouchBarsAgo,pullbackTouchToleranceATR,maxPullbackReclaimDistanceATR,priorCandleCount:prior.length,priorWindowStart,priorWindowEnd,priorHigh:high,priorLow:low,breakoutReference,breakoutDistance,breakoutDistancePct,breakoutDistanceATR,lastCandleTime,lastCandleCloseTime,breakout,pullback,trigger,requiredBodyATR:.20,setupType,referenceLevel,entryZone,candleOpen:last.open,candleClose:last.close,candleHigh:last.high,candleLow:last.low,candleDirection,aboveEma20,belowEma20,bodyPass:ratio>=.20,trendAligned,strength,minStrength,scalpDirection};
  if(!trendAligned)return {ok:false,reason:"روند چندتایم‌فریمی با جهت موردنظر هم‌راستا نیست",...metrics};
  if(strength<minStrength)return {ok:false,reason:"قدرت روند کمتر از حداقل اجباری "+minStrength+" است",...metrics};
  if(scalpDirection!=="OFF"&&scalpDirection!==direction)return {ok:false,reason:"Precision Scalper جهت "+direction+" را تأیید نکرده است؛ "+(scalpVote?.reason||"شرط‌های ورود کامل نیستند"),...metrics};
@@ -1484,7 +1479,7 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   signalPrice:price,
   suggestedEntry:levels.entry,
   lastClosedPrice,
-  entryGapPct:confirm.limitGapPct,
+  entryGapPct:0,
   entryZone:confirm.entryZone,
   entrySetupType:confirm.setupType,
   families,
@@ -2502,7 +2497,7 @@ function buildNearSignalCandidates(source=results){
   else if(setupMissing)stage=confirm.breakout?(!candleAligned?"شکست تشکیل شده؛ منتظر کندل تأییدی هم‌جهت":confirm.bodyPass===false?"شکست تشکیل شده؛ منتظر بدنه کندل قوی‌تر":"شکست تشکیل شده؛ منتظر تأیید نهایی"):"منتظر شکست معتبر سقف/کف ۶ کندل";
   else if(!trendAligned)stage="ضعیف؛ نیازمند تأیید روند";
   else if(strength<minStrength)stage="روند هم‌جهت؛ قدرت ناکافی";
-  else if(proximityScore>=80&&confirm.ok&&confirm.limitReachable&&confirm.bodyPass)stage="بسیار نزدیک به ورود";
+  else if(proximityScore>=80&&confirm.ok&&confirm.bodyPass)stage="بسیار نزدیک به ورود";
   else if(proximityScore>=60)stage="در حال تکمیل؛ چند فیلتر باقی است";
   const blockers=[...(confirm.diagnosticReasons||[])];
   if(missedLimit&&!blockers.some(x=>x.includes("Limit")))blockers.unshift(limitReason||"ماشه تشکیل شده اما ورود از محدوده Limit خارج است؛ قیمت را تعقیب نکن");
@@ -2667,10 +2662,10 @@ function decisionStageText(r){
  else if(c.trendAligned===false||reason.includes("روند چندتایم‌فریمی")||reason.includes("قدرت روند"))stage2="۲ آمادگی ماشه: رد؛ فیلتر روند";
  else if(c.bodyPass===false||c.trigger===false||reason.includes("شرایط تشکیل ناحیه ورود")||diagnostic.includes("شکست معتبر")||diagnostic.includes("کندل نزولی")||diagnostic.includes("کندل صعودی"))stage2="۲ آمادگی ماشه: رد؛ شرط شکست/کندل تأییدی";
  let stage3="۳ اعتبار ورود بازار و ریسک: تأیید";
- if(conflict||active<required||count<required||stage2!=="۲ آمادگی ماشه: تأیید")stage3="۳ اعتبار Limit و ریسک: بررسی نشد";
+ if(conflict||active<required||count<required||stage2!=="۲ آمادگی ماشه: تأیید")stage3="۳ اعتبار ورود بازار و ریسک: بررسی نشد";
  else if(reason.includes("قیمت لحظه‌ای بازار معتبر نیست"))stage3="۳ اعتبار ورود بازار و ریسک: رد؛ قیمت نامعتبر";
- else if(reason.includes("نسبت سود به زیان")||reason.includes("کارمزد")||diagnostic.includes("سود خالص هدف اول")||diagnostic.includes("نسبت سود به زیان"))stage3="۳ اعتبار Limit و ریسک: رد؛ نسبت سود/هزینه";
- else if(String(r.status||"")==="WAIT"&&!c.ok)stage3="۳ اعتبار Limit و ریسک: رد؛ فیلتر نهایی";
+ else if(reason.includes("نسبت سود به زیان")||reason.includes("کارمزد")||diagnostic.includes("سود خالص هدف اول")||diagnostic.includes("نسبت سود به زیان"))stage3="۳ اعتبار ورود بازار و ریسک: رد؛ نسبت سود/هزینه";
+ else if(String(r.status||"")==="WAIT"&&!c.ok)stage3="۳ اعتبار ورود بازار و ریسک: رد؛ فیلتر نهایی";
  return stage1+" | "+stage2+" | "+stage3;
 }
 
@@ -2698,8 +2693,7 @@ function renderResults(){
   <td class="${sideClass(r.status)}">${escapeHTML(r.status)}</td>
   <td>${escapeHTML(agreement)}</td>
   <td title="${escapeHTML(familyText)}">${escapeHTML(familyText)}</td>
-  <td>${fmtPrice(r.signalPrice,r.symbol)}</td>
-  <td>${fmtPrice(l.entry??(hasLimitCandidate(r)?r.confirm.limitEntry:null),r.symbol)}${hasLimitCandidate(r)?' <small class="wait">تشخیصی</small>':""}</td>
+  <td>${fmtPrice(l.entry??r.signalPrice,r.symbol)}</td>
   <td>${fmtPrice(l.sl,r.symbol)}</td>
   <td>${fmtPrice(l.tp1,r.symbol)}</td>
   <td>${fmtPrice(l.tp2,r.symbol)}</td>
@@ -2847,10 +2841,8 @@ function showDetails(r,targetId="detailOutput"){
 
  html+=`<div class="cardrow"><b>قیمت لحظه‌ای بازار</b><span>${fmtPrice(r.signalPrice,r.symbol)}</span></div>`;
  html+=`<div class="cardrow"><b>قیمت فعلی بازار (صرفاً اطلاع)</b><span>${fmtPrice(r.signalPrice,r.symbol)}</span></div>`;
- html+=`<div class="cardrow"><b>${hasLimitCandidate(r)?"قیمت Limit بالقوه (تشخیصی؛ هنوز سیگنال نیست)":"قیمت سفارش Limit پیشنهادی"}</b><span>${fmtPrice(r.levels?.entry??(hasLimitCandidate(r)?r.confirm.limitEntry:null),r.symbol)}</span></div>`;
- html+=`<div class="cardrow"><b>محدوده تقریبی ورود</b><span>${fmtPrice(r.entryZone?.low,r.symbol)} تا ${fmtPrice(r.entryZone?.high,r.symbol)}</span></div>`;
- html+=`<div class="cardrow"><b>فاصله بازار تا Limit</b><span>${fmt(r.entryGapPct,3)}%</span></div>`;
- html+=`<div class="cardrow"><b>اعتبار انتظار سفارش</b><span>۶ کندل ۵ دقیقه‌ای؛ در صورت عدم لمس، منقضی می‌شود</span></div>`;
+ html+=`<div class="cardrow"><b>قیمت ورود بازار</b><span>${fmtPrice(r.levels?.entry??r.signalPrice,r.symbol)}</span></div>`;
+ html+=`<div class="cardrow"><b>روش ورود</b><span>ورود فرضی در قیمت لحظه‌ای بازار هنگام تأیید سیگنال</span></div>`;
  html+=`<div class="cardrow"><b>نوع ستاپ</b><span>${r.entrySetupType==="BREAKOUT"?"شکست معتبر":r.entrySetupType==="EMA20_PULLBACK"?"پولبک EMA20":"—"}</span></div>`;
  html+=`<div class="cardrow"><b>قدرت روند</b><span>${r.consensusDirection==="WAIT"?"قابل محاسبه نیست؛ جهت توافق‌شده وجود ندارد":r.strength+"/100"} | حداقل لازم: ${r.requiredStrength||MIN_TREND_STRENGTH}</span></div>`;
  html+=`<div class="cardrow"><b>قدرت ورود</b><span>${r.entryStrength}/100</span></div>`;
