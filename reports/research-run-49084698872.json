@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "experiment": "entry-body-0.20ATR_breakout-6-candles",
+  "sourceBranch": "research-entry-filters-020-6",
+  "sourceCommit": "be8fe1a32e6e4b346450e8a497475c349cd8a0ef",
+  "runId": "49084698872",
+  "runNumber": "14",
+  "startedAt": "2026-12-13T08:00:35.132Z",
+  "finishedAt": "2026-12-13T08:02:05.394Z",
+  "scanSymbolsRequested": 40,
+  "scanStatus": "not_started",
+  "status": "error",
+  "configuration": {
+    "bodyThresholdATR": 0.2,
+    "breakoutPriorClosedCandles": 6,
+    "minIndependentFamilies": 2,
+    "minTrendStrength": 60,
+    "maxEntryDeviationPct": 0.3,
+    "feePerSidePct": 0.06,
+    "horizonsMinutes": [
+      15,
+      30,
+      60
+    ]
+  },
+  "summary": {},
+  "scanRows": [],
+  "nearCandidates": [],
+  "rejectionAnalysis": {},
+  "marketSnapshots": [],
+  "hypotheticalSignalPerformance": [],
+  "limitations": [
+    "این آزمایش فقط تحلیل و ردیابی کاغذی است و سفارش واقعی ثبت نمی‌کند.",
+    "بازده فرضی بر اساس قیمت ورود پیشنهادی محاسبه می‌شود؛ پرشدن واقعی Limit تأیید نشده است.",
+    "بازده خالص فرضی فقط کارمزد رفت‌وبرگشت 0.12% را کم می‌کند؛ اسلیپیج و فاندینگ لحاظ نشده‌اند.",
+    "نمونه‌های 15/30/60 دقیقه‌ای قیمت لحظه‌ای تمام نمادهای انتخاب‌شده‌اند، نه اثبات ترتیب برخورد SL/TP درون کندل.",
+    "فهرست Movers40 فقط وقتی معتبر است که universe=movers40 فعال باشد و metadata انتخاب 20 برنده/20 بازنده در گزارش ثبت شود."
+  ],
+  "error": "page.waitForFunction: Timeout 90000ms exceeded.\n    at /home/runner/work/ShakilWhaleHunter/ShakilWhaleHunter/research/scripts/research-scan.cjs:118:16"
+}
