@@ -37,9 +37,9 @@ function bucketReasons(rows) {
     stage2_trigger_approved: stageCount("۲ آمادگی ماشه", "تأیید"),
     stage2_trigger_rejected: rows.filter(row => /۲ آمادگی ماشه: رد/.test(row.decisionStages || "")).length,
     stage2_not_evaluated: rows.filter(row => /۲ آمادگی ماشه: بررسی نشد/.test(row.decisionStages || "")).length,
-    stage3_risk_approved: stageCount("۳ اعتبار Limit و ریسک", "تأیید"),
-    stage3_risk_rejected: rows.filter(row => /۳ اعتبار Limit و ریسک: رد/.test(row.decisionStages || "")).length,
-    stage3_not_evaluated: rows.filter(row => /۳ اعتبار Limit و ریسک: بررسی نشد/.test(row.decisionStages || "")).length
+    stage3_risk_approved: stageCount("۳ اعتبار ورود بازار و ریسک", "تأیید"),
+    stage3_risk_rejected: rows.filter(row => /۳ اعتبار ورود بازار و ریسک: رد/.test(row.decisionStages || "")).length,
+    stage3_not_evaluated: rows.filter(row => /۳ اعتبار ورود بازار و ریسک: بررسی نشد/.test(row.decisionStages || "")).length
   };
   const exact = {};
   for (const row of rows) {
@@ -196,15 +196,15 @@ function bucketReasons(rows) {
         familyAgreement: c[2] || "",
         familyVotes: c[3] || "",
         marketPriceText: c[4] || "",
-        entryPriceText: c[5] || "",
-        stopText: c[6] || "",
-        tp1Text: c[7] || "",
-        tp2Text: c[8] || "",
-        tp3Text: c[9] || "",
-        trendStrength: c[10] || "",
-        reason: c[11] || "",
-        entryConfirmation: c[12] || "",
-        decisionStages: c[13] || ""
+        entryPriceText: c[4] || "",
+        stopText: c[5] || "",
+        tp1Text: c[6] || "",
+        tp2Text: c[7] || "",
+        tp3Text: c[8] || "",
+        trendStrength: c[9] || "",
+        reason: c[10] || "",
+        entryConfirmation: c[11] || "",
+        decisionStages: c[12] || ""
       })).filter(r => r.symbol && !r.symbol.includes("داده‌ای برای نمایش"));
 
       const nearCandidates = cells("#nearSignalRows tr").map(c => ({
