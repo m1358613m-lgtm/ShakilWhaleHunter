@@ -1252,13 +1252,20 @@ function entryConfirmation(direction,c5,trendAligned,strength,minStrength,scalpV
  const referenceLevel=direction==="LONG"?high:low;
  const entryZone={low:referenceLevel-a*.15,high:referenceLevel+a*.15};
  const marketValid=Number.isFinite(Number(marketPrice))&&Number(marketPrice)>0;
- const metrics={...baseMetrics,body,atr:a,ratio,ema20:e20,emaDistanceATR,pullbackLookbackCandles:pullbackLookback,pullbackTouchBarsAgo,pullbackTouchToleranceATR,maxPullbackReclaimDistanceATR,priorCandleCount:prior.length,priorWindowStart,priorWindowEnd,priorHigh:high,priorLow:low,breakoutReference,breakoutDistance,breakoutDistancePct,breakoutDistanceATR,lastCandleTime,lastCandleCloseTime,breakout,pullback,trigger,requiredBodyATR:.20,setupType,referenceLevel,entryZone,candleOpen:last.open,candleClose:last.close,candleHigh:last.high,candleLow:last.low,candleDirection,aboveEma20,belowEma20,bodyPass:ratio>=.20,trendAligned,strength,minStrength,scalpDirection};
+ const marketGap=marketValid?(direction==="LONG"?Number(marketPrice)-last.close:direction==="SHORT"?last.close-Number(marketPrice):0):null;
+ const marketGapATR=marketValid&&a>0?marketGap/a:null;
+ const maxMarketGapATR=.50;
+ const marketStillBeyondBreakout=marketValid&&(direction==="LONG"?Number(marketPrice)>=referenceLevel:direction==="SHORT"?Number(marketPrice)<=referenceLevel:false);
+ const metrics={...baseMetrics,body,atr:a,ratio,ema20:e20,emaDistanceATR,pullbackLookbackCandles:pullbackLookback,pullbackTouchBarsAgo,pullbackTouchToleranceATR,maxPullbackReclaimDistanceATR,priorCandleCount:prior.length,priorWindowStart,priorWindowEnd,priorHigh:high,priorLow:low,breakoutReference,breakoutDistance,breakoutDistancePct,breakoutDistanceATR,lastCandleTime,lastCandleCloseTime,breakout,pullback,trigger,requiredBodyATR:.20,setupType,referenceLevel,entryZone,candleOpen:last.open,candleClose:last.close,candleHigh:last.high,candleLow:last.low,candleDirection,aboveEma20,belowEma20,bodyPass:ratio>=.20,marketPrice:marketValid?Number(marketPrice):null,marketGap,marketGapATR,maxMarketGapATR,marketStillBeyondBreakout,trendAligned,strength,minStrength,scalpDirection};
+ if(!marketValid)return {ok:false,reason:"قیمت لحظه‌ای بازار معتبر نیست",...metrics};
  if(!trendAligned)return {ok:false,reason:"روند چندتایم‌فریمی با جهت موردنظر هم‌راستا نیست",...metrics};
  if(strength<minStrength)return {ok:false,reason:"قدرت روند کمتر از حداقل اجباری "+minStrength+" است",...metrics};
  if(scalpDirection!=="OFF"&&scalpDirection!==direction)return {ok:false,reason:"Precision Scalper جهت "+direction+" را تأیید نکرده است؛ "+(scalpVote?.reason||"شرط‌های ورود کامل نیستند"),...metrics};
  if(ratio<.20)return {ok:false,reason:"بدنه کندل بسته‌شده کمتر از ۰٫۲۰ ATR است",...metrics};
  if(!trigger){const why=[];if(!breakout)why.push("شکست معتبر سقف/کف ۶ کندل قبلی با قیمت بسته‌شدن تأیید نشده؛ رنگ کندل شرط نیست و پولبک EMA20 نیز اجباری نیست");return {ok:false,reason:"شرایط تشکیل ناحیه ورود کامل نیست: "+why.join("؛ "),...metrics};}
- return {ok:true,reason:scalpDirection==="OFF"?"ورود بازار پس از شکست معتبر و بدنه کافی تأیید شد؛ رنگ کندل و پولبک EMA20 شرط ورود نیستند و SCALP دستی خاموش است":"ورود بازار پس از شکست معتبر، بدنه کافی و تأیید Precision Scalper تأیید شد",...metrics};
+ if(!marketStillBeyondBreakout)return {ok:false,reason:"قیمت بازار به پشت سطح شکست برگشته؛ شکست حفظ نشده است",...metrics};
+ if(marketGapATR>maxMarketGapATR)return {ok:false,reason:"فاصله قیمت بازار از بسته‌شدن کندل شکست بیش از ۰٫۵ ATR است؛ ورود دیرهنگام و تعقیب قیمت ممنوع",...metrics};
+ return {ok:true,reason:scalpDirection==="OFF"?"ورود بازار پس از شکست معتبر، بدنه کافی و فاصله مجاز قیمت بازار تأیید شد؛ رنگ کندل و پولبک EMA20 شرط ورود نیستند و SCALP دستی خاموش است":"ورود بازار پس از شکست معتبر، بدنه کافی، فاصله مجاز قیمت و تأیید Precision Scalper تأیید شد",...metrics};
 }
 
 /* NET REWARD / RISK AFTER FEES */
@@ -2727,6 +2734,7 @@ function decisionStageText(r){
  let stage2="۲ آمادگی ماشه: تأیید";
  if(conflict||active<required||count<required)stage2="۲ آمادگی ماشه: بررسی نشد";
  else if(c.trendAligned===false||reason.includes("روند چندتایم‌فریمی")||reason.includes("قدرت روند"))stage2="۲ آمادگی ماشه: رد؛ فیلتر روند";
+ else if(/فاصله قیمت بازار|قیمت بازار به پشت سطح شکست/.test(reason+" "+diagnostic))stage2="۲ آمادگی ماشه: رد؛ فاصله ورود/حفظ شکست";
  else if(c.bodyPass===false||c.trigger===false||reason.includes("شرایط تشکیل ناحیه ورود")||diagnostic.includes("شکست معتبر")||diagnostic.includes("کندل نزولی")||diagnostic.includes("کندل صعودی"))stage2="۲ آمادگی ماشه: رد؛ شرط شکست/کندل تأییدی";
  let stage3="۳ اعتبار ورود بازار و ریسک: تأیید";
  if(conflict||active<required||count<required||stage2!=="۲ آمادگی ماشه: تأیید")stage3="۳ اعتبار ورود بازار و ریسک: بررسی نشد";
