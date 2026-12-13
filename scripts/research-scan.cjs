@@ -348,9 +348,9 @@ function bucketReasons(rows) {
               "?interval=Min5&start=" + Math.floor(fromTime / 1000) +
               "&end=" + Math.floor(Date.now() / 1000);
             try {
-              const k = normalizeKlines(await api(url));
+              const k = closedCandles(normalizeKlines(await api(url)), "Min5");
               candles[s] = k.map(c => ({
-                time:c.time,open:c.open,high:c.high,low:c.low,close:c.close,volume:c.volume
+                time:c.time,open:c.open,high:c.high,low:c.low,close:c.close,volume:c.vol
               }));
             } catch (e) {
               candles[s] = { error:String(e?.message || e) };
