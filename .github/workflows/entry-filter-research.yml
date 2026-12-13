@@ -9,6 +9,7 @@ on:
       - ".github/workflows/entry-filter-research.yml"
       - "index.html"
       - "scripts/research-scan.cjs"
+      - "scripts/breakout-retest-lab.cjs"
   workflow_dispatch:
     inputs:
       scan_symbols:
