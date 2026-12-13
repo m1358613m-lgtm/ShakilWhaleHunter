@@ -275,6 +275,27 @@ function bucketReasons(rows) {
         row.tp3 = number(row.tp3Text);
         row.confirmedDirection = ["LONG", "SHORT"].includes(row.status) ? row.status : null;
       }
+      const evidenceBySymbol=new Map(evidence.map(x=>[x.symbol,x]));
+      for(const row of scanRows){
+        const quote=evidenceBySymbol.get(row.symbol);
+        row.quoteSnapshot=quote?.quoteSnapshot||null;
+        if(Number(quote?.price)>0){
+          row.marketPrice=Number(quote.price);
+          row.entryPrice=Number(quote.price);
+        }
+      }
+      const quoteRows=scanRows.map(row=>row.quoteSnapshot).filter(Boolean);
+      const quoteAges=quoteRows.map(q=>Number(q.ageAtReceiptMs)).filter(Number.isFinite);
+      const quoteAudit={
+        source:"MEXC_FUTURES_CONTRACT_TICKER",
+        maxAllowedAgeMs:5000,
+        totalAnalyzedRows:scanRows.length,
+        freshQuoteRows:quoteRows.length,
+        missingQuoteRows:scanRows.length-quoteRows.length,
+        oldestQuoteAgeMs:quoteAges.length?Math.max(...quoteAges):null,
+        newestQuoteAgeMs:quoteAges.length?Math.min(...quoteAges):null,
+        exchangeClock:window.__WH_QUOTE_CLOCK||null
+      };
       const signals = scanRows.filter(r => r.confirmedDirection);
       const rejected = scanRows.filter(r => !r.confirmedDirection);
       return {
@@ -288,6 +309,7 @@ function bucketReasons(rows) {
         errorCount: Number(txt("statErrors")) || errorDetails.length,
         errorDetails: errorDetails.slice(0, 40),
         scanRows,
+        quoteAudit,
         nearCandidates,
         rejectionRows: rejected,
         signalRows: signals,

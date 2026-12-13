@@ -1302,6 +1302,8 @@ function calculateNetRewardRisk(direction,entry,sl,tp1,tp2){
 /* ANALYZE ONE SYMBOL */
 async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
  const data={},dataCheckedAt={};
+ let quoteTicker=null;
+ let quoteSnapshot=null;
 
  for(const tf of ["Min5","Min15","Min60","Hour4"]){
   data[tf]=await getKlines(symbol,tf,140);
@@ -1362,10 +1364,46 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   familyCount>=requiredFamilies&&
   enoughIndependentFamilies;
 
- const rawPrice=ticker?.lastPrice??ticker?.last??ticker?.price;
- const parsedPrice=Number(rawPrice);
+ // Refresh the exact contract ticker after candle collection, immediately before
+ // calculating the signal levels. The price and exchange trade timestamp are audited.
+ const quoteRequestStartedAt=Date.now();
+ const quoteRaw=await api(API_BASE+"/ticker?symbol="+encodeURIComponent(symbol));
+ const quoteReceivedAt=Date.now();
+ quoteTicker=quoteRaw?.data&&typeof quoteRaw.data==="object"&&!Array.isArray(quoteRaw.data)
+  ?quoteRaw.data
+  :parseArray(quoteRaw).find(x=>(x.symbol||x.contractCode)===symbol);
+ if(!quoteTicker||(quoteTicker.symbol||quoteTicker.contractCode)!==symbol){
+  throw new Error("تیکر تازه و منطبق برای "+symbol+" دریافت نشد؛ تحلیل متوقف شد.");
+ }
+ const quoteClock=window.__WH_QUOTE_CLOCK;
+ const exchangeTimestamp=toMs(quoteTicker.timestamp);
+ if(!quoteClock||!Number.isFinite(quoteClock.offsetMs)||!Number.isFinite(exchangeTimestamp)){
+  throw new Error("زمان سرور یا timestamp تیکر "+symbol+" معتبر نیست؛ تحلیل متوقف شد.");
+ }
+ const estimatedExchangeNow=quoteReceivedAt+quoteClock.offsetMs;
+ const quoteAgeMs=estimatedExchangeNow-exchangeTimestamp;
+ const maxQuoteAgeMs=5000;
+ if(quoteAgeMs < -1000 || quoteAgeMs > maxQuoteAgeMs){
+  throw new Error("قیمت "+symbol+" کهنه/نامعتبر است؛ سن تیکر "+Math.round(quoteAgeMs)+"ms (حد مجاز "+maxQuoteAgeMs+"ms).");
+ }
+ const parsedPrice=Number(quoteTicker.lastPrice??quoteTicker.last??quoteTicker.price);
  const marketPriceValid=Number.isFinite(parsedPrice)&&parsedPrice>0;
- const price=marketPriceValid?parsedPrice:i15.close;
+ if(!marketPriceValid)throw new Error("قیمت زنده "+symbol+" نامعتبر است؛ تحلیل متوقف شد.");
+ const price=parsedPrice;
+ quoteSnapshot={
+  symbol,
+  price,
+  bid1:Number(quoteTicker.bid1)||null,
+  ask1:Number(quoteTicker.ask1)||null,
+  exchangeTradeTimestamp:exchangeTimestamp,
+  exchangeTradeTime:new Date(exchangeTimestamp).toISOString(),
+  requestStartedAt:new Date(quoteRequestStartedAt).toISOString(),
+  responseReceivedAt:new Date(quoteReceivedAt).toISOString(),
+  estimatedExchangeNowAtReceipt:new Date(estimatedExchangeNow).toISOString(),
+  ageAtReceiptMs:Number(quoteAgeMs.toFixed(1)),
+  maxAllowedAgeMs:maxQuoteAgeMs,
+  source:"MEXC_FUTURES_CONTRACT_TICKER"
+ };
 
  const lastClosed5=c5.at(-1);
  const lastClosedPrice=lastClosed5.close;
@@ -1532,7 +1570,8 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   candles:data,
   dataCheckedAt,
   updated:Date.now(),
-  ticker
+  ticker:quoteTicker,
+  quoteSnapshot
  };
 }
 
@@ -1542,6 +1581,21 @@ const MOVER_MIN_TURNOVER_USDT = 1000000;
 const MOVER_MAX_SPREAD_PCT = 0.30;
 
 async function getMarket(){
+ const pingStartedAt=Date.now();
+ const pingRaw=await api(API_BASE+"/ping");
+ const pingReceivedAt=Date.now();
+ const exchangeServerTime=Number(pingRaw?.data);
+ if(!Number.isFinite(exchangeServerTime)||exchangeServerTime<=0){
+  throw new Error("زمان سرور MEXC از ping معتبر دریافت نشد؛ اسکن برای جلوگیری از قیمت بدون زمان متوقف شد.");
+ }
+ const localMidpoint=(pingStartedAt+pingReceivedAt)/2;
+ window.__WH_QUOTE_CLOCK={
+  exchangeServerTime,
+  pingStartedAt,
+  pingReceivedAt,
+  offsetMs:exchangeServerTime-localMidpoint,
+  checkedAt:new Date(pingReceivedAt).toISOString()
+ };
  const tickerRaw=await api(API_BASE+"/ticker");
  const tickers=parseArray(tickerRaw);
 
@@ -2459,6 +2513,7 @@ async function scanMarket(){
     symbol:x.symbol,status:x.status,direction:x.direction,
     consensusDirection:x.consensusDirection,
     price:x.price,signalPrice:x.signalPrice,
+    quoteSnapshot:x.quoteSnapshot||null,
     levels:x.levels,rewardRisk:x.rewardRisk,
     strength:x.strength,familyCount:x.familyCount,
     activeFamilyCount:x.activeFamilyCount,
