@@ -288,7 +288,7 @@ function bucketReasons(rows) {
       const quoteAges=quoteRows.map(q=>Number(q.ageAtReceiptMs)).filter(Number.isFinite);
       const quoteAudit={
         source:"MEXC_FUTURES_CONTRACT_TICKER",
-        maxAllowedAgeMs:5000,
+        maxAllowedAgeMs:1000,
         totalAnalyzedRows:scanRows.length,
         freshQuoteRows:quoteRows.length,
         missingQuoteRows:scanRows.length-quoteRows.length,

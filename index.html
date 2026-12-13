@@ -1382,7 +1382,7 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
  }
  const estimatedExchangeNow=quoteReceivedAt+quoteClock.offsetMs;
  const quoteAgeMs=estimatedExchangeNow-exchangeTimestamp;
- const maxQuoteAgeMs=5000;
+ const maxQuoteAgeMs=1000;
  if(quoteAgeMs < -1000 || quoteAgeMs > maxQuoteAgeMs){
   throw new Error("قیمت "+symbol+" کهنه/نامعتبر است؛ سن تیکر "+Math.round(quoteAgeMs)+"ms (حد مجاز "+maxQuoteAgeMs+"ms).");
  }
