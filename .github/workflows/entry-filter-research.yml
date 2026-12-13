@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       scan_symbols:
-        description: "Validate research branch: 2-of-3 family gates, 40 liquid MEXC USDT perpetuals"
+        description: "Validate research branch: 2-of-3 family gates, 40 liquid MEXC USDT perpetuals, max 0.50 ATR market gap"
         required: true
         type: choice
         options:
