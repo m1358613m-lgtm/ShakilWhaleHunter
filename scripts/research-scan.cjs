@@ -4,6 +4,7 @@ const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
 const { chromium } = require("playwright");
+const { runBreakoutRetestLab } = require("./breakout-retest-lab.cjs");
 
 const PORT = 4173;
 const SYMBOLS = Math.max(5, Math.min(40, Number(process.env.SCAN_SYMBOLS) || 40));
@@ -299,6 +300,7 @@ function bucketReasons(rows) {
     report.status = scanData.scanStatus.includes("پایان موفق") ? "scan_success_tracking" : "scan_error";
     report.rejectionAnalysis = bucketReasons(scanData.scanRows);
     report.signalEvidence = scanData.signalEvidence || [];
+    report.breakoutRetestLab = runBreakoutRetestLab(scanData.signalEvidence || []);
     report.signalEvidenceCapturedAt = new Date().toISOString();
     report.summary = {
       requested: scanData.requestedSymbols,
