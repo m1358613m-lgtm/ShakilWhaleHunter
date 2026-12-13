@@ -1,0 +1,87 @@
+name: SHAKIL WHALE HUNTER balanced-family gate validation
+
+on:
+  push:
+    branches:
+      - main
+      - research-entry-filters-020-6
+    paths:
+      - ".github/workflows/entry-filter-research.yml"
+      - "index.html"
+      - "scripts/research-scan.cjs"
+  workflow_dispatch:
+    inputs:
+      scan_symbols:
+        description: "Validate research branch: 2-of-3 family gates, 40 liquid MEXC USDT perpetuals, max 0.50 ATR market gap"
+        required: true
+        type: choice
+        options:
+          - "15"
+          - "40"
+        default: "40"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: shakil-whale-hunter-entry-filter-research
+  cancel-in-progress: false
+
+jobs:
+  research-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 85
+    steps:
+      - name: Checkout research branch only
+        uses: actions/checkout@v7
+        with:
+          ref: research-entry-filters-020-6
+          path: research
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Install browser automation
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+
+      - name: Run isolated scan, closed-candle evidence, and 15/30/60 minute tracking
+        working-directory: research
+        env:
+          SCAN_SYMBOLS: ${{ inputs.scan_symbols }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+        run: GITHUB_SHA=$(git rev-parse HEAD) node scripts/research-scan.cjs
+
+      - name: Upload complete research report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: entry-filter-research-${{ github.run_id }}
+          path: research/reports/research-run-${{ github.run_id }}.json
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Save report to research branch history
+        if: always()
+        working-directory: research
+        env:
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          REPORT="reports/research-run-${RUN_ID}.json"
+          if [ -f "$REPORT" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add "$REPORT"
+            if ! git diff --cached --quiet; then
+              git commit -m "Research scan report ${RUN_ID}"
+              git push origin HEAD:research-entry-filters-020-6
+            fi
+          else
+            echo "No report file was created."
+          fi
