@@ -1452,7 +1452,7 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   confirm.ok=false;confirm.reason="قیمت لحظه‌ای بازار معتبر نیست.";
   reason="DATA: قیمت لحظه‌ای بازار معتبر نیست.";
  }else{
-   const entry=Number(marketPrice);
+   const entry=Number(price);
    const stopDistance=Math.max(i15.atr*1.5,entry*.002);
 
    const sl=direction==="LONG"?
