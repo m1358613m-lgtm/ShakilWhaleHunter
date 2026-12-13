@@ -1543,11 +1543,26 @@ async function getMarket(){
  }
 
  let details=[];
+ let detailError=null;
+ let detailResponseShape=null;
  try{
-  details=parseArray(await api(API_BASE+"/detail"));
+  const detailRaw=await api(API_BASE+"/detail");
+  details=parseArray(detailRaw);
+  detailResponseShape={
+   topLevelKeys:detailRaw&&typeof detailRaw==="object"?Object.keys(detailRaw).slice(0,20):[],
+   dataType:Array.isArray(detailRaw?.data)?"array":typeof detailRaw?.data,
+   dataKeys:detailRaw?.data&&typeof detailRaw.data==="object"&&!Array.isArray(detailRaw.data)?Object.keys(detailRaw.data).slice(0,20):[]
+  };
  }catch(e){
-  log("هشدار دریافت detail: "+e.message);
+  detailError=String(e?.message||e);
+  log("خطای دریافت جزئیات قراردادها: "+detailError);
  }
+ window.__WH_MARKET_DIAGNOSTICS={
+  tickerCount:tickers.length,
+  detailCount:details.length,
+  detailError,
+  detailResponseShape
+ };
 
  const detailBySymbol=new Map(details.map(x=>[x.symbol,x]));
  const allUsdtContracts=tickers.filter(x=>{
@@ -1563,7 +1578,9 @@ async function getMarket(){
 
  if(MOVER_EXPERIMENT){
   if(!details.length){
-   throw new Error("برای تشخیص نوع دارایی، دریافت اطلاعات قراردادهای MEXC ناموفق بود؛ انتخاب نماد متوقف شد تا سهام و کالا اشتباهاً وارد آزمایش نشوند.");
+   const diag=window.__WH_MARKET_DIAGNOSTICS||{};
+   throw new Error("جزئیات قراردادهای MEXC قابل استفاده نیست؛ انتخاب نماد متوقف شد. تشخیص فنی: "+
+    JSON.stringify({tickerCount:diag.tickerCount,detailCount:diag.detailCount,detailError:diag.detailError,detailResponseShape:diag.detailResponseShape}));
   }
 
   // Require a matching, active MEXC Spot USDT market for the futures base asset.
