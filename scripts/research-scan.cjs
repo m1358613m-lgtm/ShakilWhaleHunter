@@ -417,11 +417,23 @@ function bucketReasons(rows) {
           const validPath = path.filter(c =>
             Number.isFinite(Number(c.high)) && Number.isFinite(Number(c.low)) &&
             Number(c.high) > 0 && Number(c.low) > 0
+          ).sort((a,b) => Number(a.time) - Number(b.time));
+          const expectedBars = Math.max(1, Math.floor(sample.horizonMinutes / 5) - 1);
+          const candleTimes = validPath.map(c => {
+            const t = Number(c.time);
+            return t > 1e12 ? t : t * 1000;
+          });
+          const hasLargeGap = candleTimes.some((t,i) =>
+            i > 0 && (t - candleTimes[i-1]) > 7.5 * 60 * 1000
           );
-          const mfe = validPath.length ? Math.max(0, ...validPath.map(c =>
-            long ? (Number(c.high) / base - 1) * 100 : (base / Number(c.low) - 1) * 100
+          const pathComplete = validPath.length >= expectedBars && !hasLargeGap && !candleError;
+          // MFE/MAE are withheld unless the forward 5m path has minimum coverage.
+          const mfe = pathComplete ? Math.max(0, ...validPath.map(c =>
+            long
+              ? (Number(c.high) / base - 1) * 100
+              : ((base - Number(c.low)) / base) * 100
           )) : null;
-          const mae = validPath.length ? Math.max(0, ...validPath.map(c =>
+          const mae = pathComplete ? Math.max(0, ...validPath.map(c =>
             long ? (1 - Number(c.low) / base) * 100 : (Number(c.high) / base - 1) * 100
           )) : null;
           sample.engineVotePerformance.push({
@@ -432,6 +444,8 @@ function bucketReasons(rows) {
             mfePct:mfe === null ? null : Number(mfe.toFixed(4)),
             maePct:mae === null ? null : Number(mae.toFixed(4)),
             closed5mCandles:validPath.length,
+            expected5mCandles:expectedBars,
+            candlePathComplete:pathComplete,
             measurement:"DIRECTIONAL_VOTE_FORWARD_MARK_TO_MARK; NOT A TRADE OR SL_TP SIMULATION"
           });
         }
@@ -500,7 +514,7 @@ function bucketReasons(rows) {
       engine:b.engine,horizonMinutes:b.horizonMinutes,
       observations:b.observations,positive:b.positive,negative:b.negative,
       flat:b.flat,missing:b.missing,
-      winRatePct:b.observations ? Number((b.positive / b.observations * 100).toFixed(2)) : null,
+      directionalHitRatePct:b.observations ? Number((b.positive / b.observations * 100).toFixed(2)) : null,
       avgGrossReturnPct:b.grossReturns.length ? Number((b.grossReturns.reduce((a,x)=>a+x,0)/b.grossReturns.length).toFixed(4)) : null,
       avgNetReturnPctAfterFees:b.netReturns.length ? Number((b.netReturns.reduce((a,x)=>a+x,0)/b.netReturns.length).toFixed(4)) : null,
       avgMfePct:b.mfe.length ? Number((b.mfe.reduce((a,x)=>a+x,0)/b.mfe.length).toFixed(4)) : null,
