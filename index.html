@@ -1954,12 +1954,12 @@ function updateTrackerRecord(r,candles,livePrice){
  if(hasHistory){
   for(const c of pending){
    if(r.status==="WAITING_LIMIT"){
-     if(Number(c.time)-Number(r.candleTime)>6*TF.Min5.ms){r.status="NOT_FILLED";r.closedAt=Date.now();r.realizedPct=0;r.reason="سفارش Limit تا پایان ۶ کندل پنج‌دقیقه‌ای لمس نشد؛ منقضی شد.";break;}
+     if(Number(c.time)-Number(r.candleTime)>6*TF.Min5.ms){r.status="NOT_FILLED";r.closedAt=Date.now();r.realizedPct=0;r.reason="وضعیت سفارش قدیمی؛ برای ورودی‌های جدید کاربرد ندارد.";break;}
     const high=Number(c.high),low=Number(c.low),touched=low<=r.entry&&high>=r.entry;
     if(touched){
      const slHit=r.side==="LONG"?low<=r.sl:high>=r.sl,targetHit=r.side==="LONG"?high>=r.tp1:low<=r.tp1;
-     if(slHit||targetHit){r.status="AMBIGUOUS";r.closedAt=Date.now();r.current=r.entry;r.realizedPct=0;r.reason="قیمت Limit و حد ضرر/هدف در یک کندل لمس شده‌اند؛ ترتیب برخورد قابل تشخیص نیست.";break;}
-     r.status="ACTIVE";r.filledAt=Date.now();r.current=r.entry;r.reason="قیمت Limit لمس شد؛ ورود فرضی فعال شد.";r.lastProcessedCandle=c.time;r.lastUpdate=Date.now();break;
+     if(slHit||targetHit){r.status="AMBIGUOUS";r.closedAt=Date.now();r.current=r.entry;r.realizedPct=0;r.reason="در داده قدیمی، برخورد ورود و حد ضرر/هدف در یک کندل هم‌زمان ثبت شده؛ ترتیب برخورد قابل تشخیص نیست.";break;}
+     r.status="ACTIVE";r.filledAt=Date.now();r.current=r.entry;r.reason="ورود فرضی قدیمی فعال شد.";r.lastProcessedCandle=c.time;r.lastUpdate=Date.now();break;
     }
     r.lastProcessedCandle=c.time;continue;
    }
@@ -1968,7 +1968,7 @@ function updateTrackerRecord(r,candles,livePrice){
   }
  }
 
- if(r.status==="WAITING_LIMIT"&&Date.now()-r.createdAt>6*TF.Min5.ms){r.status="NOT_FILLED";r.closedAt=Date.now();r.realizedPct=0;r.current=Number(livePrice)||Number(r.current)||r.entry;r.reason="قیمت Limit طی ۶ کندل پنج‌دقیقه‌ای لمس نشد؛ سفارش فرضی منقضی شد.";return;}
+ if(r.status==="WAITING_LIMIT"&&Date.now()-r.createdAt>6*TF.Min5.ms){r.status="NOT_FILLED";r.closedAt=Date.now();r.realizedPct=0;r.current=Number(livePrice)||Number(r.current)||r.entry;r.reason="وضعیت سفارش قدیمی؛ برای ورودی‌های جدید کاربرد ندارد.";return;}
  if(r.status==="ACTIVE"&&Date.now()-r.createdAt>TRACKER_MAX_AGE){
   const exit=Number(livePrice)||Number(r.current)||r.entry;
 
@@ -2138,8 +2138,8 @@ function renderTracker(){
    netReturnPct(r,r.current):
    Number(r.realizedPct)||0;
 
-  const statusLabel=({WAITING_LIMIT:"در انتظار Limit",NOT_FILLED:"سفارش اجرا نشد",ACTIVE:"فعال؛ Limit لمس شد",AMBIGUOUS:"مبهم",UNVERIFIED:"تأییدنشده"})[r.status]||r.status;
-  const late=r.status==="WAITING_LIMIT"?'<span class="wait">در انتظار Limit</span>':r.status==="NOT_FILLED"?'<span class="late">سفارش اجرا نشد</span>':r.status==="ACTIVE"&&r.lateEntry?'<span class="late">ورود دیرهنگام</span>':'<span class="good">مناسب</span>';
+  const statusLabel=({WAITING_LIMIT:"ورود در انتظار",NOT_FILLED:"سفارش اجرا نشد",ACTIVE:"فعال؛ ورود بازار",AMBIGUOUS:"مبهم",UNVERIFIED:"تأییدنشده"})[r.status]||r.status;
+  const late=r.status==="WAITING_LIMIT"?'<span class="wait">ورود در انتظار</span>':r.status==="NOT_FILLED"?'<span class="late">سفارش اجرا نشد</span>':r.status==="ACTIVE"&&r.lateEntry?'<span class="late">ورود دیرهنگام</span>':'<span class="good">مناسب</span>';
 
   return `<tr>
   <td>${escapeHTML(r.symbol)}</td>
