@@ -343,9 +343,11 @@ function bucketReasons(rows) {
             map[s] = Number.isFinite(p) && p > 0 ? p : null;
           }
           const candles = {};
-          const signalRows = (window.__WH_LAST_SCAN_RESULTS || []).filter(x => ["LONG","SHORT"].includes(x.status));
-          for (const signal of signalRows) {
-            const s = signal.symbol;
+          const evidenceRows = (window.__WH_LAST_SCAN_RESULTS || []).filter(x =>
+            x.symbol && Object.values(x.votes || {}).some(v => ["LONG","SHORT"].includes(v?.direction))
+          );
+          for (const item of evidenceRows) {
+            const s = item.symbol;
             const url = API_BASE + "/kline/" + encodeURIComponent(s) +
               "?interval=Min5&start=" + Math.floor(fromTime / 1000) +
               "&end=" + Math.floor(Date.now() / 1000);
@@ -375,7 +377,8 @@ function bucketReasons(rows) {
         forwardCandles5m,
         candleError,
         marketMoves: [],
-        hypotheticalSignalPerformance: []
+        hypotheticalSignalPerformance: [],
+        engineVotePerformance: []
       };
 
       const marketBySymbol = new Map(scanData.scanRows.map(row => [row.symbol, row.marketPrice]));
@@ -398,6 +401,40 @@ function bucketReasons(rows) {
           directionalMovePct: move === null || direction === "WAIT"
             ? null : Number((direction === "LONG" ? move : -move).toFixed(4))
         });
+      }
+      const evidenceBySymbol = new Map((scanData.signalEvidence || []).map(x => [x.symbol, x]));
+      for (const r of scanData.scanRows) {
+        const evidence = evidenceBySymbol.get(r.symbol);
+        const current = prices[r.symbol];
+        const path = Array.isArray(forwardCandles5m[r.symbol]) ? forwardCandles5m[r.symbol] : [];
+        const base = Number(r.marketPrice);
+        if (!evidence || !(base > 0)) continue;
+        for (const [engine, vote] of Object.entries(evidence.votes || {})) {
+          if (!vote || !["LONG","SHORT"].includes(vote.direction)) continue;
+          const long = vote.direction === "LONG";
+          const gross = current && current > 0
+            ? ((long ? 1 : -1) * (current / base - 1) * 100) : null;
+          const validPath = path.filter(c =>
+            Number.isFinite(Number(c.high)) && Number.isFinite(Number(c.low)) &&
+            Number(c.high) > 0 && Number(c.low) > 0
+          );
+          const mfe = validPath.length ? Math.max(0, ...validPath.map(c =>
+            long ? (Number(c.high) / base - 1) * 100 : (base / Number(c.low) - 1) * 100
+          )) : null;
+          const mae = validPath.length ? Math.max(0, ...validPath.map(c =>
+            long ? (1 - Number(c.low) / base) * 100 : (Number(c.high) / base - 1) * 100
+          )) : null;
+          sample.engineVotePerformance.push({
+            symbol:r.symbol,engine,direction:vote.direction,
+            baselinePrice:base,currentPrice:current ?? null,
+            grossReturnPct:gross === null ? null : Number(gross.toFixed(4)),
+            netReturnPctAfterFees:gross === null ? null : Number((gross - 2 * FEE_PER_SIDE_PCT).toFixed(4)),
+            mfePct:mfe === null ? null : Number(mfe.toFixed(4)),
+            maePct:mae === null ? null : Number(mae.toFixed(4)),
+            closed5mCandles:validPath.length,
+            measurement:"DIRECTIONAL_VOTE_FORWARD_MARK_TO_MARK; NOT A TRADE OR SL_TP SIMULATION"
+          });
+        }
       }
       for (const r of scanData.signalRows) {
         const current = prices[r.symbol];
@@ -438,6 +475,38 @@ function bucketReasons(rows) {
       writeReport(report);
     }
 
+    const engineBuckets = new Map();
+    for (const sample of report.marketSnapshots) {
+      for (const item of sample.engineVotePerformance || []) {
+        const key = item.engine + "|" + sample.horizonMinutes;
+        if (!engineBuckets.has(key)) engineBuckets.set(key, {
+          engine:item.engine,horizonMinutes:sample.horizonMinutes,
+          observations:0,positive:0,negative:0,flat:0,
+          netReturns:[],grossReturns:[],mfe:[],mae:[],missing:0
+        });
+        const b = engineBuckets.get(key);
+        if (item.netReturnPctAfterFees === null) { b.missing++; continue; }
+        b.observations++;
+        if (item.netReturnPctAfterFees > 0) b.positive++;
+        else if (item.netReturnPctAfterFees < 0) b.negative++;
+        else b.flat++;
+        b.netReturns.push(item.netReturnPctAfterFees);
+        b.grossReturns.push(item.grossReturnPct);
+        if (item.mfePct !== null) b.mfe.push(item.mfePct);
+        if (item.maePct !== null) b.mae.push(item.maePct);
+      }
+    }
+    report.engineScorecard = [...engineBuckets.values()].map(b => ({
+      engine:b.engine,horizonMinutes:b.horizonMinutes,
+      observations:b.observations,positive:b.positive,negative:b.negative,
+      flat:b.flat,missing:b.missing,
+      winRatePct:b.observations ? Number((b.positive / b.observations * 100).toFixed(2)) : null,
+      avgGrossReturnPct:b.grossReturns.length ? Number((b.grossReturns.reduce((a,x)=>a+x,0)/b.grossReturns.length).toFixed(4)) : null,
+      avgNetReturnPctAfterFees:b.netReturns.length ? Number((b.netReturns.reduce((a,x)=>a+x,0)/b.netReturns.length).toFixed(4)) : null,
+      avgMfePct:b.mfe.length ? Number((b.mfe.reduce((a,x)=>a+x,0)/b.mfe.length).toFixed(4)) : null,
+      avgMaePct:b.mae.length ? Number((b.mae.reduce((a,x)=>a+x,0)/b.mae.length).toFixed(4)) : null,
+      methodology:"Each engine's directional vote measured independently from scan-time market price to horizon price; 0.12% round-trip fee deducted; not a filled trade."
+    })).sort((a,b) => a.engine.localeCompare(b.engine) || a.horizonMinutes-b.horizonMinutes);
     report.status = report.scanStatus.includes("پایان موفق") ? "completed" : "scan_error";
   } catch (error) {
     report.error = String(error?.stack || error);
