@@ -11,10 +11,11 @@ on:
       - "scripts/research-scan.cjs"
       - "scripts/breakout-retest-lab.cjs"
       - "scripts/final-validation-lab.cjs"
+      - "scripts/aggregate-research-runs.cjs"
   workflow_dispatch:
     inputs:
       scan_symbols:
-        description: "Validate research branch: 2-of-3 family gates, 40 liquid MEXC USDT perpetuals, max 0.50 ATR market gap"
+        description: "Final validation: 2-of-3 family gates, 40 liquid MEXC USDT perpetuals, max 0.50 ATR market gap"
         required: true
         type: choice
         options:
@@ -26,7 +27,6 @@ permissions:
   contents: write
 
 concurrency:
-  # Keep research-branch runs independent from legacy main-branch validation.
   group: shakil-whale-hunter-entry-filter-research-${{ github.ref }}
   cancel-in-progress: true
 
@@ -53,38 +53,52 @@ jobs:
           npm install --no-save playwright
           npx playwright install --with-deps chromium
 
-      - name: Run isolated scan, closed-candle evidence, and 15/30/60 minute tracking
+      - name: Run the single final market scan and 15/30/60 minute tracking
         working-directory: research
         env:
-          SCAN_SYMBOLS: ${{ inputs.scan_symbols }}
+          SCAN_SYMBOLS: ${{ inputs.scan_symbols || '40' }}
           GITHUB_RUN_ID: ${{ github.run_id }}
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
         run: GITHUB_SHA=$(git rev-parse HEAD) node scripts/research-scan.cjs
 
-      - name: Upload complete research report
+      - name: Aggregate all completed research runs without another scan
+        if: always()
+        working-directory: research
+        env:
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          if [ -f "reports/research-run-${RUN_ID}.json" ]; then
+            node scripts/aggregate-research-runs.cjs
+          else
+            echo "Current run report missing; aggregate not generated."
+          fi
+
+      - name: Upload final run and cumulative research reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: entry-filter-research-${{ github.run_id }}
-          path: research/reports/research-run-${{ github.run_id }}.json
+          name: entry-filter-final-validation-${{ github.run_id }}
+          path: |
+            research/reports/research-run-${{ github.run_id }}.json
+            research/reports/research-aggregate-${{ github.run_id }}.json
           if-no-files-found: warn
           retention-days: 30
 
-      - name: Save report to research branch history
+      - name: Save final reports to research branch history
         if: always()
         working-directory: research
         env:
           RUN_ID: ${{ github.run_id }}
         run: |
           REPORT="reports/research-run-${RUN_ID}.json"
-          if [ -f "$REPORT" ]; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add "$REPORT"
-            if ! git diff --cached --quiet; then
-              git commit -m "Research scan report ${RUN_ID}"
-              git push origin HEAD:research-entry-filters-020-6
-            fi
+          AGGREGATE="reports/research-aggregate-${RUN_ID}.json"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -f "$REPORT" ]; then git add "$REPORT"; fi
+          if [ -f "$AGGREGATE" ]; then git add "$AGGREGATE"; fi
+          if ! git diff --cached --quiet; then
+            git commit -m "Save final research validation ${RUN_ID}"
+            git push origin HEAD:research-entry-filters-020-6
           else
-            echo "No report file was created."
+            echo "No report files available to save."
           fi
