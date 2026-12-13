@@ -30,13 +30,13 @@ function group(rows, keys) {
 }
 function readRuns(){
   if(!fs.existsSync(DIR))return [];
-  return fs.readdirSync(DIR).filter(x=>/^research-run-.*\\.json$/.test(x)).map(file=>{
+  return fs.readdirSync(DIR).filter(x=>x.startsWith("research-run-")&&x.endsWith(".json")).map(file=>{
     try{return {file,data:JSON.parse(fs.readFileSync(path.join(DIR,file),"utf8"))};}catch(e){return null;}
   }).filter(x=>x&&x.data&&x.data.status==="completed"&&Array.isArray(x.data.signalEvidence)&&Array.isArray(x.data.marketSnapshots));
 }
 const runs=readRuns(),votes=[],signals=[],runSummaries=[];
 for(const {file,data:d} of runs){
-  const runId=String(d.runId||file.replace(/\\D/g,""));
+  const runId=String(d.runId||file.slice("research-run-".length,-".json".length));
   const regimes=new Map((d.signalEvidence||[]).map(e=>[e.symbol,classify(e)]));
   runSummaries.push({runId,sourceCommit:d.sourceCommit||null,finishedAt:d.finishedAt||null,requested:d.summary?.requested??d.scanSymbolsRequested??null,analyzed:d.summary?.analyzed??d.successfulSymbols??null,errors:d.summary?.dataErrors??d.errorCount??null,confirmedSignals:d.summary?.confirmedSignals??d.signalCount??0});
   for(const snap of d.marketSnapshots||[])for(const x of snap.engineVotePerformance||[]){
@@ -62,5 +62,5 @@ const aggregate={
 };
 fs.mkdirSync(DIR,{recursive:true});
 const out=path.join(DIR,`research-aggregate-${RUN_ID}.json`);
-fs.writeFileSync(out,JSON.stringify(aggregate,null,2)+"\\n");
+fs.writeFileSync(out,JSON.stringify(aggregate,null,2)+String.fromCharCode(10));
 console.log(JSON.stringify({output:out,coverage:aggregate.coverage,directionalByHorizon:aggregate.directionalByHorizon},null,2));
