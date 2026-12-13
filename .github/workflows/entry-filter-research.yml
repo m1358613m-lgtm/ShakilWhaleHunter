@@ -10,6 +10,7 @@ on:
       - "index.html"
       - "scripts/research-scan.cjs"
       - "scripts/breakout-retest-lab.cjs"
+      - "scripts/final-validation-lab.cjs"
   workflow_dispatch:
     inputs:
       scan_symbols:
