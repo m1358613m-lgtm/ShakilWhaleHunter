@@ -24,7 +24,8 @@ permissions:
   contents: write
 
 concurrency:
-  group: shakil-whale-hunter-entry-filter-research
+  # Keep research-branch runs independent from legacy main-branch validation.
+  group: shakil-whale-hunter-entry-filter-research-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
