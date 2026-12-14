@@ -1208,7 +1208,7 @@ function entryStrengthScore(scalp,confirm){
 }
 
 /* ENTRY CONFIRMATION */
-function entryConfirmation(direction,c5,trendAligned,strength,minStrength,scalpVote,marketPrice){
+function entryConfirmation(direction,c5,trendAligned,strength,minStrength,scalpVote,marketPrice,familyCount=0){
  const scalpDirection=scalpVote?.direction||"OFF",scalpMetrics=scalpVote?.metrics||{};
  const baseMetrics={scalpDirection,scalpReason:scalpVote?.reason||"موتور ورود در دسترس نیست",scalpEma9:scalpMetrics.ema9,scalpEma20:scalpMetrics.ema20,scalpEmaGapPct:scalpMetrics.emaGapPct,momentum:scalpMetrics.momentum,momentumPct:scalpMetrics.momentumPct,close15m:scalpMetrics.close15m,ema20_15m:scalpMetrics.ema20_15m,emaBull:scalpMetrics.emaBull,momentumBull:scalpMetrics.momentumBull,price15Bull:scalpMetrics.price15Bull,emaBear:scalpMetrics.emaBear,momentumBear:scalpMetrics.momentumBear,price15Bear:scalpMetrics.price15Bear};
  if(c5.length<30)return {ok:false,reason:"تعداد کندل ۵ دقیقه کافی نیست",...baseMetrics};
@@ -1268,8 +1268,8 @@ function entryConfirmation(direction,c5,trendAligned,strength,minStrength,scalpV
  const shadowLimitGapPct6=marketValid&&shadowLimitEntry6>0?Math.abs(Number(marketPrice)-shadowLimitEntry6)/Number(marketPrice)*100:null;
  const shadowLimitDistanceATR6=marketValid&&Number.isFinite(shadowLimitEntry6)?Math.abs(Number(marketPrice)-shadowLimitEntry6)/a:Infinity;
  const shadowLimitReachable6=shadowLimitSideValid6&&shadowLimitDistanceATR6<=1.5;
- const shadow6BarWouldPass=shadowBreakout6&&shadowBodyPass20&&trendAligned&&strength>=minStrength&&(scalpDirection==="OFF"||scalpDirection===direction)&&shadowLimitReachable6&&Number.isFinite(shadowLimitGapPct6)&&shadowLimitGapPct6<=LATE_ENTRY_LIMIT;
- const metrics={...baseMetrics,body,atr:a,ratio,ema20:e20,emaDistanceATR,pullbackLookbackCandles:pullbackLookback,pullbackTouchBarsAgo,pullbackTouchToleranceATR,maxPullbackReclaimDistanceATR,priorCandleCount:prior.length,priorWindowStart,priorWindowEnd,priorHigh:high,priorLow:low,breakoutReference,breakoutDistance,breakoutDistancePct,breakoutDistanceATR,lastCandleTime,lastCandleCloseTime,breakout,pullback,trigger,requiredBodyATR:.25,setupType,referenceLevel,limitEntry,entryZone,limitGapPct,limitDistanceATR,limitReachable,candleOpen:last.open,candleClose:last.close,candleHigh:last.high,candleLow:last.low,candleDirection,aboveEma20,belowEma20,bodyPass:ratio>=.25,trendAligned,strength,minStrength,scalpDirection,shadowPriorCandleCount:prior6.length,shadowPriorHigh6:priorHigh6,shadowPriorLow6:priorLow6,shadowBreakout6,shadowRequiredBodyATR:.20,shadowBodyPass20,shadowReference6,shadowLimitEntry6,shadowLimitSideValid6,shadowLimitGapPct6,shadowLimitDistanceATR6,shadowLimitReachable6,shadow6BarWouldPass};
+ const shadow6BarWouldPass=familyCount>=2&&shadowBreakout6&&shadowBodyPass20&&trendAligned&&strength>=minStrength&&(scalpDirection==="OFF"||scalpDirection===direction)&&shadowLimitReachable6&&Number.isFinite(shadowLimitGapPct6)&&shadowLimitGapPct6<=LATE_ENTRY_LIMIT;
+ const metrics={...baseMetrics,body,atr:a,ratio,ema20:e20,emaDistanceATR,pullbackLookbackCandles:pullbackLookback,pullbackTouchBarsAgo,pullbackTouchToleranceATR,maxPullbackReclaimDistanceATR,priorCandleCount:prior.length,priorWindowStart,priorWindowEnd,priorHigh:high,priorLow:low,breakoutReference,breakoutDistance,breakoutDistancePct,breakoutDistanceATR,lastCandleTime,lastCandleCloseTime,breakout,pullback,trigger,requiredBodyATR:.25,setupType,referenceLevel,limitEntry,entryZone,limitGapPct,limitDistanceATR,limitReachable,candleOpen:last.open,candleClose:last.close,candleHigh:last.high,candleLow:last.low,candleDirection,aboveEma20,belowEma20,bodyPass:ratio>=.25,trendAligned,strength,minStrength,scalpDirection,shadowPriorCandleCount:prior6.length,shadowPriorHigh6:priorHigh6,shadowPriorLow6:priorLow6,shadowBreakout6,shadowRequiredBodyATR:.20,shadowBodyPass20,shadowReference6,shadowLimitEntry6,shadowLimitSideValid6,shadowLimitGapPct6,shadowLimitDistanceATR6,shadowLimitReachable6,shadowFamilyCount:familyCount,shadow6BarWouldPass};
  if(!trendAligned)return {ok:false,reason:"روند چندتایم‌فریمی با جهت موردنظر هم‌راستا نیست",...metrics};
  if(strength<minStrength)return {ok:false,reason:"قدرت روند کمتر از حداقل اجباری "+minStrength+" است",...metrics};
  if(scalpDirection!=="OFF"&&scalpDirection!==direction)return {ok:false,reason:"Precision Scalper جهت "+direction+" را تأیید نکرده است؛ "+(scalpVote?.reason||"شرط‌های ورود کامل نیستند"),...metrics};
@@ -1480,7 +1480,8 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   strength,
   requiredStrength,
   votes.SCALP,
-  executionPrice
+  executionPrice,
+  familyCount
  );
 
  const triggerDiagnosticPass=confirm.ok;
