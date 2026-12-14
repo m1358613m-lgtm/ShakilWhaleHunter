@@ -172,7 +172,15 @@ function nextScheduledSlot(date = new Date()) {
             atr: x.confirm.atr, limitEntry: x.confirm.limitEntry, limitGapPct: x.confirm.limitGapPct,
             limitDistanceATR: x.confirm.limitDistanceATR, limitSideValid: x.confirm.limitSideValid,
             limitReachable: x.confirm.limitReachable, entryZone: x.confirm.entryZone,
-            diagnosticSummary: x.confirm.diagnosticSummary, diagnosticReasons: x.confirm.diagnosticReasons
+            diagnosticSummary: x.confirm.diagnosticSummary, diagnosticReasons: x.confirm.diagnosticReasons,
+            shadowPriorCandleCount: x.confirm.shadowPriorCandleCount,
+            shadowBreakout6: x.confirm.shadowBreakout6,
+            shadowRequiredBodyATR: x.confirm.shadowRequiredBodyATR,
+            shadowBodyPass20: x.confirm.shadowBodyPass20,
+            shadowLimitEntry6: x.confirm.shadowLimitEntry6,
+            shadowLimitGapPct6: x.confirm.shadowLimitGapPct6,
+            shadowLimitDistanceATR6: x.confirm.shadowLimitDistanceATR6,
+            shadow6BarWouldPass: x.confirm.shadow6BarWouldPass
           } : null,
           quoteSnapshot: x.quoteSnapshot || null,
           dataCheckedAt: x.dataCheckedAt || null
