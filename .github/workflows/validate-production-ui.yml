@@ -36,7 +36,7 @@ jobs:
           node - <<'NODE'
           const fs = require("node:fs");
           const html = fs.readFileSync("/tmp/shakil-production-index.html", "utf8");
-          const scripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)]
+          const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
             .map(match => match[1]).filter(source => source.trim());
           if (!scripts.length) throw new Error("No inline JavaScript blocks found.");
           scripts.forEach((source, index) => {
