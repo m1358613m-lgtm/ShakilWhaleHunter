@@ -1,6 +1,10 @@
 name: SHAKIL WHALE HUNTER scheduled scan
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/whale-hunter-scan.yml" # controlled full-scan smoke test
   workflow_dispatch:
     inputs:
       trigger_source:
