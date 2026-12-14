@@ -1,0 +1,15 @@
+{
+  "reports": [
+    {
+      "runId": "49185512591",
+      "runNumber": "1640",
+      "scannedAt": "2026-12-14T00:31:21.608Z",
+      "status": "error",
+      "requestedSymbols": 100,
+      "successfulSymbols": 0,
+      "errorCount": 0,
+      "signalCount": 0,
+      "file": "reports/scheduled-scans/run-49185512591.json"
+    }
+  ]
+}

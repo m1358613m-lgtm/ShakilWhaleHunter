@@ -1,12 +1,12 @@
 {
-  "runStartedAt": "2026-12-14T00:26:20.653Z",
-  "scannedAt": "2026-12-14T00:26:20.653Z",
-  "nextScheduledAt": "2026-12-14T00:30:00.000Z",
+  "runStartedAt": "2026-12-14T00:31:21.608Z",
+  "scannedAt": "2026-12-14T00:31:21.608Z",
+  "nextScheduledAt": "2026-12-14T00:35:00.000Z",
   "triggerType": "manual",
   "triggerSource": "manual",
   "eventName": "workflow_dispatch",
-  "runId": "49184955608",
-  "runNumber": "1639",
+  "runId": "49185512591",
+  "runNumber": "1640",
   "runAttempt": "1",
   "schedule": "*/5 * * * * (UTC)",
   "requestedSymbols": 100,
@@ -20,5 +20,17 @@
     "page.waitForFunction: Timeout 90000ms exceeded."
   ],
   "rows": [],
-  "error": "page.waitForFunction: Timeout 90000ms exceeded.\n    at /home/runner/work/ShakilWhaleHunter/ShakilWhaleHunter/scripts/remote-scan.cjs:62:16"
+  "error": "page.waitForFunction: Timeout 90000ms exceeded.\n    at /home/runner/work/ShakilWhaleHunter/ShakilWhaleHunter/scripts/remote-scan.cjs:73:16",
+  "browserDiagnostics": {
+    "pageErrors": [],
+    "consoleErrors": [],
+    "requestFailures": []
+  },
+  "connectionDiagnostic": {
+    "connection": "Worker و مسیرهای MEXC سالم | دفتر سفارش تازه (922ms)",
+    "summary": "Worker: OK | ticker symbols: 1186\nPING: OK | exchange clock offset: 67ms\nBTC lastPrice: 47827.8 | last-trade age: 3416ms\nDEPTH: OK | bid1: 47813 | ask1: 47813.1\nBook snapshot age: 922ms | limit: 1000ms | FRESH\nTicker/depth bid match: false | ask match: false\nDepth response received: 2026-12-14T00:31:24.694Z",
+    "scanStatus": "وضعیت اسکن: آماده",
+    "scanProgress": "آماده اسکن",
+    "logTail": "[۰:۳۱:۲۴] آزمایش endpointها موفق بود؛ هیچ اسکن بازاری اجرا نشد.\n[۰:۳۱:۲۴] QUOTE DIAGNOSTIC BTC_USDT:\nWorker: OK | ticker symbols: 1186\nPING: OK | exchange clock offset: 67ms\nBTC lastPrice: 47827.8 | last-trade age: 3416ms\nDEPTH: OK | bid1: 47813 | ask1: 47813.1\nBook snapshot age: 922ms | limit: 1000ms | FRESH\nTicker/depth bid match: false | ask match: false\nDepth response received: 2026-12-14T00:31:24.694Z\n[۰:۳۱:۲۲] Worker health: {\"success\":true,\"worker\":\"SHAKIL\",\"exchange\":\"MEXC\",\"storage\":\"SHAKIL_KV\",\"message\":\"Worker is running\"}\n[۰:۳۱:۲۲] SHAKIL WHALE HUNTER BALANCED EDITION آماده است."
+  }
 }
