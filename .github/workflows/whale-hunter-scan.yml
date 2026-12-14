@@ -80,6 +80,8 @@ jobs:
             successfulSymbols: Number(r.successfulSymbols || 0),
             errorCount: Number(r.errorCount || 0),
             signalCount: Number(r.signalCount || 0),
+            quoteAuditCount: Number(r.quoteAuditCount || 0),
+            fatalError: String(r.error || "").slice(0, 200),
             file: "reports/scheduled-scans/run-" + String(r.runId || process.env.GITHUB_RUN_ID) + ".json"
           };
           index.reports = [entry, ...(index.reports || []).filter(x => String(x.runId) !== entry.runId)].slice(0, 1000);
