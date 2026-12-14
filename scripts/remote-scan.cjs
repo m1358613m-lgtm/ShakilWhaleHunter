@@ -71,13 +71,11 @@ function nextScheduledSlot(date = new Date()) {
     await page.goto(PAGE_URL, { waitUntil: "domcontentloaded", timeout: 90000 });
     await page.locator("#connection").waitFor({ state: "visible", timeout: 90000 });
     await page.waitForFunction(() => {
-      const t = document.querySelector("#connection")?.innerText || "";
-      return t.includes("متصل") || t.includes("سالم") || t.includes("خطا") || t.includes("خطای");
-    }, undefined, { timeout: 90000 });
-    await page.waitForFunction(() => {
       const button = document.querySelector("#testConnection");
-      return button && !button.disabled;
-    }, undefined, { timeout: 30000 });
+      const summary = document.querySelector("#diagSummary")?.innerText || "";
+      const pending = summary.includes("در انتظار بررسی") || summary.includes("در حال بررسی مسیرهای واقعی");
+      return button && !button.disabled && summary.trim().length > 0 && !pending;
+    }, undefined, { timeout: 90000 });
 
     report.connectionDiagnostic = await page.evaluate(() => ({
       connection: document.querySelector("#connection")?.innerText || "",
