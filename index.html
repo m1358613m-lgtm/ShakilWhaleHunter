@@ -187,7 +187,7 @@ main,.page,.panel{min-width:0;max-width:100%}
 <header>
 <h1>SHAKIL WHALE HUNTER</h1>
 <div class="sub">MEXC FUTURES · BALANCED MULTI ENGINE · SIGNAL ONLY</div>
-<div class="status" id="connection">در حال بررسی اتصال Worker...</div>
+<div class="status" id="connection">اتصال Worker هنوز آزمایش نشده است؛ برای بررسی، دکمه تست اتصال را بزن.</div>
 <div class="status" id="scanStatus">وضعیت اسکن: آماده</div>
 </header>
 
@@ -602,6 +602,9 @@ function toMs(t){
 
 /* NETWORK */
 async function api(url,timeout=REQUEST_TIMEOUT){
+ if(window.__WH_WORKER_QUOTA_BLOCKED){
+  throw new Error("درخواست متوقف شد: Cloudflare قبلاً خطای 1027 داده است؛ تا بازنشانی سهمیه درخواست تازه‌ای ارسال نمی‌شود.");
+ }
  let lastError=null;
 
  for(let attempt=0;attempt<=RETRIES;attempt++){
@@ -622,8 +625,13 @@ async function api(url,timeout=REQUEST_TIMEOUT){
      const body=await response.text();
      detail=String(body||"").replace(/\s+/g," ").trim().slice(0,240);
     }catch(_){}
+    const quotaLimit=/error\s*1027|1027/i.test(detail);
+    if(quotaLimit){
+     window.__WH_WORKER_QUOTA_BLOCKED=true;
+     log("مدار محافظ فعال شد: خطای Cloudflare 1027 شناسایی شد؛ تمام درخواست‌های بعدی Worker در این صفحه متوقف می‌شوند.");
+    }
     const err=new Error("HTTP "+response.status+(detail?" | "+detail:""));
-    err.retryable=response.status===429||response.status>=500;
+    err.retryable=!quotaLimit&&(response.status===429||response.status>=500);
     throw err;
    }
 
@@ -3466,9 +3474,7 @@ async function testConnection(){
   if(!tickers.length)throw new Error("TICKER: پاسخ دریافت شد اما آرایه نمادها خالی است.");
 
   const symbol="BTC_USDT";
-  const quoteRaw=await api(API_BASE+"/ticker?symbol="+encodeURIComponent(symbol),6000);
-  const quote=quoteRaw?.data&&typeof quoteRaw.data==="object"&&!Array.isArray(quoteRaw.data)
-   ?quoteRaw.data:parseArray(quoteRaw).find(x=>(x.symbol||x.contractCode)===symbol);
+  const quote=tickers.find(x=>(x.symbol||x.contractCode)===symbol);
   if(!quote||(quote.symbol||quote.contractCode)!==symbol){
    throw new Error("TICKER SYMBOL: تیکر مستقل "+symbol+" با ساختار مورد انتظار دریافت نشد.");
   }
@@ -3702,7 +3708,7 @@ loadRemoteScheduleStatus();
 setInterval(updateRemoteCountdown,1000);
 setInterval(loadRemoteScheduleStatus,60000);
 setInterval(updateLocalScheduleDisplay,1000);
-testConnection();
+// No network checks on page load: connection diagnostics are user-triggered to conserve Worker quota.
 
 </script>
 </body>
