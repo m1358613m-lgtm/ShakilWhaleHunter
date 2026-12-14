@@ -131,6 +131,18 @@ function nextScheduledSlot(date = new Date()) {
       const errorText = text("scanErrors");
       const errors = errorText && !errorText.includes("خطای داده ثبت نشد")
         ? errorText.split("\n").filter(Boolean) : [];
+      const staleDepthAges = errors.map(message => {
+        const match = String(message).match(/snapshot برابر (-?\d+(?:\.\d+)?)ms/);
+        return match ? Number(match[1]) : null;
+      }).filter(Number.isFinite).sort((a, b) => a - b);
+      const errorBreakdown = {};
+      for (const message of errors) {
+        const clean = String(message).replace(/^\d+\.\s*[^:]+:\s*/, "");
+        const category = clean.startsWith("دفتر سفارش") ? "STALE_OR_INVALID_DEPTH" :
+          clean.startsWith("TIMEOUT") ? "TIMEOUT" :
+          clean.startsWith("DATA") ? "DATA_QUALITY" : "OTHER";
+        errorBreakdown[category] = (errorBreakdown[category] || 0) + 1;
+      }
       const rawResults = typeof results !== "undefined" && Array.isArray(results) ? results : [];
       const quoteAudit = rawResults
         .filter(x => x && (x.status === "LONG" || x.status === "SHORT" ||
@@ -175,7 +187,14 @@ function nextScheduledSlot(date = new Date()) {
         successfulSymbols: rows.filter(r => r.length > 1 && !r.join(" ").includes("داده‌ای برای نمایش")).length,
         errorCount: Number(text("statErrors")) || errors.length,
         signalCount: Number(text("statSignals")) || 0,
-        errorDetails: errors.slice(0, 20),
+        errorDetails: errors.slice(0, 100),
+        errorBreakdown,
+        staleDepthAgeStats: staleDepthAges.length ? {
+          count: staleDepthAges.length,
+          minMs: staleDepthAges[0],
+          medianMs: staleDepthAges[Math.floor(staleDepthAges.length / 2)],
+          maxMs: staleDepthAges[staleDepthAges.length - 1]
+        } : null,
         nearCandidates: nearCandidates.slice(0, 100),
         rows: rows.slice(0, 100).map(r => r.slice(0, 13))
       };
