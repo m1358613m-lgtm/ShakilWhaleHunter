@@ -2,6 +2,10 @@ name: SHAKIL MARKET BEHAVIOR LAB - STAGE 4
 on:
   schedule:
     - cron: "7,22,37,52 * * * *"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/market-behavior-stage4.yml"
   workflow_dispatch:
     inputs:
       symbols:
