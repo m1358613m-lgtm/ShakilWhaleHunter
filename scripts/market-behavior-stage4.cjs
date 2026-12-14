@@ -45,20 +45,29 @@ async function executableQuote(symbol,clockOffsetMs){
  const last=Number(d.lastPrice??d.last??d.price);
  const rawTradeTime=Number(d.timestamp??j.timestamp??d.t);
  const lastTradeTime=rawTradeTime<1e12?rawTradeTime*1000:rawTradeTime;
- const depthResponse=await get(API+"/depth/"+encodeURIComponent(symbol));
- const depth=depthResponse?.data??depthResponse;
- const bids=Array.isArray(depth?.bids)?depth.bids:[];
- const asks=Array.isArray(depth?.asks)?depth.asks:[];
- const bid=Number(bids[0]?.[0]),ask=Number(asks[0]?.[0]);
- const rawBookTime=Number(depth?.timestamp);
- const quoteTime=rawBookTime<1e12?rawBookTime*1000:rawBookTime;
- const receivedAt=Date.now(),ageMs=receivedAt+clockOffsetMs-quoteTime;
+ let depth=null,bids=[],asks=[],bid=NaN,ask=NaN,quoteTime=NaN,receivedAt=0,ageMs=NaN;
+ const depthAttempts=[];
+ for(let depthAttempt=0;depthAttempt<2;depthAttempt++){
+  const requestStartedAt=Date.now();
+  const depthResponse=await get(API+"/depth/"+encodeURIComponent(symbol));
+  receivedAt=Date.now();
+  depth=depthResponse?.data??depthResponse;
+  bids=Array.isArray(depth?.bids)?depth.bids:[];
+  asks=Array.isArray(depth?.asks)?depth.asks:[];
+  bid=Number(bids[0]?.[0]);ask=Number(asks[0]?.[0]);
+  const rawBookTime=Number(depth?.timestamp);
+  quoteTime=rawBookTime<1e12?rawBookTime*1000:rawBookTime;
+  ageMs=receivedAt+clockOffsetMs-quoteTime;
+  depthAttempts.push({attempt:depthAttempt+1,latencyMs:receivedAt-requestStartedAt,ageMs:+ageMs.toFixed(1)});
+  if(!Number.isFinite(bid)||!Number.isFinite(ask)||bid<=0||ask<=0||ask<bid)throw Error("missing or invalid depth bid/ask");
+  if(!Number.isFinite(quoteTime)||quoteTime<=0||!Number.isFinite(clockOffsetMs))throw Error("missing or invalid order-book system timestamp");
+  if(ageMs<=MAX_QUOTE_AGE_MS&&ageMs>=-1000)break;
+  if(depthAttempt===0)await sleep(200);
+ }
  const lastTradeAgeMs=Number.isFinite(lastTradeTime)?receivedAt+clockOffsetMs-lastTradeTime:null;
- if(!Number.isFinite(bid)||!Number.isFinite(ask)||bid<=0||ask<=0||ask<bid)throw Error("missing or invalid depth bid/ask");
- if(!Number.isFinite(quoteTime)||quoteTime<=0||!Number.isFinite(clockOffsetMs))throw Error("missing or invalid order-book system timestamp");
- if(ageMs>MAX_QUOTE_AGE_MS||ageMs< -1000)throw Error("stale order-book snapshot age "+Math.round(ageMs)+"ms; max "+MAX_QUOTE_AGE_MS+"ms");
+ if(ageMs>MAX_QUOTE_AGE_MS||ageMs< -1000)throw Error("stale order-book snapshot after 2 attempts; age "+Math.round(ageMs)+"ms; max "+MAX_QUOTE_AGE_MS+"ms");
  return {
-  bid,ask,last:Number.isFinite(last)?last:null,quoteTime,ageMs,lastTradeTime,lastTradeAgeMs,
+  bid,ask,last:Number.isFinite(last)?last:null,quoteTime,ageMs,lastTradeTime,lastTradeAgeMs,depthAttempts,
   tickerBid,tickerAsk,
   tickerDepthBidDeltaBps:Number.isFinite(tickerBid)?(tickerBid-bid)/bid*10000:null,
   tickerDepthAskDeltaBps:Number.isFinite(tickerAsk)?(tickerAsk-ask)/ask*10000:null,
@@ -156,7 +165,7 @@ async function main(){
     bid:q.bid,ask:q.ask,tickerBid:q.tickerBid,tickerAsk:q.tickerAsk,
     tickerDepthBidDeltaBps:q.tickerDepthBidDeltaBps===null?null:+q.tickerDepthBidDeltaBps.toFixed(2),
     tickerDepthAskDeltaBps:q.tickerDepthAskDeltaBps===null?null:+q.tickerDepthAskDeltaBps.toFixed(2),
-    tickerDepthBidMatch:q.tickerDepthBidMatch,tickerDepthAskMatch:q.tickerDepthAskMatch
+    tickerDepthBidMatch:q.tickerDepthBidMatch,tickerDepthAskMatch:q.tickerDepthAskMatch,depthAttempts:q.depthAttempts
    });
   }catch(e){
    quoteProbe.push({symbol:probeSymbol,ok:false,error:String(e.message||e)});
