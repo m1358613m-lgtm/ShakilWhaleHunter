@@ -1419,7 +1419,7 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   if(bookAgeMs>=-1000&&bookAgeMs<=maxQuoteAgeMs)break;
   if(depthAttempt===0){
    log("دفتر سفارش "+symbol+" در تلاش اول خارج از بازه یک‌ثانیه بود ("+Math.round(bookAgeMs)+"ms)؛ یک بار دریافت مجدد.");
-   await sleep(200);
+   await sleep(1050);
   }
  }
  if(bookAgeMs < -1000 || bookAgeMs > maxQuoteAgeMs){
@@ -3431,7 +3431,7 @@ async function testConnection(){
    bookAgeMs=exchangeNowAtDepth-bookTime;
    depthSamples.push({attempt:depthAttempt+1,latencyMs:depthReceivedAt-depthStartedAt,ageMs:Math.round(bookAgeMs)});
    if(bookAgeMs>=-1000&&bookAgeMs<=1000)break;
-   if(depthAttempt===0)await sleep(200);
+   if(depthAttempt===0)await sleep(1050);
   }
   const tradeAgeMs=(pingReceivedAt+offsetMs)-tradeTime;
   const bookFresh=bookAgeMs>=-1000&&bookAgeMs<=1000;
