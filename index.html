@@ -3330,58 +3330,91 @@ async function testConnection(){
 
  connectionTesting=true;
  $("testConnection").disabled=true;
-
- setConnection("در حال آزمایش Worker و بازار...",false);
- $("diagSummary").textContent="در حال بررسی Worker و دریافت ticker...";
+ setConnection("در حال آزمایش Worker، ping، ticker و دفتر سفارش...",false);
+ $("diagSummary").textContent="در حال بررسی مسیرهای واقعی MEXC از طریق Worker؛ بدون اجرای اسکن بازار...";
 
  try{
   const healthController=new AbortController();
   const timer=setTimeout(()=>healthController.abort(),15000);
-
   let h;
-
   try{
-   const health=await fetch(WORKER_URL,{
-    cache:"no-store",
-    signal:healthController.signal
-   });
-
-   if(!health.ok){
-    throw new Error("Health HTTP "+health.status);
-   }
-
+   const health=await fetch(WORKER_URL,{cache:"no-store",signal:healthController.signal});
+   if(!health.ok)throw new Error("Health HTTP "+health.status);
    h=await health.json();
-
-  }finally{
-   clearTimeout(timer);
-  }
-
+  }finally{clearTimeout(timer);}
   log("Worker health: "+JSON.stringify(h));
 
-  const ticker=await api(API_BASE+"/ticker",REQUEST_TIMEOUT);
-  const arr=parseArray(ticker);
+  const pingStartedAt=Date.now();
+  const pingRaw=await api(API_BASE+"/ping",REQUEST_TIMEOUT);
+  const pingReceivedAt=Date.now();
+  const serverTime=Number(pingRaw?.data);
+  if(!Number.isFinite(serverTime)||serverTime<=0){
+   throw new Error("PING: پاسخ Worker/MEXC فاقد data عددی معتبر است: "+JSON.stringify(pingRaw).slice(0,240));
+  }
+  const offsetMs=serverTime-((pingStartedAt+pingReceivedAt)/2);
+  window.__WH_QUOTE_CLOCK={
+   exchangeServerTime:serverTime,pingStartedAt,pingReceivedAt,offsetMs,
+   checkedAt:new Date(pingReceivedAt).toISOString()
+  };
 
-  if(!arr.length){
-   throw new Error("Worker فعال است اما ticker خالی است.");
+  const tickerRaw=await api(API_BASE+"/ticker",REQUEST_TIMEOUT);
+  const tickers=parseArray(tickerRaw);
+  if(!tickers.length)throw new Error("TICKER: پاسخ دریافت شد اما آرایه نمادها خالی است.");
+
+  const symbol="BTC_USDT";
+  const quoteRaw=await api(API_BASE+"/ticker?symbol="+encodeURIComponent(symbol),REQUEST_TIMEOUT);
+  const quote=quoteRaw?.data&&typeof quoteRaw.data==="object"&&!Array.isArray(quoteRaw.data)
+   ?quoteRaw.data:parseArray(quoteRaw).find(x=>(x.symbol||x.contractCode)===symbol);
+  if(!quote||(quote.symbol||quote.contractCode)!==symbol){
+   throw new Error("TICKER SYMBOL: تیکر مستقل "+symbol+" با ساختار مورد انتظار دریافت نشد.");
+  }
+  const lastPrice=Number(quote.lastPrice??quote.last??quote.price);
+  const tradeTime=toMs(quote.timestamp);
+  if(!(lastPrice>0)||!Number.isFinite(tradeTime)){
+   throw new Error("TICKER FIELDS: lastPrice یا timestamp معتبر نیست: "+JSON.stringify(quote).slice(0,240));
   }
 
-  setConnection("Worker و بازار متصل هستند | ticker: "+arr.length,true);
+  const depthStartedAt=Date.now();
+  const depthRaw=await api(API_BASE+"/depth/"+symbol,REQUEST_TIMEOUT);
+  const depthReceivedAt=Date.now();
+  const depth=depthRaw?.data??depthRaw;
+  const bids=Array.isArray(depth?.bids)?depth.bids:[];
+  const asks=Array.isArray(depth?.asks)?depth.asks:[];
+  const bid1=Number(bids[0]?.[0]),ask1=Number(asks[0]?.[0]);
+  const bookTime=toMs(depth?.timestamp);
+  if(!(bid1>0&&ask1>=bid1&&Number.isFinite(bookTime))){
+   throw new Error("DEPTH FIELDS: پاسخ دفتر سفارش فاقد bids/asks/timestamp معتبر است: "+JSON.stringify(depthRaw).slice(0,300));
+  }
 
-  $("diagSummary").textContent=
-   "Worker پاسخ‌گو است. داده بازار دریافت شد. تعداد ticker: "+arr.length;
+  const exchangeNowAtDepth=depthReceivedAt+offsetMs;
+  const bookAgeMs=exchangeNowAtDepth-bookTime;
+  const tradeAgeMs=(pingReceivedAt+offsetMs)-tradeTime;
+  const bookFresh=bookAgeMs>=-1000&&bookAgeMs<=1000;
+  const bidMatch=Number(quote.bid1)===bid1;
+  const askMatch=Number(quote.ask1)===ask1;
+  const report=
+   "Worker: OK | ticker symbols: "+tickers.length+
+   "\nPING: OK | exchange clock offset: "+Math.round(offsetMs)+"ms"+
+   "\nBTC lastPrice: "+lastPrice+" | last-trade age: "+Math.round(tradeAgeMs)+"ms"+
+   "\nDEPTH: OK | bid1: "+bid1+" | ask1: "+ask1+
+   "\nBook snapshot age: "+Math.round(bookAgeMs)+"ms | limit: 1000ms | "+(bookFresh?"FRESH":"STALE")+
+   "\nTicker/depth bid match: "+bidMatch+" | ask match: "+askMatch+
+   "\nDepth response received: "+new Date(depthReceivedAt).toISOString();
+  $("diagSummary").textContent=report;
+  log("QUOTE DIAGNOSTIC BTC_USDT:\n"+report);
 
-  log("آزمایش اتصال موفق بود.");
-
+  if(bookFresh){
+   setConnection("Worker و مسیرهای MEXC سالم | دفتر سفارش تازه ("+Math.round(bookAgeMs)+"ms)",true);
+   log("آزمایش endpointها موفق بود؛ هیچ اسکن بازاری اجرا نشد.");
+  }else{
+   setConnection("اتصال برقرار است اما snapshot دفتر سفارش تازه نیست ("+Math.round(bookAgeMs)+"ms)",false);
+   log("هشدار: اتصال سالم است ولی شرط تازگی ۱۰۰۰ms برقرار نیست.");
+  }
  }catch(e){
-  const msg=e.name==="AbortError"?
-   "TIMEOUT: پاسخ Health دریافت نشد.":
-   e.message;
-
+  const msg=e.name==="AbortError"?"TIMEOUT: پاسخ Health دریافت نشد.":e.message;
   setConnection("خطای آزمایش اتصال: "+msg,false);
-  $("diagSummary").textContent="آزمایش اتصال ناموفق: "+msg;
-
-  log("آزمایش اتصال ناموفق: "+msg);
-
+  $("diagSummary").textContent="آزمایش endpointها ناموفق: "+msg;
+  log("آزمایش endpointها ناموفق: "+msg);
  }finally{
   connectionTesting=false;
   $("testConnection").disabled=false;
