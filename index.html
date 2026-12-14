@@ -1380,7 +1380,7 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
  const depthRequestStartedAt=Date.now();
  const depthRaw=await api(API_BASE+"/depth/"+encodeURIComponent(symbol));
  const depthReceivedAt=Date.now();
- const depth=depthRaw?.data;
+ const depth=depthRaw?.data??depthRaw;
  const bids=Array.isArray(depth?.bids)?depth.bids:[];
  const asks=Array.isArray(depth?.asks)?depth.asks:[];
  const bookBid=Number(bids[0]?.[0]);
