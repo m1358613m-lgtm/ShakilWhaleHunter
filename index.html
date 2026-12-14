@@ -1429,14 +1429,18 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
  }
  const estimatedExchangeNowAtDepth=depthReceivedAt+quoteClock.offsetMs;
  const lastTradeAgeAtDepthReceiptMs=estimatedExchangeNowAtDepth-exchangeTradeTimestamp;
- if(lastTradeAgeAtDepthReceiptMs < -1000 || lastTradeAgeAtDepthReceiptMs > maxQuoteAgeMs){
-  throw new Error("آخرین معامله "+symbol+" تازه نیست؛ سن آخرین معامله برابر "+Math.round(lastTradeAgeAtDepthReceiptMs)+"ms (حد مجاز "+maxQuoteAgeMs+"ms).");
- }
+ // MEXC ticker.timestamp is the last-trade time, not the ticker response time.
+ // Quiet symbols can legitimately have an old last trade while their order book is fresh.
+ // Use the independently timestamped fresh order book as the live reference/execution quote.
  const parsedPrice=Number(quoteTicker.lastPrice??quoteTicker.last??quoteTicker.price);
  if(!Number.isFinite(parsedPrice)||parsedPrice<=0){
   throw new Error("آخرین قیمت معامله "+symbol+" نامعتبر است؛ تحلیل متوقف شد.");
  }
- const price=parsedPrice;
+ const bookMid=(bookBid+bookAsk)/2;
+ if(!Number.isFinite(bookMid)||bookMid<=0){
+  throw new Error("قیمت میانی دفتر سفارش "+symbol+" معتبر نیست؛ تحلیل متوقف شد.");
+ }
+ const price=bookMid;
  const executionPrice=direction==="LONG"?bookAsk:direction==="SHORT"?bookBid:parsedPrice;
  if(!Number.isFinite(executionPrice)||executionPrice<=0){
   throw new Error("قیمت قابل‌اجرای سمت "+direction+" برای "+symbol+" معتبر نیست؛ تحلیل متوقف شد.");
