@@ -1389,7 +1389,7 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   throw new Error("زمان واقعی درخواست/دریافت bulk ticker برای "+symbol+" ثبت نشده است؛ تحلیل متوقف شد.");
  }
  const tickerSnapshotAgeMs=Date.now()-quoteReceivedAt;
- const maxTickerSnapshotAgeMs=30000;
+ const maxTickerSnapshotAgeMs=MAX_BULK_TICKER_AGE_MS;
  if(tickerSnapshotAgeMs < -1000 || tickerSnapshotAgeMs > maxTickerSnapshotAgeMs){
   throw new Error("Snapshot تیکر "+symbol+" کهنه است؛ سن "+Math.round(tickerSnapshotAgeMs)+"ms (حد مجاز "+maxTickerSnapshotAgeMs+"ms). این نماد با داده قدیمی تحلیل نمی‌شود.");
  }
