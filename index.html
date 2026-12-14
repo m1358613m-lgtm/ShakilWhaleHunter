@@ -187,7 +187,7 @@ main,.page,.panel{min-width:0;max-width:100%}
 <header>
 <h1>SHAKIL WHALE HUNTER</h1>
 <div class="sub">MEXC FUTURES · BALANCED MULTI ENGINE · SIGNAL ONLY</div>
-<div class="status" id="connection">در حال بررسی اتصال Worker...</div>
+<div class="status" id="connection">اتصال Worker هنوز آزمایش نشده است؛ برای بررسی، دکمه تست اتصال را بزن.</div>
 <div class="status" id="scanStatus">وضعیت اسکن: آماده</div>
 </header>
 
@@ -602,6 +602,9 @@ function toMs(t){
 
 /* NETWORK */
 async function api(url,timeout=REQUEST_TIMEOUT){
+ if(window.__WH_WORKER_QUOTA_BLOCKED){
+  throw new Error("درخواست متوقف شد: Cloudflare قبلاً خطای 1027 داده است؛ تا بازنشانی سهمیه درخواست تازه‌ای ارسال نمی‌شود.");
+ }
  let lastError=null;
 
  for(let attempt=0;attempt<=RETRIES;attempt++){
@@ -622,8 +625,13 @@ async function api(url,timeout=REQUEST_TIMEOUT){
      const body=await response.text();
      detail=String(body||"").replace(/\s+/g," ").trim().slice(0,240);
     }catch(_){}
+    const quotaLimit=/error\s*1027|1027/i.test(detail);
+    if(quotaLimit){
+     window.__WH_WORKER_QUOTA_BLOCKED=true;
+     log("مدار محافظ فعال شد: خطای Cloudflare 1027 شناسایی شد؛ تمام درخواست‌های بعدی Worker در این صفحه متوقف می‌شوند.");
+    }
     const err=new Error("HTTP "+response.status+(detail?" | "+detail:""));
-    err.retryable=response.status===429||response.status>=500;
+    err.retryable=!quotaLimit&&(response.status===429||response.status>=500);
     throw err;
    }
 
@@ -1375,15 +1383,23 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   familyCount>=requiredFamilies&&
   allFamiliesActive;
 
- // Fetch a symbol-specific ticker after candles, then independently verify the live order book.
- const quoteRequestStartedAt=Date.now();
- const quoteRaw=await api(API_BASE+"/ticker?symbol="+encodeURIComponent(symbol));
- const quoteReceivedAt=Date.now();
- const quoteTicker=quoteRaw?.data&&typeof quoteRaw.data==="object"&&!Array.isArray(quoteRaw.data)
-  ?quoteRaw.data
-  :parseArray(quoteRaw).find(x=>(x.symbol||x.contractCode)===symbol);
+ // Use the scan-wide ticker snapshot for context; verify live execution with a fresh order book.
+ // Reuse the bulk ticker snapshot already fetched by getMarket().
+ // The independently timestamped order book below remains the live execution reference.
+ const snapshotMeta=ticker?.__whTickerSnapshot;
+ const quoteRequestStartedAt=Number(snapshotMeta?.requestStartedAt);
+ const quoteReceivedAt=Number(snapshotMeta?.responseReceivedAt);
+ const quoteTicker=ticker;
  if(!quoteTicker||(quoteTicker.symbol||quoteTicker.contractCode)!==symbol){
   throw new Error("تیکر تازه و منطبق برای "+symbol+" دریافت نشد؛ تحلیل متوقف شد.");
+ }
+ if(!Number.isFinite(quoteRequestStartedAt)||!Number.isFinite(quoteReceivedAt)||quoteReceivedAt<quoteRequestStartedAt){
+  throw new Error("زمان واقعی درخواست/دریافت bulk ticker برای "+symbol+" ثبت نشده است؛ تحلیل متوقف شد.");
+ }
+ const tickerSnapshotAgeMs=Date.now()-quoteReceivedAt;
+ const maxTickerSnapshotAgeMs=MAX_BULK_TICKER_AGE_MS;
+ if(tickerSnapshotAgeMs < -1000 || tickerSnapshotAgeMs > maxTickerSnapshotAgeMs){
+  throw new Error("Snapshot تیکر "+symbol+" کهنه است؛ سن "+Math.round(tickerSnapshotAgeMs)+"ms (حد مجاز "+maxTickerSnapshotAgeMs+"ms). این نماد با داده قدیمی تحلیل نمی‌شود.");
  }
  const quoteClock=window.__WH_QUOTE_CLOCK;
  const exchangeTradeTimestamp=toMs(quoteTicker.timestamp);
@@ -1457,7 +1473,12 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   exchangeTradeTime:new Date(exchangeTradeTimestamp).toISOString(),
   lastTradeAgeAtTickerReceiptMs:Number((estimatedExchangeNow-exchangeTradeTimestamp).toFixed(1)),
   lastTradeAgeAtReceiptMs:Number(lastTradeAgeAtDepthReceiptMs.toFixed(1)),
-  lastTradeMaxAgeMs:maxQuoteAgeMs,
+  lastTradeAgeLimitApplied:false,
+  lastTradeAgeLimitMs:null,
+  tickerSnapshotRequestStartedAt:new Date(quoteRequestStartedAt).toISOString(),
+  tickerSnapshotResponseReceivedAt:new Date(quoteReceivedAt).toISOString(),
+  tickerSnapshotAgeAtQuoteMs:Number(tickerSnapshotAgeMs.toFixed(1)),
+  tickerSnapshotMaxAgeMs:maxTickerSnapshotAgeMs,
   orderBookTimestamp:bookTimestamp,
   orderBookTime:new Date(bookTimestamp).toISOString(),
   depthRequestStartedAt:new Date(depthRequestStartedAt).toISOString(),
@@ -1468,7 +1489,7 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   ageAtReceiptMs:Number(bookAgeMs.toFixed(1)),
   depthAttempts:depthSamples,
   maxAllowedAgeMs:maxQuoteAgeMs,
-  source:"MEXC_FUTURES_TICKER_PLUS_TIMESTAMPED_ORDER_BOOK"
+  source:"MEXC_BULK_TICKER_SNAPSHOT_PLUS_TIMESTAMPED_ORDER_BOOK"
  };
 
  const lastClosed5=c5.at(-1);
@@ -1663,6 +1684,28 @@ const MOVER_EXPERIMENT = new URLSearchParams(window.location.search).get("univer
 const MOVER_MIN_TURNOVER_USDT = 1000000;
 const MOVER_MAX_SPREAD_PCT = 0.30;
 
+const MAX_BULK_TICKER_AGE_MS=30000;
+const SCAN_TICKER_BATCH_SIZE=10;
+
+async function fetchBulkTickerSnapshot(){
+ const requestStartedAt=Date.now();
+ const raw=await api(API_BASE+"/ticker");
+ const responseReceivedAt=Date.now();
+ const tickers=parseArray(raw);
+ if(!tickers.length)throw new Error("Bulk ticker خالی است؛ Snapshot جدید ساخته نشد.");
+ const tickersBySymbol=new Map();
+ for(const item of tickers){
+  const symbol=item.symbol||item.contractCode;
+  if(symbol)tickersBySymbol.set(symbol,item);
+ }
+ if(!tickersBySymbol.size)throw new Error("Bulk ticker فاقد شناسه نماد معتبر است.");
+ return {
+  tickers,
+  tickersBySymbol,
+  meta:{requestStartedAt,responseReceivedAt,latencyMs:responseReceivedAt-requestStartedAt}
+ };
+}
+
 async function getMarket(){
  const pingStartedAt=Date.now();
  const pingRaw=await api(API_BASE+"/ping");
@@ -1679,12 +1722,10 @@ async function getMarket(){
   offsetMs:exchangeServerTime-localMidpoint,
   checkedAt:new Date(pingReceivedAt).toISOString()
  };
- const tickerRaw=await api(API_BASE+"/ticker");
- const tickers=parseArray(tickerRaw);
-
- if(!tickers.length){
-  throw new Error("داده ticker خالی است؛ ساختار پاسخ Worker را بررسی کن.");
- }
+ const initialTickerSnapshot=await fetchBulkTickerSnapshot();
+ window.__WH_INITIAL_TICKER_SNAPSHOT=initialTickerSnapshot;
+ window.__WH_TICKER_SNAPSHOT_RECEIVED_AT=initialTickerSnapshot.meta.responseReceivedAt;
+ const tickers=initialTickerSnapshot.tickers;
 
  let details=[];
  try{
@@ -2543,21 +2584,47 @@ async function scanMarket(){
 
   $("scanProgress").textContent="شروع تحلیل "+market.length+" نماد...";
 
-  const analyzed=await mapLimit(market,2,async(t,i)=>{
-   const symbol=t.symbol||t.contractCode;
-
-   $("scanProgress").textContent=
-    "در حال تحلیل "+symbol+" ("+(i+1)+"/"+market.length+")";
-
-   $("progressBar").style.width=
-    Math.round((i+1)/market.length*100)+"%";
-
+  const analyzed=[];
+  for(let batchStart=0;batchStart<market.length;batchStart+=SCAN_TICKER_BATCH_SIZE){
+   const batch=market.slice(batchStart,batchStart+SCAN_TICKER_BATCH_SIZE);
+   let snapshot;
    try{
-    return await analyzeSymbol(symbol,t,enabled,requiredFamilies);
+    const initialSnapshot=batchStart===0?window.__WH_INITIAL_TICKER_SNAPSHOT:null;
+    if(initialSnapshot&&Date.now()-initialSnapshot.meta.responseReceivedAt<=MAX_BULK_TICKER_AGE_MS){
+     snapshot=initialSnapshot;
+     log("Snapshot اولیه بازار برای دسته اول استفاده شد؛ درخواست تکراری حذف شد.");
+    }else{
+     snapshot=await fetchBulkTickerSnapshot();
+    }
+    if(batchStart===0)window.__WH_INITIAL_TICKER_SNAPSHOT=null;
    }catch(e){
-    return {error:symbol+": "+(e.message||String(e))};
+    const message="دریافت bulk ticker تازه برای دسته "+(Math.floor(batchStart/SCAN_TICKER_BATCH_SIZE)+1)+" ناموفق بود: "+(e.message||String(e));
+    log(message+"؛ نمادهای این دسته با داده قبلی تحلیل نمی‌شوند.");
+    analyzed.push(...batch.map(t=>({error:(t.symbol||t.contractCode)+": "+message})));
+    continue;
    }
-  });
+   log("Snapshot تازه برای دسته "+(Math.floor(batchStart/SCAN_TICKER_BATCH_SIZE)+1)+
+    " دریافت شد | شروع "+new Date(snapshot.meta.requestStartedAt).toISOString()+
+    " | دریافت "+new Date(snapshot.meta.responseReceivedAt).toISOString()+
+    " | latency "+snapshot.meta.latencyMs+"ms");
+   const batchResults=await mapLimit(batch,2,async(t,batchIndex)=>{
+    const symbol=t.symbol||t.contractCode;
+    const globalIndex=batchStart+batchIndex;
+    $("scanProgress").textContent=
+     "در حال تحلیل "+symbol+" ("+(globalIndex+1)+"/"+market.length+")";
+    $("progressBar").style.width=
+     Math.round((globalIndex+1)/market.length*100)+"%";
+    try{
+     const freshTicker=snapshot.tickersBySymbol.get(symbol);
+     if(!freshTicker)throw new Error("نماد در bulk ticker تازه این دسته وجود ندارد.");
+     const tickerWithSnapshot={...freshTicker,__whTickerSnapshot:snapshot.meta};
+     return await analyzeSymbol(symbol,tickerWithSnapshot,enabled,requiredFamilies);
+    }catch(e){
+     return {error:symbol+": "+(e.message||String(e))};
+    }
+   });
+   analyzed.push(...batchResults);
+  }
 
   let errors=0;
   lastScanErrors=analyzed.filter(x=>x&&x.error).map(x=>x.error);
@@ -2938,8 +3005,10 @@ async function scanCustomSymbol(){
  $("customScanStatus").textContent="در حال بررسی قرارداد و دریافت کندل‌های بسته‌شده برای "+symbol+"...";
  $("customAnalysisOutput").innerHTML="";
  try{
-  const tickers=parseArray(await api(API_BASE+"/ticker"));
-  const ticker=tickers.find(x=>(x.symbol||x.contractCode)===symbol);
+  const tickerSnapshot=await fetchBulkTickerSnapshot();
+  window.__WH_TICKER_SNAPSHOT_RECEIVED_AT=tickerSnapshot.meta.responseReceivedAt;
+  const tickerBase=tickerSnapshot.tickersBySymbol.get(symbol);
+  const ticker=tickerBase?{...tickerBase,__whTickerSnapshot:tickerSnapshot.meta}:null;
   if(!ticker)throw new Error("قرارداد "+symbol+" در بازار فیوچرز USDT صرافی MEXC پیدا نشد.");
   const details=parseArray(await api(API_BASE+"/detail"));
   const detail=details.find(x=>x.symbol===symbol);
@@ -3385,16 +3454,6 @@ async function testConnection(){
  $("diagSummary").textContent="در حال بررسی مسیرهای واقعی MEXC از طریق Worker؛ بدون اجرای اسکن بازار...";
 
  try{
-  const healthController=new AbortController();
-  const timer=setTimeout(()=>healthController.abort(),8000);
-  let h;
-  try{
-   const health=await fetch(WORKER_URL,{cache:"no-store",signal:healthController.signal});
-   if(!health.ok)throw new Error("Health HTTP "+health.status);
-   h=await health.json();
-  }finally{clearTimeout(timer);}
-  log("Worker health: "+JSON.stringify(h));
-
   const pingStartedAt=Date.now();
   const pingRaw=await api(API_BASE+"/ping",6000);
   const pingReceivedAt=Date.now();
@@ -3413,9 +3472,7 @@ async function testConnection(){
   if(!tickers.length)throw new Error("TICKER: پاسخ دریافت شد اما آرایه نمادها خالی است.");
 
   const symbol="BTC_USDT";
-  const quoteRaw=await api(API_BASE+"/ticker?symbol="+encodeURIComponent(symbol),6000);
-  const quote=quoteRaw?.data&&typeof quoteRaw.data==="object"&&!Array.isArray(quoteRaw.data)
-   ?quoteRaw.data:parseArray(quoteRaw).find(x=>(x.symbol||x.contractCode)===symbol);
+  const quote=tickers.find(x=>(x.symbol||x.contractCode)===symbol);
   if(!quote||(quote.symbol||quote.contractCode)!==symbol){
    throw new Error("TICKER SYMBOL: تیکر مستقل "+symbol+" با ساختار مورد انتظار دریافت نشد.");
   }
@@ -3519,19 +3576,12 @@ function scheduleNextAuto(){
 }
 
 function startAuto(){
- if(autoRunning)return;
-
- autoRunning=true;
- $("autoBtn").textContent="اسکن خودکار فعال است";
-
- log("اسکن خودکار فعال شد؛ زمان‌بندی روی دقیقه‌های ۰۰، ۱۵، ۳۰ و ۴۵ تنظیم شد.");
+ autoRunning=false;
+ clearTimeout(autoTimer);
+ autoTimer=null;
+ $("autoBtn").textContent="اسکن خودکار غیرفعال است";
+ log("اجرای خودکار غیرفعال است؛ برای اسکن فقط از دکمه اسکن دستی استفاده کن.");
  updateLocalScheduleDisplay();
-
- if(!scanning&&!connectionTesting){
-  scanMarket();
- }else{
-  scheduleNextAuto();
- }
 }
 
 function stopAuto(){
@@ -3641,7 +3691,9 @@ window.addEventListener("resize",()=>{
 });
 
 /* STARTUP */
-log("SHAKIL WHALE HUNTER BALANCED EDITION آماده است.");
+$("autoBtn").disabled=true;
+$("autoBtn").textContent="اسکن خودکار غیرفعال است";
+log("SHAKIL WHALE HUNTER BALANCED EDITION آماده است؛ اسکن فقط دستی است.");
 renderTracker();
 renderEngineScorecard();
 renderSetupTracker();
@@ -3649,7 +3701,7 @@ loadRemoteScheduleStatus();
 setInterval(updateRemoteCountdown,1000);
 setInterval(loadRemoteScheduleStatus,60000);
 setInterval(updateLocalScheduleDisplay,1000);
-testConnection();
+// No network checks on page load: connection diagnostics are user-triggered to conserve Worker quota.
 
 </script>
 </body>
