@@ -1376,33 +1376,59 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   throw new Error("تیکر تازه و منطبق برای "+symbol+" دریافت نشد؛ تحلیل متوقف شد.");
  }
  const quoteClock=window.__WH_QUOTE_CLOCK;
- const exchangeTimestamp=toMs(quoteTicker.timestamp);
- if(!quoteClock||!Number.isFinite(quoteClock.offsetMs)||!Number.isFinite(exchangeTimestamp)){
-  throw new Error("زمان سرور یا timestamp تیکر "+symbol+" معتبر نیست؛ تحلیل متوقف شد.");
+ const exchangeTradeTimestamp=toMs(quoteTicker.timestamp);
+ if(!quoteClock||!Number.isFinite(quoteClock.offsetMs)||!Number.isFinite(exchangeTradeTimestamp)){
+  throw new Error("زمان سرور یا زمان آخرین معامله "+symbol+" معتبر نیست؛ تحلیل متوقف شد.");
  }
  const estimatedExchangeNow=quoteReceivedAt+quoteClock.offsetMs;
- const quoteAgeMs=estimatedExchangeNow-exchangeTimestamp;
+
+ // REST ticker.timestamp is the LAST TRADE time, not the quote/order-book update time.
+ // Validate the live order-book snapshot independently using its documented system timestamp.
+ const depthRequestStartedAt=Date.now();
+ const depthRaw=await api(API_BASE+"/depth/"+encodeURIComponent(symbol));
+ const depthReceivedAt=Date.now();
+ const depth=depthRaw?.data;
+ const bids=Array.isArray(depth?.bids)?depth.bids:[];
+ const asks=Array.isArray(depth?.asks)?depth.asks:[];
+ const bookBid=Number(bids[0]?.[0]);
+ const bookAsk=Number(asks[0]?.[0]);
+ const bookTimestamp=toMs(depth?.timestamp);
+ if(!(bookBid>0&&bookAsk>=bookBid&&Number.isFinite(bookTimestamp))){
+  throw new Error("مظنه دفتر سفارش یا timestamp سرور "+symbol+" معتبر نیست؛ تحلیل متوقف شد.");
+ }
+ const bookAgeMs=estimatedExchangeNow-bookTimestamp;
  const maxQuoteAgeMs=1000;
- if(quoteAgeMs < -1000 || quoteAgeMs > maxQuoteAgeMs){
-  throw new Error("قیمت "+symbol+" کهنه/نامعتبر است؛ سن تیکر "+Math.round(quoteAgeMs)+"ms (حد مجاز "+maxQuoteAgeMs+"ms).");
+ if(bookAgeMs < -1000 || bookAgeMs > maxQuoteAgeMs){
+  throw new Error("دفتر سفارش "+symbol+" تازه نیست؛ سن snapshot برابر "+Math.round(bookAgeMs)+"ms (حد مجاز "+maxQuoteAgeMs+"ms).");
  }
  const parsedPrice=Number(quoteTicker.lastPrice??quoteTicker.last??quoteTicker.price);
  const marketPriceValid=Number.isFinite(parsedPrice)&&parsedPrice>0;
- if(!marketPriceValid)throw new Error("قیمت زنده "+symbol+" نامعتبر است؛ تحلیل متوقف شد.");
+ if(!marketPriceValid)throw new Error("آخرین قیمت معامله "+symbol+" نامعتبر است؛ تحلیل متوقف شد.");
+ const lastTradeAgeMs=estimatedExchangeNow-exchangeTradeTimestamp;
  const price=parsedPrice;
  quoteSnapshot={
   symbol,
   price,
-  bid1:Number(quoteTicker.bid1)||null,
-  ask1:Number(quoteTicker.ask1)||null,
-  exchangeTradeTimestamp:exchangeTimestamp,
-  exchangeTradeTime:new Date(exchangeTimestamp).toISOString(),
+  lastPrice:parsedPrice,
+  bid1:bookBid,
+  ask1:bookAsk,
+  tickerBid1:Number(quoteTicker.bid1)||null,
+  tickerAsk1:Number(quoteTicker.ask1)||null,
+  tickerVsDepthBidMatch:Number(quoteTicker.bid1)===bookBid,
+  tickerVsDepthAskMatch:Number(quoteTicker.ask1)===bookAsk,
+  exchangeTradeTimestamp,
+  exchangeTradeTime:new Date(exchangeTradeTimestamp).toISOString(),
+  lastTradeAgeAtReceiptMs:Number(lastTradeAgeMs.toFixed(1)),
+  orderBookTimestamp:bookTimestamp,
+  orderBookTime:new Date(bookTimestamp).toISOString(),
+  depthRequestStartedAt:new Date(depthRequestStartedAt).toISOString(),
+  depthResponseReceivedAt:new Date(depthReceivedAt).toISOString(),
   requestStartedAt:new Date(quoteRequestStartedAt).toISOString(),
   responseReceivedAt:new Date(quoteReceivedAt).toISOString(),
   estimatedExchangeNowAtReceipt:new Date(estimatedExchangeNow).toISOString(),
-  ageAtReceiptMs:Number(quoteAgeMs.toFixed(1)),
+  ageAtReceiptMs:Number(bookAgeMs.toFixed(1)),
   maxAllowedAgeMs:maxQuoteAgeMs,
-  source:"MEXC_FUTURES_CONTRACT_TICKER"
+  source:"MEXC_FUTURES_TICKER_PLUS_TIMESTAMPED_ORDER_BOOK"
  };
 
  const lastClosed5=c5.at(-1);
