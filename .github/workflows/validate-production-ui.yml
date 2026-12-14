@@ -63,7 +63,9 @@ jobs:
             singleDepthRetry: html.includes("depthAttempt<2"),
             quoteSnapshotAudit: html.includes("orderBookTimestamp") && html.includes("depthAttempts"),
             connectionStatusCompatible: html.includes("MEXC متصل و سالم"),
-            shortDiagnosticTimeouts: html.includes('api(API_BASE+"/ping",6000)')
+            shortDiagnosticTimeouts: html.includes('api(API_BASE+"/ping",6000)'),
+            oneSecondRetrySpacing: html.includes("await sleep(1050)"),
+            shadowSixBarOnlyDiagnostics: html.includes("shadow6BarWouldPass")
           };
           for (const [name, ok] of Object.entries(checks)) {
             console.log(name + ": " + (ok ? "PASS" : "FAIL"));
