@@ -3414,21 +3414,27 @@ async function testConnection(){
   const bookAgeMs=exchangeNowAtDepth-bookTime;
   const tradeAgeMs=(pingReceivedAt+offsetMs)-tradeTime;
   const bookFresh=bookAgeMs>=-1000&&bookAgeMs<=1000;
-  const bidMatch=Number(quote.bid1)===bid1;
-  const askMatch=Number(quote.ask1)===ask1;
+  const tickerBid1=Number(quote.bid1??quote.bidPrice??quote.bid);
+  const tickerAsk1=Number(quote.ask1??quote.askPrice??quote.ask);
+  const bidMatch=Number.isFinite(tickerBid1)&&tickerBid1===bid1;
+  const askMatch=Number.isFinite(tickerAsk1)&&tickerAsk1===ask1;
+  const bookMid=(bid1+ask1)/2;
+  const lastVsBookMidPct=(lastPrice-bookMid)/bookMid*100;
   const report=
    "Worker: OK | ticker symbols: "+tickers.length+
    "\nPING: OK | exchange clock offset: "+Math.round(offsetMs)+"ms"+
    "\nBTC lastPrice: "+lastPrice+" | last-trade age: "+Math.round(tradeAgeMs)+"ms"+
    "\nDEPTH: OK | bid1: "+bid1+" | ask1: "+ask1+
    "\nBook snapshot age: "+Math.round(bookAgeMs)+"ms | limit: 1000ms | "+(bookFresh?"FRESH":"STALE")+
+   "\nTicker bid1/ask1: "+(Number.isFinite(tickerBid1)?tickerBid1:"—")+" / "+(Number.isFinite(tickerAsk1)?tickerAsk1:"—")+
    "\nTicker/depth bid match: "+bidMatch+" | ask match: "+askMatch+
+   "\nLast trade vs book midpoint: "+lastVsBookMidPct.toFixed(4)+"%"+
    "\nDepth response received: "+new Date(depthReceivedAt).toISOString();
   $("diagSummary").textContent=report;
   log("QUOTE DIAGNOSTIC BTC_USDT:\n"+report);
 
   if(bookFresh){
-   setConnection("Worker و مسیرهای MEXC سالم | دفتر سفارش تازه ("+Math.round(bookAgeMs)+"ms)",true);
+   setConnection("Worker و مسیرهای MEXC متصل و سالم | دفتر سفارش تازه ("+Math.round(bookAgeMs)+"ms)",true);
    log("آزمایش endpointها موفق بود؛ هیچ اسکن بازاری اجرا نشد.");
   }else{
    setConnection("اتصال برقرار است اما snapshot دفتر سفارش تازه نیست ("+Math.round(bookAgeMs)+"ms)",false);
