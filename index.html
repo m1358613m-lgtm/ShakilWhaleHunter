@@ -3437,6 +3437,7 @@ async function testConnection(){
    "\nBTC lastPrice: "+lastPrice+" | last-trade age: "+Math.round(tradeAgeMs)+"ms"+
    "\nDEPTH: OK | bid1: "+bid1+" | ask1: "+ask1+
    "\nBook snapshot age: "+Math.round(bookAgeMs)+"ms | attempts: "+depthSamples.length+" | limit: 1000ms | "+(bookFresh?"FRESH":"STALE")+
+   "\nDepth attempt details: "+JSON.stringify(depthSamples)+
    "\nTicker bid1/ask1: "+(Number.isFinite(tickerBid1)?tickerBid1:"—")+" / "+(Number.isFinite(tickerAsk1)?tickerAsk1:"—")+
    "\nTicker/depth delta: bid "+(bidDeltaBps===null?"—":bidDeltaBps.toFixed(2)+" bps")+" | ask "+(askDeltaBps===null?"—":askDeltaBps.toFixed(2)+" bps")+
    "\nExact match flags: bid "+bidMatch+" | ask "+askMatch+
