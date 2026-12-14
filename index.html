@@ -3576,19 +3576,12 @@ function scheduleNextAuto(){
 }
 
 function startAuto(){
- if(autoRunning)return;
-
- autoRunning=true;
- $("autoBtn").textContent="اسکن خودکار فعال است";
-
- log("اسکن خودکار فعال شد؛ زمان‌بندی روی دقیقه‌های ۰۰، ۱۵، ۳۰ و ۴۵ تنظیم شد.");
+ autoRunning=false;
+ clearTimeout(autoTimer);
+ autoTimer=null;
+ $("autoBtn").textContent="اسکن خودکار غیرفعال است";
+ log("اجرای خودکار غیرفعال است؛ برای اسکن فقط از دکمه اسکن دستی استفاده کن.");
  updateLocalScheduleDisplay();
-
- if(!scanning&&!connectionTesting){
-  scanMarket();
- }else{
-  scheduleNextAuto();
- }
 }
 
 function stopAuto(){
@@ -3698,7 +3691,9 @@ window.addEventListener("resize",()=>{
 });
 
 /* STARTUP */
-log("SHAKIL WHALE HUNTER BALANCED EDITION آماده است.");
+$("autoBtn").disabled=true;
+$("autoBtn").textContent="اسکن خودکار غیرفعال است";
+log("SHAKIL WHALE HUNTER BALANCED EDITION آماده است؛ اسکن فقط دستی است.");
 renderTracker();
 renderEngineScorecard();
 renderSetupTracker();
