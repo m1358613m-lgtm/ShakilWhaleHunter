@@ -131,8 +131,44 @@ function nextScheduledSlot(date = new Date()) {
       const errorText = text("scanErrors");
       const errors = errorText && !errorText.includes("خطای داده ثبت نشد")
         ? errorText.split("\n").filter(Boolean) : [];
+      const rawResults = typeof results !== "undefined" && Array.isArray(results) ? results : [];
+      const quoteAudit = rawResults
+        .filter(x => x && (x.status === "LONG" || x.status === "SHORT" ||
+          (Number(x.familyCount) >= 2 && Number(x.strength) >= 60)))
+        .sort((a, b) => {
+          const rank = x => x.status === "LONG" || x.status === "SHORT" ? 3 : 2;
+          return rank(b) - rank(a) || Number(b.strength || 0) - Number(a.strength || 0);
+        })
+        .slice(0, 25)
+        .map(x => ({
+          symbol: x.symbol,
+          status: x.status,
+          consensusDirection: x.consensusDirection,
+          price: x.price,
+          signalPrice: x.signalPrice,
+          levels: x.levels,
+          rewardRisk: x.rewardRisk,
+          familyCount: x.familyCount,
+          activeFamilyCount: x.activeFamilyCount,
+          strength: x.strength,
+          reason: x.reason,
+          families: x.families,
+          votes: x.votes,
+          confirm: x.confirm ? {
+            ok: x.confirm.ok, reason: x.confirm.reason, trigger: x.confirm.trigger,
+            breakout: x.confirm.breakout, bodyPass: x.confirm.bodyPass, ratio: x.confirm.ratio,
+            atr: x.confirm.atr, limitEntry: x.confirm.limitEntry, limitGapPct: x.confirm.limitGapPct,
+            limitDistanceATR: x.confirm.limitDistanceATR, limitSideValid: x.confirm.limitSideValid,
+            limitReachable: x.confirm.limitReachable, entryZone: x.confirm.entryZone,
+            diagnosticSummary: x.confirm.diagnosticSummary, diagnosticReasons: x.confirm.diagnosticReasons
+          } : null,
+          quoteSnapshot: x.quoteSnapshot || null,
+          dataCheckedAt: x.dataCheckedAt || null
+        }));
       return {
         scanStatus: text("scanStatus"),
+        quoteAuditCount: quoteAudit.length,
+        quoteAudit,
         marketSelection: window.__WH_MOVER_META || null,
         scanProgress: text("scanProgress"),
         requestedSymbols: Number(text("statSymbols")) || 100,
