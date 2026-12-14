@@ -133,10 +133,15 @@ function nextScheduledSlot(date = new Date()) {
         const match = String(message).match(/snapshot برابر (-?\d+(?:\.\d+)?)ms/);
         return match ? Number(match[1]) : null;
       }).filter(Number.isFinite).sort((a, b) => a - b);
+      const staleTradeAges = errors.map(message => {
+        const match = String(message).match(/سن آخرین معامله برابر (-?\d+(?:\.\d+)?)ms/);
+        return match ? Number(match[1]) : null;
+      }).filter(Number.isFinite).sort((a, b) => a - b);
       const errorBreakdown = {};
       for (const message of errors) {
         const clean = String(message).replace(/^\d+\.\s*[^:]+:\s*/, "");
         const category = clean.startsWith("دفتر سفارش") ? "STALE_OR_INVALID_DEPTH" :
+          clean.startsWith("آخرین معامله") ? "STALE_OR_INVALID_TICKER" :
           clean.startsWith("TIMEOUT") ? "TIMEOUT" :
           clean.startsWith("DATA") ? "DATA_QUALITY" : "OTHER";
         errorBreakdown[category] = (errorBreakdown[category] || 0) + 1;
@@ -220,6 +225,12 @@ function nextScheduledSlot(date = new Date()) {
           minMs: staleDepthAges[0],
           medianMs: staleDepthAges[Math.floor(staleDepthAges.length / 2)],
           maxMs: staleDepthAges[staleDepthAges.length - 1]
+        } : null,
+        staleTradeAgeStats: staleTradeAges.length ? {
+          count: staleTradeAges.length,
+          minMs: staleTradeAges[0],
+          medianMs: staleTradeAges[Math.floor(staleTradeAges.length / 2)],
+          maxMs: staleTradeAges[staleTradeAges.length - 1]
         } : null,
         nearCandidates: nearCandidates.slice(0, 100),
         rows: rows.slice(0, 100).map(r => r.slice(0, 13))
