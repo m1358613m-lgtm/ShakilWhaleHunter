@@ -116,7 +116,26 @@ function updateOpen(ledger,allData){
 function portfolioSnapshot(ledger){
  const closed=ledger.closedTrades,wins=closed.filter(t=>t.netUsd>0),losses=closed.filter(t=>t.netUsd<0),gp=wins.reduce((s,t)=>s+t.netUsd,0),gl=-losses.reduce((s,t)=>s+t.netUsd,0),net=closed.reduce((s,t)=>s+t.netUsd,0),stress=closed.reduce((s,t)=>s+t.stress2xNetUsd,0);
  let equity=INITIAL,peak=INITIAL,maxDD=0;for(const t of [...closed].sort((a,b)=>a.exitTime-b.exitTime)){equity+=t.netUsd;peak=Math.max(peak,equity);maxDD=Math.max(maxDD,(peak-equity)/peak*100)}
- return {closedTrades:closed.length,openTrades:ledger.openTrades.length,wins:wins.length,losses:losses.length,breakeven:closed.length-wins.length-losses.length,winRatePct:closed.length?+(wins.length/closed.length*100).toFixed(2):0,profitFactor:gl?+(gp/gl).toFixed(3):gp?null:0,netUsd:+net.toFixed(4),stress2xNetUsd:+stress.toFixed(4),endingEquity:+(INITIAL+net).toFixed(4),maxDrawdownPct:+maxDD.toFixed(3),symbols:[...new Set(closed.map(t=>t.symbol))].length};
+ const strict=closed.filter(t=>t.quoteSource==="MEXC_DEPTH_TIMESTAMPED_ORDER_BOOK"&&Number(t.quoteFreshnessMaxMs)===1000);
+ const strictWins=strict.filter(t=>t.netUsd>0),strictLosses=strict.filter(t=>t.netUsd<0);
+ const strictGp=strictWins.reduce((s,t)=>s+t.netUsd,0),strictGl=-strictLosses.reduce((s,t)=>s+t.netUsd,0);
+ const strictNet=strict.reduce((s,t)=>s+t.netUsd,0),strictStress=strict.reduce((s,t)=>s+t.stress2xNetUsd,0);
+ const strictAges=strict.map(t=>Number(t.quoteAgeMs)).filter(Number.isFinite).sort((a,b)=>a-b);
+ const staleQuoteEvents=(ledger.events||[]).filter(e=>e.status==="UNFILLED_NO_FRESH_EXECUTABLE_QUOTE"&&Number(e.quoteFreshnessMaxMs)===1000).length;
+ return {
+  closedTrades:closed.length,openTrades:ledger.openTrades.length,wins:wins.length,losses:losses.length,breakeven:closed.length-wins.length-losses.length,
+  winRatePct:closed.length?+(wins.length/closed.length*100).toFixed(2):0,profitFactor:gl?+(gp/gl).toFixed(3):gp?null:0,
+  netUsd:+net.toFixed(4),stress2xNetUsd:+stress.toFixed(4),endingEquity:+(INITIAL+net).toFixed(4),maxDrawdownPct:+maxDD.toFixed(3),symbols:[...new Set(closed.map(t=>t.symbol))].length,
+  strictQuoteCohort:{
+   rule:"MEXC depth.timestamp <= 1000ms at observation",
+   closedTrades:strict.length,wins:strictWins.length,losses:strictLosses.length,
+   winRatePct:strict.length?+(strictWins.length/strict.length*100).toFixed(2):0,
+   profitFactor:strictGl?+(strictGp/strictGl).toFixed(3):strictGp?null:0,
+   netUsd:+strictNet.toFixed(4),stress2xNetUsd:+strictStress.toFixed(4),
+   medianQuoteAgeMs:strictAges.length?strictAges[Math.floor(strictAges.length/2)]:null,
+   unfilledStaleQuoteEvents:staleQuoteEvents
+  }
+ };
 }
 async function main(){
  const ledger=readLedger(),runAt=new Date().toISOString(),data={},fail=[];
