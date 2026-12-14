@@ -185,12 +185,28 @@ function nextScheduledSlot(date = new Date()) {
           quoteSnapshot: x.quoteSnapshot || null,
           dataCheckedAt: x.dataCheckedAt || null
         }));
+      const shadowCandidates = rawResults
+        .filter(x => x?.confirm?.shadowBreakout6 && x?.confirm?.shadowBodyPass20)
+        .slice(0, 20)
+        .map(x => ({
+          symbol: x.symbol, status: x.status, direction: x.consensusDirection,
+          familyCount: x.familyCount, strength: x.strength,
+          trendAligned: x.confirm?.trendAligned, minStrength: x.confirm?.minStrength,
+          scalpDirection: x.confirm?.scalpDirection,
+          limitSideValid: x.confirm?.shadowLimitSideValid6,
+          limitReachable: x.confirm?.shadowLimitReachable6,
+          limitGapPct: x.confirm?.shadowLimitGapPct6,
+          limitDistanceATR: x.confirm?.shadowLimitDistanceATR6,
+          reason: x.confirm?.reason || x.reason,
+          quoteAgeMs: x.quoteSnapshot?.ageAtReceiptMs
+        }));
       const shadow6BarBreakoutCount = rawResults.filter(x => x?.confirm?.shadowBreakout6 && x?.confirm?.shadowBodyPass20).length;
       const shadow6BarWouldPassCount = rawResults.filter(x => x?.confirm?.shadow6BarWouldPass).length;
       return {
         scanStatus: text("scanStatus"),
         shadow6BarBreakoutCount,
         shadow6BarWouldPassCount,
+        shadowCandidates,
         quoteAuditCount: quoteAudit.length,
         quoteAudit,
         marketSelection: window.__WH_MOVER_META || null,
