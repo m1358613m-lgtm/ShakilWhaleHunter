@@ -1428,6 +1428,10 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   throw new Error("دفتر سفارش "+symbol+" پس از ۲ تلاش تازه نشد؛ سن snapshot برابر "+Math.round(bookAgeMs)+"ms (حد مجاز "+maxQuoteAgeMs+"ms).");
  }
  const estimatedExchangeNowAtDepth=depthReceivedAt+quoteClock.offsetMs;
+ const lastTradeAgeAtDepthReceiptMs=estimatedExchangeNowAtDepth-exchangeTradeTimestamp;
+ if(lastTradeAgeAtDepthReceiptMs < -1000 || lastTradeAgeAtDepthReceiptMs > maxQuoteAgeMs){
+  throw new Error("آخرین معامله "+symbol+" تازه نیست؛ سن آخرین معامله برابر "+Math.round(lastTradeAgeAtDepthReceiptMs)+"ms (حد مجاز "+maxQuoteAgeMs+"ms).");
+ }
  const parsedPrice=Number(quoteTicker.lastPrice??quoteTicker.last??quoteTicker.price);
  if(!Number.isFinite(parsedPrice)||parsedPrice<=0){
   throw new Error("آخرین قیمت معامله "+symbol+" نامعتبر است؛ تحلیل متوقف شد.");
@@ -1447,7 +1451,9 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   tickerVsDepthAskMatch:Number(quoteTicker.ask1??quoteTicker.askPrice??quoteTicker.ask)===bookAsk,
   exchangeTradeTimestamp,
   exchangeTradeTime:new Date(exchangeTradeTimestamp).toISOString(),
-  lastTradeAgeAtReceiptMs:Number((estimatedExchangeNow-exchangeTradeTimestamp).toFixed(1)),
+  lastTradeAgeAtTickerReceiptMs:Number((estimatedExchangeNow-exchangeTradeTimestamp).toFixed(1)),
+  lastTradeAgeAtReceiptMs:Number(lastTradeAgeAtDepthReceiptMs.toFixed(1)),
+  lastTradeMaxAgeMs:maxQuoteAgeMs,
   orderBookTimestamp:bookTimestamp,
   orderBookTime:new Date(bookTimestamp).toISOString(),
   depthRequestStartedAt:new Date(depthRequestStartedAt).toISOString(),
