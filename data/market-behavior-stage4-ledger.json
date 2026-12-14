@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "experiment": "SHAKIL_MARKET_BEHAVIOR_LAB_STAGE_4",
   "createdAt": "2026-12-10T10:10:41.745Z",
-  "updatedAt": "2026-12-14T00:30:50.580Z",
+  "updatedAt": "2026-12-14T00:32:23.907Z",
   "assumptions": {
     "hypothesis": "Frozen Stage 3 REGIME_BREAKOUT: 20-bar range breakout after 20-bar volatility contraction; symbol EMA20/50/200 regime gates direction, while BTC regime is recorded independently and never gates entry.",
     "timeframe": "15m",
@@ -59,10 +59,10 @@
     "MANA_USDT"
   ],
   "health": {
-    "runs": 63,
+    "runs": 64,
     "successfulSymbols": 37,
     "failedSymbols": 3,
-    "lastRun": "2026-12-14T00:30:50.580Z"
+    "lastRun": "2026-12-14T00:32:23.907Z"
   },
   "lastProcessed": {
     "BTC_USDT": 1797207300000,
@@ -1089,7 +1089,36 @@
     "openTrades": 1,
     "closedTrades": 16,
     "quoteFreshnessMaxMs": 1000,
-    "exchangeClockOffsetMs": 79,
+    "exchangeClockOffsetMs": 64,
+    "quoteProbeSuccesses": 2,
+    "quoteProbeFailures": 1,
+    "quoteProbe": [
+      {
+        "symbol": "BTC_USDT",
+        "ok": true,
+        "bookAgeMs": 399,
+        "lastTradeAgeMs": 3112,
+        "bid": 47772,
+        "ask": 47772.1,
+        "tickerDepthBidMatch": false,
+        "tickerDepthAskMatch": false
+      },
+      {
+        "symbol": "ETH_USDT",
+        "ok": true,
+        "bookAgeMs": 545,
+        "lastTradeAgeMs": 5289,
+        "bid": 1477.76,
+        "ask": 1477.77,
+        "tickerDepthBidMatch": false,
+        "tickerDepthAskMatch": false
+      },
+      {
+        "symbol": "SOL_USDT",
+        "ok": false,
+        "error": "stale order-book snapshot age 1252ms; max 1000ms"
+      }
+    ],
     "dataFailures": [
       {
         "symbol": "FIL_USDT",
