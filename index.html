@@ -1376,12 +1376,11 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   allFamiliesActive;
 
  // Fetch a symbol-specific ticker after candles, then independently verify the live order book.
- const quoteRequestStartedAt=Date.now();
- const quoteRaw=await api(API_BASE+"/ticker?symbol="+encodeURIComponent(symbol));
- const quoteReceivedAt=Date.now();
- const quoteTicker=quoteRaw?.data&&typeof quoteRaw.data==="object"&&!Array.isArray(quoteRaw.data)
-  ?quoteRaw.data
-  :parseArray(quoteRaw).find(x=>(x.symbol||x.contractCode)===symbol);
+ // Reuse the bulk ticker snapshot already fetched by getMarket().
+ // The independently timestamped order book below remains the live execution reference.
+ const quoteRequestStartedAt=window.__WH_TICKER_SNAPSHOT_RECEIVED_AT||Date.now();
+ const quoteReceivedAt=quoteRequestStartedAt;
+ const quoteTicker=ticker;
  if(!quoteTicker||(quoteTicker.symbol||quoteTicker.contractCode)!==symbol){
   throw new Error("تیکر تازه و منطبق برای "+symbol+" دریافت نشد؛ تحلیل متوقف شد.");
  }
@@ -1468,7 +1467,7 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   ageAtReceiptMs:Number(bookAgeMs.toFixed(1)),
   depthAttempts:depthSamples,
   maxAllowedAgeMs:maxQuoteAgeMs,
-  source:"MEXC_FUTURES_TICKER_PLUS_TIMESTAMPED_ORDER_BOOK"
+  source:"MEXC_BULK_TICKER_SNAPSHOT_PLUS_TIMESTAMPED_ORDER_BOOK"
  };
 
  const lastClosed5=c5.at(-1);
@@ -1680,6 +1679,7 @@ async function getMarket(){
   checkedAt:new Date(pingReceivedAt).toISOString()
  };
  const tickerRaw=await api(API_BASE+"/ticker");
+ window.__WH_TICKER_SNAPSHOT_RECEIVED_AT=Date.now();
  const tickers=parseArray(tickerRaw);
 
  if(!tickers.length){
@@ -2938,7 +2938,9 @@ async function scanCustomSymbol(){
  $("customScanStatus").textContent="در حال بررسی قرارداد و دریافت کندل‌های بسته‌شده برای "+symbol+"...";
  $("customAnalysisOutput").innerHTML="";
  try{
-  const tickers=parseArray(await api(API_BASE+"/ticker"));
+  const tickerRaw=await api(API_BASE+"/ticker");
+  window.__WH_TICKER_SNAPSHOT_RECEIVED_AT=Date.now();
+  const tickers=parseArray(tickerRaw);
   const ticker=tickers.find(x=>(x.symbol||x.contractCode)===symbol);
   if(!ticker)throw new Error("قرارداد "+symbol+" در بازار فیوچرز USDT صرافی MEXC پیدا نشد.");
   const details=parseArray(await api(API_BASE+"/detail"));
