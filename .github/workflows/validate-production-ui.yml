@@ -7,6 +7,7 @@ on:
       - "scripts/remote-scan.cjs"
       - ".github/workflows/whale-hunter-scan.yml"
       - ".github/workflows/validate-production-ui.yml"
+      - ".github/workflows/market-behavior-stage4.yml"
   workflow_dispatch:
 
 permissions:
@@ -27,10 +28,14 @@ jobs:
           package-manager-cache: false
       - name: Validate scheduled scanner syntax
         run: node --check scripts/remote-scan.cjs
-      - name: Fetch production HTML
+      - name: Fetch production and research branches
         run: |
           git fetch origin data-quality-fix
+          git fetch origin research-stage4
           git show origin/data-quality-fix:index.html > /tmp/shakil-production-index.html
+          git show origin/research-stage4:scripts/market-behavior-stage4.cjs > /tmp/market-behavior-stage4.cjs
+      - name: Validate Stage 4 paper-test script syntax
+        run: node --check /tmp/market-behavior-stage4.cjs
       - name: Parse all inline production JavaScript without executing it
         run: |
           node - <<'NODE'
