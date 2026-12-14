@@ -185,8 +185,12 @@ function nextScheduledSlot(date = new Date()) {
           quoteSnapshot: x.quoteSnapshot || null,
           dataCheckedAt: x.dataCheckedAt || null
         }));
+      const shadow6BarBreakoutCount = rawResults.filter(x => x?.confirm?.shadowBreakout6 && x?.confirm?.shadowBodyPass20).length;
+      const shadow6BarWouldPassCount = rawResults.filter(x => x?.confirm?.shadow6BarWouldPass).length;
       return {
         scanStatus: text("scanStatus"),
+        shadow6BarBreakoutCount,
+        shadow6BarWouldPassCount,
         quoteAuditCount: quoteAudit.length,
         quoteAudit,
         marketSelection: window.__WH_MOVER_META || null,
