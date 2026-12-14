@@ -1425,10 +1425,12 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
  }
  const quoteSnapshot={
   symbol,price,lastPrice:parsedPrice,executionPrice,executionPriceSide:direction==="LONG"?"ASK":direction==="SHORT"?"BID":"LAST",bid1:bookBid,ask1:bookAsk,
-  tickerBid1:Number(quoteTicker.bid1)||null,
-  tickerAsk1:Number(quoteTicker.ask1)||null,
-  tickerVsDepthBidMatch:Number(quoteTicker.bid1)===bookBid,
-  tickerVsDepthAskMatch:Number(quoteTicker.ask1)===bookAsk,
+  tickerBid1:Number(quoteTicker.bid1??quoteTicker.bidPrice??quoteTicker.bid)||null,
+  tickerAsk1:Number(quoteTicker.ask1??quoteTicker.askPrice??quoteTicker.ask)||null,
+  tickerVsDepthBidDeltaBps:Number.isFinite(Number(quoteTicker.bid1??quoteTicker.bidPrice??quoteTicker.bid))?Number(((Number(quoteTicker.bid1??quoteTicker.bidPrice??quoteTicker.bid)-bookBid)/bookBid*10000).toFixed(2)):null,
+  tickerVsDepthAskDeltaBps:Number.isFinite(Number(quoteTicker.ask1??quoteTicker.askPrice??quoteTicker.ask))?Number(((Number(quoteTicker.ask1??quoteTicker.askPrice??quoteTicker.ask)-bookAsk)/bookAsk*10000).toFixed(2)):null,
+  tickerVsDepthBidMatch:Number(quoteTicker.bid1??quoteTicker.bidPrice??quoteTicker.bid)===bookBid,
+  tickerVsDepthAskMatch:Number(quoteTicker.ask1??quoteTicker.askPrice??quoteTicker.ask)===bookAsk,
   exchangeTradeTimestamp,
   exchangeTradeTime:new Date(exchangeTradeTimestamp).toISOString(),
   lastTradeAgeAtReceiptMs:Number((estimatedExchangeNow-exchangeTradeTimestamp).toFixed(1)),
@@ -3418,6 +3420,8 @@ async function testConnection(){
   const tickerAsk1=Number(quote.ask1??quote.askPrice??quote.ask);
   const bidMatch=Number.isFinite(tickerBid1)&&tickerBid1===bid1;
   const askMatch=Number.isFinite(tickerAsk1)&&tickerAsk1===ask1;
+  const bidDeltaBps=Number.isFinite(tickerBid1)?(tickerBid1-bid1)/bid1*10000:null;
+  const askDeltaBps=Number.isFinite(tickerAsk1)?(tickerAsk1-ask1)/ask1*10000:null;
   const bookMid=(bid1+ask1)/2;
   const lastVsBookMidPct=(lastPrice-bookMid)/bookMid*100;
   const report=
@@ -3427,7 +3431,8 @@ async function testConnection(){
    "\nDEPTH: OK | bid1: "+bid1+" | ask1: "+ask1+
    "\nBook snapshot age: "+Math.round(bookAgeMs)+"ms | limit: 1000ms | "+(bookFresh?"FRESH":"STALE")+
    "\nTicker bid1/ask1: "+(Number.isFinite(tickerBid1)?tickerBid1:"—")+" / "+(Number.isFinite(tickerAsk1)?tickerAsk1:"—")+
-   "\nTicker/depth bid match: "+bidMatch+" | ask match: "+askMatch+
+   "\nTicker/depth delta: bid "+(bidDeltaBps===null?"—":bidDeltaBps.toFixed(2)+" bps")+" | ask "+(askDeltaBps===null?"—":askDeltaBps.toFixed(2)+" bps")+
+   "\nExact match flags: bid "+bidMatch+" | ask "+askMatch+
    "\nLast trade vs book midpoint: "+lastVsBookMidPct.toFixed(4)+"%"+
    "\nDepth response received: "+new Date(depthReceivedAt).toISOString();
   $("diagSummary").textContent=report;
