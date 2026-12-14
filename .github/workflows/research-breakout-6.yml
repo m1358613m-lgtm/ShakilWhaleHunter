@@ -1,14 +1,7 @@
 name: Research breakout 6-candle live scan
 on:
-  push:
-    branches: [research-breakout-6]
-    paths:
-      - "index.html"
-      - "scripts/remote-scan.cjs"
-      - ".github/workflows/research-breakout-6.yml"
+  # Manual-only: prevent recurring Worker usage and push-triggered runs.
   workflow_dispatch:
-  schedule:
-    - cron: "*/15 * * * *"
 permissions:
   contents: read
 jobs:

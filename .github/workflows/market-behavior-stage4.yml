@@ -1,11 +1,6 @@
 name: SHAKIL MARKET BEHAVIOR LAB - STAGE 4
 on:
-  schedule:
-    - cron: "7,22,37,52 * * * *"
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/market-behavior-stage4.yml" # strict depth retry paper-test validation
+  # Manual-only: prevent recurring Worker usage and push-triggered runs.
   workflow_dispatch:
     inputs:
       symbols:
