@@ -1375,7 +1375,7 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   familyCount>=requiredFamilies&&
   allFamiliesActive;
 
- // Fetch a symbol-specific ticker after candles, then independently verify the live order book.
+ // Use the scan-wide ticker snapshot for context; verify live execution with a fresh order book.
  // Reuse the bulk ticker snapshot already fetched by getMarket().
  // The independently timestamped order book below remains the live execution reference.
  const quoteRequestStartedAt=window.__WH_TICKER_SNAPSHOT_RECEIVED_AT||Date.now();
