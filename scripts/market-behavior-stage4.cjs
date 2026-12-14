@@ -60,6 +60,8 @@ async function executableQuote(symbol,clockOffsetMs){
  return {
   bid,ask,last:Number.isFinite(last)?last:null,quoteTime,ageMs,lastTradeTime,lastTradeAgeMs,
   tickerBid,tickerAsk,
+  tickerDepthBidDeltaBps:Number.isFinite(tickerBid)?(tickerBid-bid)/bid*10000:null,
+  tickerDepthAskDeltaBps:Number.isFinite(tickerAsk)?(tickerAsk-ask)/ask*10000:null,
   tickerDepthBidMatch:Number.isFinite(tickerBid)&&tickerBid===bid,
   tickerDepthAskMatch:Number.isFinite(tickerAsk)&&tickerAsk===ask,
   quoteSource:"MEXC_DEPTH_TIMESTAMPED_ORDER_BOOK",
@@ -151,7 +153,10 @@ async function main(){
    const q=await executableQuote(probeSymbol,clockOffsetMs);
    quoteProbe.push({
     symbol:probeSymbol,ok:true,bookAgeMs:+q.ageMs.toFixed(1),lastTradeAgeMs:q.lastTradeAgeMs===null?null:+q.lastTradeAgeMs.toFixed(1),
-    bid:q.bid,ask:q.ask,tickerDepthBidMatch:q.tickerDepthBidMatch,tickerDepthAskMatch:q.tickerDepthAskMatch
+    bid:q.bid,ask:q.ask,tickerBid:q.tickerBid,tickerAsk:q.tickerAsk,
+    tickerDepthBidDeltaBps:q.tickerDepthBidDeltaBps===null?null:+q.tickerDepthBidDeltaBps.toFixed(2),
+    tickerDepthAskDeltaBps:q.tickerDepthAskDeltaBps===null?null:+q.tickerDepthAskDeltaBps.toFixed(2),
+    tickerDepthBidMatch:q.tickerDepthBidMatch,tickerDepthAskMatch:q.tickerDepthAskMatch
    });
   }catch(e){
    quoteProbe.push({symbol:probeSymbol,ok:false,error:String(e.message||e)});
