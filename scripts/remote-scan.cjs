@@ -28,7 +28,8 @@ function nextScheduledSlot(date = new Date()) {
     eventName === "schedule" ? "schedule" :
     eventName === "workflow_dispatch" ? "manual" :
     eventName === "push" ? "push" : "other";
-  let browser;
+  let browser, page;
+  const browserDiagnostics = { pageErrors: [], consoleErrors: [], requestFailures: [] };
   const report = {
     runStartedAt: startedAt.toISOString(),
     scannedAt: startedAt.toISOString(),
@@ -54,8 +55,18 @@ function nextScheduledSlot(date = new Date()) {
 
   try {
     browser = await chromium.launch({ headless: true });
-    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
     page.setDefaultTimeout(30000);
+    page.on("pageerror", error => browserDiagnostics.pageErrors.push(String(error?.stack || error).slice(0, 1000)));
+    page.on("console", message => {
+      if (message.type() === "error") browserDiagnostics.consoleErrors.push(message.text().slice(0, 500));
+    });
+    page.on("requestfailed", request => {
+      browserDiagnostics.requestFailures.push({
+        url: request.url().slice(0, 300),
+        error: request.failure()?.errorText || "request failed"
+      });
+    });
 
     await page.goto(PAGE_URL, { waitUntil: "domcontentloaded", timeout: 90000 });
     await page.locator("#connection").waitFor({ state: "visible", timeout: 90000 });
@@ -67,6 +78,13 @@ function nextScheduledSlot(date = new Date()) {
       const button = document.querySelector("#testConnection");
       return button && !button.disabled;
     }, undefined, { timeout: 30000 });
+
+    report.connectionDiagnostic = await page.evaluate(() => ({
+      connection: document.querySelector("#connection")?.innerText || "",
+      summary: document.querySelector("#diagSummary")?.innerText || "",
+      logTail: (document.querySelector("#log")?.innerText || "").slice(-4000)
+    }));
+    report.browserDiagnostics = browserDiagnostics;
 
     await page.locator("#maxSymbols").fill(String(SCAN_SYMBOLS));
     await page.locator("#minFamilies").selectOption("2");
@@ -133,6 +151,16 @@ function nextScheduledSlot(date = new Date()) {
   } catch (error) {
     report.error = String(error?.stack || error);
     report.errorDetails = [String(error?.message || error)];
+    report.browserDiagnostics = browserDiagnostics;
+    if (page) {
+      report.connectionDiagnostic = await page.evaluate(() => ({
+        connection: document.querySelector("#connection")?.innerText || "",
+        summary: document.querySelector("#diagSummary")?.innerText || "",
+        scanStatus: document.querySelector("#scanStatus")?.innerText || "",
+        scanProgress: document.querySelector("#scanProgress")?.innerText || "",
+        logTail: (document.querySelector("#log")?.innerText || "").slice(-5000)
+      })).catch(e => ({ captureError: String(e) }));
+    }
   } finally {
     if (browser) await browser.close().catch(() => {});
     fs.writeFileSync(OUTPUT, JSON.stringify(report, null, 2) + "\n");
