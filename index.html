@@ -1378,11 +1378,20 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
  // Use the scan-wide ticker snapshot for context; verify live execution with a fresh order book.
  // Reuse the bulk ticker snapshot already fetched by getMarket().
  // The independently timestamped order book below remains the live execution reference.
- const quoteRequestStartedAt=window.__WH_TICKER_SNAPSHOT_RECEIVED_AT||Date.now();
- const quoteReceivedAt=quoteRequestStartedAt;
+ const snapshotMeta=ticker?.__whTickerSnapshot;
+ const quoteRequestStartedAt=Number(snapshotMeta?.requestStartedAt);
+ const quoteReceivedAt=Number(snapshotMeta?.responseReceivedAt);
  const quoteTicker=ticker;
  if(!quoteTicker||(quoteTicker.symbol||quoteTicker.contractCode)!==symbol){
   throw new Error("تیکر تازه و منطبق برای "+symbol+" دریافت نشد؛ تحلیل متوقف شد.");
+ }
+ if(!Number.isFinite(quoteRequestStartedAt)||!Number.isFinite(quoteReceivedAt)||quoteReceivedAt<quoteRequestStartedAt){
+  throw new Error("زمان واقعی درخواست/دریافت bulk ticker برای "+symbol+" ثبت نشده است؛ تحلیل متوقف شد.");
+ }
+ const tickerSnapshotAgeMs=Date.now()-quoteReceivedAt;
+ const maxTickerSnapshotAgeMs=30000;
+ if(tickerSnapshotAgeMs < -1000 || tickerSnapshotAgeMs > maxTickerSnapshotAgeMs){
+  throw new Error("Snapshot تیکر "+symbol+" کهنه است؛ سن "+Math.round(tickerSnapshotAgeMs)+"ms (حد مجاز "+maxTickerSnapshotAgeMs+"ms). این نماد با داده قدیمی تحلیل نمی‌شود.");
  }
  const quoteClock=window.__WH_QUOTE_CLOCK;
  const exchangeTradeTimestamp=toMs(quoteTicker.timestamp);
@@ -1456,7 +1465,12 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   exchangeTradeTime:new Date(exchangeTradeTimestamp).toISOString(),
   lastTradeAgeAtTickerReceiptMs:Number((estimatedExchangeNow-exchangeTradeTimestamp).toFixed(1)),
   lastTradeAgeAtReceiptMs:Number(lastTradeAgeAtDepthReceiptMs.toFixed(1)),
-  lastTradeMaxAgeMs:maxQuoteAgeMs,
+  lastTradeAgeLimitApplied:false,
+  lastTradeAgeLimitMs:null,
+  tickerSnapshotRequestStartedAt:new Date(quoteRequestStartedAt).toISOString(),
+  tickerSnapshotResponseReceivedAt:new Date(quoteReceivedAt).toISOString(),
+  tickerSnapshotAgeAtQuoteMs:Number(tickerSnapshotAgeMs.toFixed(1)),
+  tickerSnapshotMaxAgeMs:maxTickerSnapshotAgeMs,
   orderBookTimestamp:bookTimestamp,
   orderBookTime:new Date(bookTimestamp).toISOString(),
   depthRequestStartedAt:new Date(depthRequestStartedAt).toISOString(),
@@ -1662,6 +1676,28 @@ const MOVER_EXPERIMENT = new URLSearchParams(window.location.search).get("univer
 const MOVER_MIN_TURNOVER_USDT = 1000000;
 const MOVER_MAX_SPREAD_PCT = 0.30;
 
+const MAX_BULK_TICKER_AGE_MS=30000;
+const SCAN_TICKER_BATCH_SIZE=10;
+
+async function fetchBulkTickerSnapshot(){
+ const requestStartedAt=Date.now();
+ const raw=await api(API_BASE+"/ticker");
+ const responseReceivedAt=Date.now();
+ const tickers=parseArray(raw);
+ if(!tickers.length)throw new Error("Bulk ticker خالی است؛ Snapshot جدید ساخته نشد.");
+ const tickersBySymbol=new Map();
+ for(const item of tickers){
+  const symbol=item.symbol||item.contractCode;
+  if(symbol)tickersBySymbol.set(symbol,item);
+ }
+ if(!tickersBySymbol.size)throw new Error("Bulk ticker فاقد شناسه نماد معتبر است.");
+ return {
+  tickers,
+  tickersBySymbol,
+  meta:{requestStartedAt,responseReceivedAt,latencyMs:responseReceivedAt-requestStartedAt}
+ };
+}
+
 async function getMarket(){
  const pingStartedAt=Date.now();
  const pingRaw=await api(API_BASE+"/ping");
@@ -1678,13 +1714,9 @@ async function getMarket(){
   offsetMs:exchangeServerTime-localMidpoint,
   checkedAt:new Date(pingReceivedAt).toISOString()
  };
- const tickerRaw=await api(API_BASE+"/ticker");
- window.__WH_TICKER_SNAPSHOT_RECEIVED_AT=Date.now();
- const tickers=parseArray(tickerRaw);
-
- if(!tickers.length){
-  throw new Error("داده ticker خالی است؛ ساختار پاسخ Worker را بررسی کن.");
- }
+ const initialTickerSnapshot=await fetchBulkTickerSnapshot();
+ window.__WH_TICKER_SNAPSHOT_RECEIVED_AT=initialTickerSnapshot.meta.responseReceivedAt;
+ const tickers=initialTickerSnapshot.tickers;
 
  let details=[];
  try{
@@ -2543,21 +2575,40 @@ async function scanMarket(){
 
   $("scanProgress").textContent="شروع تحلیل "+market.length+" نماد...";
 
-  const analyzed=await mapLimit(market,2,async(t,i)=>{
-   const symbol=t.symbol||t.contractCode;
-
-   $("scanProgress").textContent=
-    "در حال تحلیل "+symbol+" ("+(i+1)+"/"+market.length+")";
-
-   $("progressBar").style.width=
-    Math.round((i+1)/market.length*100)+"%";
-
+  const analyzed=[];
+  for(let batchStart=0;batchStart<market.length;batchStart+=SCAN_TICKER_BATCH_SIZE){
+   const batch=market.slice(batchStart,batchStart+SCAN_TICKER_BATCH_SIZE);
+   let snapshot;
    try{
-    return await analyzeSymbol(symbol,t,enabled,requiredFamilies);
+    snapshot=await fetchBulkTickerSnapshot();
    }catch(e){
-    return {error:symbol+": "+(e.message||String(e))};
+    const message="دریافت bulk ticker تازه برای دسته "+(Math.floor(batchStart/SCAN_TICKER_BATCH_SIZE)+1)+" ناموفق بود: "+(e.message||String(e));
+    log(message+"؛ نمادهای این دسته با داده قبلی تحلیل نمی‌شوند.");
+    analyzed.push(...batch.map(t=>({error:(t.symbol||t.contractCode)+": "+message})));
+    continue;
    }
-  });
+   log("Snapshot تازه برای دسته "+(Math.floor(batchStart/SCAN_TICKER_BATCH_SIZE)+1)+
+    " دریافت شد | شروع "+new Date(snapshot.meta.requestStartedAt).toISOString()+
+    " | دریافت "+new Date(snapshot.meta.responseReceivedAt).toISOString()+
+    " | latency "+snapshot.meta.latencyMs+"ms");
+   const batchResults=await mapLimit(batch,2,async(t,batchIndex)=>{
+    const symbol=t.symbol||t.contractCode;
+    const globalIndex=batchStart+batchIndex;
+    $("scanProgress").textContent=
+     "در حال تحلیل "+symbol+" ("+(globalIndex+1)+"/"+market.length+")";
+    $("progressBar").style.width=
+     Math.round((globalIndex+1)/market.length*100)+"%";
+    try{
+     const freshTicker=snapshot.tickersBySymbol.get(symbol);
+     if(!freshTicker)throw new Error("نماد در bulk ticker تازه این دسته وجود ندارد.");
+     const tickerWithSnapshot={...freshTicker,__whTickerSnapshot:snapshot.meta};
+     return await analyzeSymbol(symbol,tickerWithSnapshot,enabled,requiredFamilies);
+    }catch(e){
+     return {error:symbol+": "+(e.message||String(e))};
+    }
+   });
+   analyzed.push(...batchResults);
+  }
 
   let errors=0;
   lastScanErrors=analyzed.filter(x=>x&&x.error).map(x=>x.error);
@@ -2938,10 +2989,10 @@ async function scanCustomSymbol(){
  $("customScanStatus").textContent="در حال بررسی قرارداد و دریافت کندل‌های بسته‌شده برای "+symbol+"...";
  $("customAnalysisOutput").innerHTML="";
  try{
-  const tickerRaw=await api(API_BASE+"/ticker");
-  window.__WH_TICKER_SNAPSHOT_RECEIVED_AT=Date.now();
-  const tickers=parseArray(tickerRaw);
-  const ticker=tickers.find(x=>(x.symbol||x.contractCode)===symbol);
+  const tickerSnapshot=await fetchBulkTickerSnapshot();
+  window.__WH_TICKER_SNAPSHOT_RECEIVED_AT=tickerSnapshot.meta.responseReceivedAt;
+  const tickerBase=tickerSnapshot.tickersBySymbol.get(symbol);
+  const ticker=tickerBase?{...tickerBase,__whTickerSnapshot:tickerSnapshot.meta}:null;
   if(!ticker)throw new Error("قرارداد "+symbol+" در بازار فیوچرز USDT صرافی MEXC پیدا نشد.");
   const details=parseArray(await api(API_BASE+"/detail"));
   const detail=details.find(x=>x.symbol===symbol);
