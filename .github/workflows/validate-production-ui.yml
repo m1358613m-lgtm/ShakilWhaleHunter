@@ -50,3 +50,23 @@ jobs:
           });
           console.log("Production JavaScript syntax validation passed.");
           NODE
+      - name: Assert price-side and quote-freshness safety guards
+        run: |
+          node - <<'NODE'
+          const fs = require("node:fs");
+          const html = fs.readFileSync("/tmp/shakil-production-index.html", "utf8");
+          const checks = {
+            noUndefinedMarketPriceGuard: !html.includes("marketPriceValid"),
+            longUsesAsk: html.includes('direction==="LONG"?bookAsk'),
+            shortUsesBid: html.includes('direction==="SHORT"?bookBid'),
+            oneSecondQuoteLimit: html.includes("const maxQuoteAgeMs=1000"),
+            singleDepthRetry: html.includes("depthAttempt<2"),
+            quoteSnapshotAudit: html.includes("orderBookTimestamp") && html.includes("depthAttempts"),
+            connectionStatusCompatible: html.includes("MEXC متصل و سالم"),
+            shortDiagnosticTimeouts: html.includes('api(API_BASE+"/ping",6000)')
+          };
+          for (const [name, ok] of Object.entries(checks)) {
+            console.log(name + ": " + (ok ? "PASS" : "FAIL"));
+            if (!ok) process.exitCode = 1;
+          }
+          NODE
