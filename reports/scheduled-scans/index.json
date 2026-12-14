@@ -1,6 +1,23 @@
 {
   "reports": [
     {
+      "runId": "",
+      "runNumber": "",
+      "scannedAt": "2026-12-14T02:06:20Z",
+      "status": "error",
+      "requestedSymbols": 0,
+      "successfulSymbols": 0,
+      "errorCount": 0,
+      "signalCount": 0,
+      "quoteAuditCount": 0,
+      "shadow6BarBreakoutCount": 0,
+      "shadow6BarWouldPassCount": 0,
+      "errorBreakdown": {},
+      "staleDepthAgeStats": null,
+      "fatalError": "Scheduled scan did not create a report",
+      "file": "reports/scheduled-scans/run-49196073327.json"
+    },
+    {
       "runId": "49195511725",
       "runNumber": "1662",
       "scannedAt": "2026-12-14T02:03:08.588Z",
