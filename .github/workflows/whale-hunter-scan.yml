@@ -83,7 +83,7 @@ jobs:
             file: "reports/scheduled-scans/run-" + String(r.runId || process.env.GITHUB_RUN_ID) + ".json"
           };
           index.reports = [entry, ...(index.reports || []).filter(x => String(x.runId) !== entry.runId)].slice(0, 1000);
-          fs.writeFileSync(path, JSON.stringify(index, null, 2) + "\\n");
+          fs.writeFileSync(path, JSON.stringify(index, null, 2) + "\n");
           NODE
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
