@@ -62,10 +62,32 @@ jobs:
             printf '{"status":"error","error":"Scheduled scan did not create a report","scannedAt":"%s"}\n' "$(date -u +%FT%TZ)" > scheduled-status.json
           fi
           cp scheduled-status.json pages/scheduled-status.json
+          mkdir -p pages/reports/scheduled-scans
+          cp scheduled-status.json "pages/reports/scheduled-scans/run-${GITHUB_RUN_ID}.json"
           cd pages
+          node - <<'NODE'
+          const fs = require("node:fs");
+          const path = "reports/scheduled-scans/index.json";
+          let index = { reports: [] };
+          try { index = JSON.parse(fs.readFileSync(path, "utf8")); } catch {}
+          const r = JSON.parse(fs.readFileSync("scheduled-status.json", "utf8"));
+          const entry = {
+            runId: String(r.runId || ""),
+            runNumber: String(r.runNumber || ""),
+            scannedAt: r.scannedAt || null,
+            status: r.status || "error",
+            requestedSymbols: Number(r.requestedSymbols || 0),
+            successfulSymbols: Number(r.successfulSymbols || 0),
+            errorCount: Number(r.errorCount || 0),
+            signalCount: Number(r.signalCount || 0),
+            file: "reports/scheduled-scans/run-" + String(r.runId || process.env.GITHUB_RUN_ID) + ".json"
+          };
+          index.reports = [entry, ...(index.reports || []).filter(x => String(x.runId) !== entry.runId)].slice(0, 1000);
+          fs.writeFileSync(path, JSON.stringify(index, null, 2) + "\\n");
+          NODE
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add scheduled-status.json
+          git add scheduled-status.json reports/scheduled-scans
           if git diff --cached --quiet; then
             echo "No report changes to publish."
           else
