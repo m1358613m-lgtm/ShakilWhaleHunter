@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
     paths:
-      - ".github/workflows/market-behavior-stage4.yml"
+      - ".github/workflows/market-behavior-stage4.yml" # controlled paper-test smoke run
   workflow_dispatch:
     inputs:
       symbols:
