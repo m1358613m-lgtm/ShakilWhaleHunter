@@ -1723,6 +1723,7 @@ async function getMarket(){
   checkedAt:new Date(pingReceivedAt).toISOString()
  };
  const initialTickerSnapshot=await fetchBulkTickerSnapshot();
+ window.__WH_INITIAL_TICKER_SNAPSHOT=initialTickerSnapshot;
  window.__WH_TICKER_SNAPSHOT_RECEIVED_AT=initialTickerSnapshot.meta.responseReceivedAt;
  const tickers=initialTickerSnapshot.tickers;
 
@@ -2588,7 +2589,14 @@ async function scanMarket(){
    const batch=market.slice(batchStart,batchStart+SCAN_TICKER_BATCH_SIZE);
    let snapshot;
    try{
-    snapshot=await fetchBulkTickerSnapshot();
+    const initialSnapshot=batchStart===0?window.__WH_INITIAL_TICKER_SNAPSHOT:null;
+    if(initialSnapshot&&Date.now()-initialSnapshot.meta.responseReceivedAt<=MAX_BULK_TICKER_AGE_MS){
+     snapshot=initialSnapshot;
+     log("Snapshot اولیه بازار برای دسته اول استفاده شد؛ درخواست تکراری حذف شد.");
+    }else{
+     snapshot=await fetchBulkTickerSnapshot();
+    }
+    if(batchStart===0)window.__WH_INITIAL_TICKER_SNAPSHOT=null;
    }catch(e){
     const message="دریافت bulk ticker تازه برای دسته "+(Math.floor(batchStart/SCAN_TICKER_BATCH_SIZE)+1)+" ناموفق بود: "+(e.message||String(e));
     log(message+"؛ نمادهای این دسته با داده قبلی تحلیل نمی‌شوند.");
@@ -3446,16 +3454,6 @@ async function testConnection(){
  $("diagSummary").textContent="در حال بررسی مسیرهای واقعی MEXC از طریق Worker؛ بدون اجرای اسکن بازار...";
 
  try{
-  const healthController=new AbortController();
-  const timer=setTimeout(()=>healthController.abort(),8000);
-  let h;
-  try{
-   const health=await fetch(WORKER_URL,{cache:"no-store",signal:healthController.signal});
-   if(!health.ok)throw new Error("Health HTTP "+health.status);
-   h=await health.json();
-  }finally{clearTimeout(timer);}
-  log("Worker health: "+JSON.stringify(h));
-
   const pingStartedAt=Date.now();
   const pingRaw=await api(API_BASE+"/ping",6000);
   const pingReceivedAt=Date.now();
