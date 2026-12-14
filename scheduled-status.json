@@ -1,12 +1,12 @@
 {
-  "runStartedAt": "2026-12-14T20:16:49.257Z",
-  "scannedAt": "2026-12-14T20:16:50.972Z",
-  "nextScheduledAt": "2026-12-14T20:20:00.000Z",
+  "runStartedAt": "2026-12-14T20:21:31.845Z",
+  "scannedAt": "2026-12-14T20:21:33.517Z",
+  "nextScheduledAt": "2026-12-14T20:25:00.000Z",
   "triggerType": "automatic",
   "triggerSource": "cloudflare_scheduler",
   "eventName": "workflow_dispatch",
-  "runId": "49382632571",
-  "runNumber": "1881",
+  "runId": "49383656711",
+  "runNumber": "1882",
   "runAttempt": "1",
   "schedule": "*/5 * * * * (UTC)",
   "requestedSymbols": 30,
@@ -475,7 +475,7 @@
   "connectionDiagnostic": {
     "connection": "خطای آزمایش اتصال: Failed to fetch",
     "summary": "آزمایش endpointها ناموفق: Failed to fetch",
-    "logTail": "[۲۰:۱۶:۴۹] آزمایش endpointها ناموفق: Failed to fetch\n[۲۰:۱۶:۴۹] SHAKIL WHALE HUNTER BALANCED EDITION آماده است."
+    "logTail": "[۲۰:۲۱:۳۲] آزمایش endpointها ناموفق: Failed to fetch\n[۲۰:۲۱:۳۲] SHAKIL WHALE HUNTER BALANCED EDITION آماده است."
   },
   "browserDiagnostics": {
     "pageErrors": [],
