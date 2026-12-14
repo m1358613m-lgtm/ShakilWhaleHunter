@@ -285,15 +285,21 @@ function bucketReasons(rows) {
         }
       }
       const quoteRows=scanRows.map(row=>row.quoteSnapshot).filter(Boolean);
-      const quoteAges=quoteRows.map(q=>Number(q.ageAtReceiptMs)).filter(Number.isFinite);
+      const bookAges=quoteRows.map(q=>Number(q.ageAtReceiptMs)).filter(Number.isFinite);
+      const tradeAges=quoteRows.map(q=>Number(q.lastTradeAgeAtReceiptMs)).filter(Number.isFinite);
       const quoteAudit={
-        source:"MEXC_FUTURES_CONTRACT_TICKER",
-        maxAllowedAgeMs:1000,
+        source:"MEXC_FUTURES_TICKER_PLUS_TIMESTAMPED_ORDER_BOOK",
+        freshnessBasis:"orderBookTimestamp (MEXC system timestamp); ticker.timestamp is last trade time only",
+        maxAllowedBookAgeMs:1000,
         totalAnalyzedRows:scanRows.length,
-        freshQuoteRows:quoteRows.length,
-        missingQuoteRows:scanRows.length-quoteRows.length,
-        oldestQuoteAgeMs:quoteAges.length?Math.max(...quoteAges):null,
-        newestQuoteAgeMs:quoteAges.length?Math.min(...quoteAges):null,
+        freshOrderBookRows:quoteRows.length,
+        missingOrderBookRows:scanRows.length-quoteRows.length,
+        oldestOrderBookAgeMs:bookAges.length?Math.max(...bookAges):null,
+        newestOrderBookAgeMs:bookAges.length?Math.min(...bookAges):null,
+        oldestLastTradeAgeMs:tradeAges.length?Math.max(...tradeAges):null,
+        newestLastTradeAgeMs:tradeAges.length?Math.min(...tradeAges):null,
+        tickerDepthBidMatches:quoteRows.filter(q=>q.tickerVsDepthBidMatch===true).length,
+        tickerDepthAskMatches:quoteRows.filter(q=>q.tickerVsDepthAskMatch===true).length,
         exchangeClock:window.__WH_QUOTE_CLOCK||null
       };
       const signals = scanRows.filter(r => r.confirmedDirection);
