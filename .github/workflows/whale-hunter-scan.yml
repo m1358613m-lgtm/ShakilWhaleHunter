@@ -85,6 +85,8 @@ jobs:
             errorCount: Number(r.errorCount || 0),
             signalCount: Number(r.signalCount || 0),
             quoteAuditCount: Number(r.quoteAuditCount || 0),
+            errorBreakdown: r.errorBreakdown || {},
+            staleDepthAgeStats: r.staleDepthAgeStats || null,
             fatalError: String(r.error || "").slice(0, 200),
             file: "reports/scheduled-scans/run-" + String(r.runId || process.env.GITHUB_RUN_ID) + ".json"
           };
