@@ -3359,7 +3359,7 @@ async function testConnection(){
 
  try{
   const healthController=new AbortController();
-  const timer=setTimeout(()=>healthController.abort(),15000);
+  const timer=setTimeout(()=>healthController.abort(),8000);
   let h;
   try{
    const health=await fetch(WORKER_URL,{cache:"no-store",signal:healthController.signal});
@@ -3369,7 +3369,7 @@ async function testConnection(){
   log("Worker health: "+JSON.stringify(h));
 
   const pingStartedAt=Date.now();
-  const pingRaw=await api(API_BASE+"/ping",REQUEST_TIMEOUT);
+  const pingRaw=await api(API_BASE+"/ping",6000);
   const pingReceivedAt=Date.now();
   const serverTime=Number(pingRaw?.data);
   if(!Number.isFinite(serverTime)||serverTime<=0){
@@ -3381,12 +3381,12 @@ async function testConnection(){
    checkedAt:new Date(pingReceivedAt).toISOString()
   };
 
-  const tickerRaw=await api(API_BASE+"/ticker",REQUEST_TIMEOUT);
+  const tickerRaw=await api(API_BASE+"/ticker",6000);
   const tickers=parseArray(tickerRaw);
   if(!tickers.length)throw new Error("TICKER: پاسخ دریافت شد اما آرایه نمادها خالی است.");
 
   const symbol="BTC_USDT";
-  const quoteRaw=await api(API_BASE+"/ticker?symbol="+encodeURIComponent(symbol),REQUEST_TIMEOUT);
+  const quoteRaw=await api(API_BASE+"/ticker?symbol="+encodeURIComponent(symbol),6000);
   const quote=quoteRaw?.data&&typeof quoteRaw.data==="object"&&!Array.isArray(quoteRaw.data)
    ?quoteRaw.data:parseArray(quoteRaw).find(x=>(x.symbol||x.contractCode)===symbol);
   if(!quote||(quote.symbol||quote.contractCode)!==symbol){
@@ -3399,7 +3399,7 @@ async function testConnection(){
   }
 
   const depthStartedAt=Date.now();
-  const depthRaw=await api(API_BASE+"/depth/"+symbol,REQUEST_TIMEOUT);
+  const depthRaw=await api(API_BASE+"/depth/"+symbol,6000);
   const depthReceivedAt=Date.now();
   const depth=depthRaw?.data??depthRaw;
   const bids=Array.isArray(depth?.bids)?depth.bids:[];
