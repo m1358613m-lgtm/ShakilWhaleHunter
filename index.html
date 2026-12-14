@@ -3400,20 +3400,27 @@ async function testConnection(){
    throw new Error("TICKER FIELDS: lastPrice یا timestamp معتبر نیست: "+JSON.stringify(quote).slice(0,240));
   }
 
-  const depthStartedAt=Date.now();
-  const depthRaw=await api(API_BASE+"/depth/"+symbol,6000);
-  const depthReceivedAt=Date.now();
-  const depth=depthRaw?.data??depthRaw;
-  const bids=Array.isArray(depth?.bids)?depth.bids:[];
-  const asks=Array.isArray(depth?.asks)?depth.asks:[];
-  const bid1=Number(bids[0]?.[0]),ask1=Number(asks[0]?.[0]);
-  const bookTime=toMs(depth?.timestamp);
-  if(!(bid1>0&&ask1>=bid1&&Number.isFinite(bookTime))){
-   throw new Error("DEPTH FIELDS: پاسخ دفتر سفارش فاقد bids/asks/timestamp معتبر است: "+JSON.stringify(depthRaw).slice(0,300));
+  const depthSamples=[];
+  let depthRaw=null,depth=null,depthStartedAt=0,depthReceivedAt=0;
+  let bids=[],asks=[],bid1=NaN,ask1=NaN,bookTime=NaN,bookAgeMs=NaN;
+  for(let depthAttempt=0;depthAttempt<2;depthAttempt++){
+   depthStartedAt=Date.now();
+   depthRaw=await api(API_BASE+"/depth/"+symbol,6000);
+   depthReceivedAt=Date.now();
+   depth=depthRaw?.data??depthRaw;
+   bids=Array.isArray(depth?.bids)?depth.bids:[];
+   asks=Array.isArray(depth?.asks)?depth.asks:[];
+   bid1=Number(bids[0]?.[0]);ask1=Number(asks[0]?.[0]);
+   bookTime=toMs(depth?.timestamp);
+   if(!(bid1>0&&ask1>=bid1&&Number.isFinite(bookTime))){
+    throw new Error("DEPTH FIELDS: پاسخ دفتر سفارش فاقد bids/asks/timestamp معتبر است: "+JSON.stringify(depthRaw).slice(0,300));
+   }
+   const exchangeNowAtDepth=depthReceivedAt+offsetMs;
+   bookAgeMs=exchangeNowAtDepth-bookTime;
+   depthSamples.push({attempt:depthAttempt+1,latencyMs:depthReceivedAt-depthStartedAt,ageMs:Math.round(bookAgeMs)});
+   if(bookAgeMs>=-1000&&bookAgeMs<=1000)break;
+   if(depthAttempt===0)await sleep(200);
   }
-
-  const exchangeNowAtDepth=depthReceivedAt+offsetMs;
-  const bookAgeMs=exchangeNowAtDepth-bookTime;
   const tradeAgeMs=(pingReceivedAt+offsetMs)-tradeTime;
   const bookFresh=bookAgeMs>=-1000&&bookAgeMs<=1000;
   const tickerBid1=Number(quote.bid1??quote.bidPrice??quote.bid);
@@ -3429,7 +3436,7 @@ async function testConnection(){
    "\nPING: OK | exchange clock offset: "+Math.round(offsetMs)+"ms"+
    "\nBTC lastPrice: "+lastPrice+" | last-trade age: "+Math.round(tradeAgeMs)+"ms"+
    "\nDEPTH: OK | bid1: "+bid1+" | ask1: "+ask1+
-   "\nBook snapshot age: "+Math.round(bookAgeMs)+"ms | limit: 1000ms | "+(bookFresh?"FRESH":"STALE")+
+   "\nBook snapshot age: "+Math.round(bookAgeMs)+"ms | attempts: "+depthSamples.length+" | limit: 1000ms | "+(bookFresh?"FRESH":"STALE")+
    "\nTicker bid1/ask1: "+(Number.isFinite(tickerBid1)?tickerBid1:"—")+" / "+(Number.isFinite(tickerAsk1)?tickerAsk1:"—")+
    "\nTicker/depth delta: bid "+(bidDeltaBps===null?"—":bidDeltaBps.toFixed(2)+" bps")+" | ask "+(askDeltaBps===null?"—":askDeltaBps.toFixed(2)+" bps")+
    "\nExact match flags: bid "+bidMatch+" | ask "+askMatch+
