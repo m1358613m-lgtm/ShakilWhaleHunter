@@ -145,6 +145,18 @@ async function main(){
  const exchangeServerTime=Number(ping?.data);
  if(!Number.isFinite(exchangeServerTime)||exchangeServerTime<=0)throw Error("invalid MEXC ping server timestamp");
  const clockOffsetMs=exchangeServerTime-((pingStartedAt+pingReceivedAt)/2);
+ const quoteProbe=[];
+ for(const probeSymbol of ["BTC_USDT","ETH_USDT","SOL_USDT"]){
+  try{
+   const q=await executableQuote(probeSymbol,clockOffsetMs);
+   quoteProbe.push({
+    symbol:probeSymbol,ok:true,bookAgeMs:+q.ageMs.toFixed(1),lastTradeAgeMs:q.lastTradeAgeMs===null?null:+q.lastTradeAgeMs.toFixed(1),
+    bid:q.bid,ask:q.ask,tickerDepthBidMatch:q.tickerDepthBidMatch,tickerDepthAskMatch:q.tickerDepthAskMatch
+   });
+  }catch(e){
+   quoteProbe.push({symbol:probeSymbol,ok:false,error:String(e.message||e)});
+  }
+ }
  ledger.methodologyVersion=3;
  ledger.assumptions={...(ledger.assumptions||{}),entry:"At signal observation time, enter at current executable MEXC depth bid/ask (LONG=ask, SHORT=bid); never use a historical next-candle open.",maxEntryDeviationPct:0.30,quoteFreshnessMaxSeconds:1,quoteTimestampSource:"MEXC depth.timestamp (system timestamp), separately from ticker.timestamp (last trade time)",execution:"Paper only. Order-book system timestamp must be <=1 second old using ping-calibrated exchange clock; entry deviation from signal candle close must be <=0.30%; fees and slippage are charged separately. No exchange orders."};
  const currentBucket=Math.floor(Date.now()/INTERVAL)*INTERVAL;
@@ -179,7 +191,7 @@ async function main(){
   }
  }
  ledger.health={runs:(ledger.health?.runs||0)+1,successfulSymbols:Object.keys(data).length,failedSymbols:fail.length,lastRun:runAt};
- ledger.updatedAt=runAt;ledger.lastSummary={newPaperTrades:newSignals,filteredSignals:skipped,openTrades:ledger.openTrades.length,closedTrades:ledger.closedTrades.length,quoteFreshnessMaxMs:MAX_QUOTE_AGE_MS,exchangeClockOffsetMs:Math.round(clockOffsetMs),dataFailures:fail};
+ ledger.updatedAt=runAt;ledger.lastSummary={newPaperTrades:newSignals,filteredSignals:skipped,openTrades:ledger.openTrades.length,closedTrades:ledger.closedTrades.length,quoteFreshnessMaxMs:MAX_QUOTE_AGE_MS,exchangeClockOffsetMs:Math.round(clockOffsetMs),quoteProbeSuccesses:quoteProbe.filter(x=>x.ok).length,quoteProbeFailures:quoteProbe.filter(x=>!x.ok).length,quoteProbe,dataFailures:fail};
  ledger.excluded=fail;
  fs.mkdirSync(path.dirname(FILE),{recursive:true});fs.writeFileSync(FILE,JSON.stringify(ledger,null,2)+"\n");
  console.log(JSON.stringify({runAt,health:ledger.health,lastSummary:ledger.lastSummary,performance:portfolioSnapshot(ledger)},null,2));
