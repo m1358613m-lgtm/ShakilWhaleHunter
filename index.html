@@ -445,17 +445,18 @@ MFE بیشترین حرکت مساعد و MAE بیشترین حرکت نامسا
 <div class="panel">
 <h2>مدیریت ریسک معامله</h2>
 <div class="grid">
-<div><label>سرمایه حساب (دلار)</label><input id="capital" type="number" value="100" min="1"></div>
-<div><label>ریسک دلاری هر معامله</label><input id="riskUsd" type="number" value="1" min="0.1" step="0.1"></div>
-<div><label>حداکثر ریسک نسبت به سرمایه (%)</label><input id="maxRisk" type="number" value="30" min="1" max="30"></div>
-<div><label>اهرم</label><input id="leverage" type="number" value="20" min="1" max="125"></div>
-<div><label>سقف مارجین نسبت به سرمایه (%)</label><input id="marginCap" type="number" value="80" min="1" max="100"></div>
+<div><label>موجودی واقعی حساب (دلار)</label><input id="capital" type="number" value="100" min="1"></div>
+<div><label>سقف زیان دلاری هر معامله</label><input id="riskUsd" type="number" value="0.5" min="0.1" step="0.1"></div>
+<div><label>حداکثر ریسک نسبت به سرمایه (%)</label><input id="maxRisk" type="number" value="1" min="0.25" max="1"></div>
+<div><label>اهرم</label><input id="leverage" type="number" value="3" min="1" max="5"></div>
+<div><label>سقف مارجین نسبت به سرمایه (%)</label><input id="marginCap" type="number" value="20" min="1" max="20"></div>
 <div><label>قیمت ورود</label><input id="entryPrice" type="number" step="any"></div>
 <div><label>قیمت حد ضرر</label><input id="stopPrice" type="number" step="any"></div>
 <div><label>کارمزد هر سمت (%)</label><input id="fee" type="number" value="0.06" step="0.01"></div>
 <div><label>جهت معامله</label><select id="riskSide"><option value="LONG">LONG</option><option value="SHORT">SHORT</option></select></div>
 </div>
 <div class="actions"><button class="btn primary" id="calcRisk">محاسبه ریسک</button></div>
+<div class="small" style="margin:10px 0;padding:10px;border:1px solid #d69e36;border-radius:8px">حالت پیش‌فرض محافظه‌کارانه برای معامله دستی: ریسک حداکثر ۱٪ موجودی، اهرم حداکثر ۳ تا ۵ برابر و مارجین حداکثر ۲۰٪. موجودی حساب را با عدد واقعی جایگزین کن. این محاسبه تخمینی است و لغزش قیمت، فاندینگ، کارمزد پلکانی و فاصله اجرای واقعی را تضمین نمی‌کند. حدضرر را بلافاصله پس از ورود در صرافی ثبت کن.</div>
 <div id="riskOutput" class="small">قیمت ورود و حد ضرر را وارد کن.</div>
 </div>
 </section>
