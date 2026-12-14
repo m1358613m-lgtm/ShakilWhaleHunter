@@ -72,7 +72,7 @@ function nextScheduledSlot(date = new Date()) {
     await page.locator("#connection").waitFor({ state: "visible", timeout: 90000 });
     await page.waitForFunction(() => {
       const t = document.querySelector("#connection")?.innerText || "";
-      return t.includes("متصل") || t.includes("خطا") || t.includes("خطای");
+      return t.includes("متصل") || t.includes("سالم") || t.includes("خطا") || t.includes("خطای");
     }, undefined, { timeout: 90000 });
     await page.waitForFunction(() => {
       const button = document.querySelector("#testConnection");
