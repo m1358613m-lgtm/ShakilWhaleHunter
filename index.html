@@ -299,7 +299,7 @@ main,.page,.panel{min-width:0;max-width:100%}
 <section class="page" id="custom">
 <div class="panel">
 <h2>تحلیل مستقل ارز دلخواه</h2>
-<p class="small">نماد قرارداد فیوچرز USDT را وارد کن؛ این تحلیل جدا از اسکن اصلی انجام می‌شود و نتایج اسکن بازار را تغییر نمی‌دهد.</p>
+<p class="small">فقط یک نماد واقعی قرارداد فیوچرز USDT وارد کن؛ مانند BTC یا BTC_USDT. عبارت VOLUME100 نام فهرست ۱۰۰ رمزارز برتر است، نه نماد قابل معامله؛ برای بررسی آن از بخش «اسکنر و موتورها» و اسکن دستی بازار استفاده کن.</p>
 <div class="grid">
 <div><label for="customSymbol">نماد ارز</label><input id="customSymbol" type="text" placeholder="مثلاً BTC یا BTC_USDT" autocomplete="off" autocapitalize="characters"></div>
 <div><label>نوع تحلیل</label><input value="۶ موتور + قدرت روند ۴ تایم‌فریم" readonly></div>
@@ -3188,6 +3188,13 @@ function timeframeTrendStrength(candles){
 async function scanCustomSymbol(){
  const input=$("customSymbol").value.trim().toUpperCase().replace(/\\s+/g,"");
  if(!input){$("customScanStatus").textContent="ابتدا نماد ارز را وارد کن.";return;}
+ if(input==="VOLUME100"||input==="VOLUME_100"||input==="VOLUME-100"){
+  const message="VOLUME100 یک فهرست انتخابی از قراردادهاست، نه نماد فیوچرز. برای بررسی آن به بخش «اسکنر و موتورها» برو و اسکن دستی بازار را اجرا کن؛ این بخش فقط یک نماد واقعی مثل BTC_USDT را تحلیل می‌کند.";
+  $("customScanStatus").textContent=message;
+  $("customAnalysisOutput").innerHTML='<div class="cardrow"><b>راهنما</b><span>'+escapeHTML(message)+'</span></div>';
+  log("ورودی VOLUME100 به‌درستی به‌عنوان نام یونیورس شناسایی شد؛ هیچ درخواست قرارداد ساختگی ارسال نشد.");
+  return;
+ }
  if(scanning||connectionTesting||customScanning){
   $("customScanStatus").textContent="درخواست دیگری در حال اجراست؛ پس از پایان دوباره تلاش کن.";
   return;
