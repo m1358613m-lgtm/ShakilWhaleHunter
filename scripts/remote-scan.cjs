@@ -84,6 +84,11 @@ function nextScheduledSlot(date = new Date()) {
     }));
     report.browserDiagnostics = browserDiagnostics;
 
+    const connectionText = [report.connectionDiagnostic.connection, report.connectionDiagnostic.summary].join(" | ");
+    if (/ناموفق|خطا|failed|timeout/i.test(connectionText)) {
+      throw new Error("Pre-scan connection check failed: " + connectionText.slice(0, 1200));
+    }
+
     await page.locator("#maxSymbols").fill(String(SCAN_SYMBOLS));
     await page.locator("#minFamilies").selectOption("2");
     await page.locator("#scanInterval").fill("900");
@@ -128,7 +133,8 @@ function nextScheduledSlot(date = new Date()) {
       }).filter(Boolean);
       const errorText = text("scanErrors");
       const errors = errorText && !errorText.includes("خطای داده ثبت نشد")
-        ? errorText.split("\n").filter(Boolean) : [];
+        ? errorText.split("\n").filter(Boolean).filter(message => !message.includes("هنوز اسکن انجام نشده است")) : [];
+      const scanCompleted = text("scanStatus").includes("پایان موفق");
       const staleDepthAges = errors.map(message => {
         const match = String(message).match(/snapshot برابر (-?\d+(?:\.\d+)?)ms/);
         return match ? Number(match[1]) : null;
@@ -215,10 +221,10 @@ function nextScheduledSlot(date = new Date()) {
         marketSelection: window.__WH_MOVER_META || null,
         scanProgress: text("scanProgress"),
         requestedSymbols: Number(text("statSymbols")) || 100,
-        successfulSymbols: rows.filter(r => r.length > 1 && !r.join(" ").includes("داده‌ای برای نمایش")).length,
-        errorCount: Number(text("statErrors")) || errors.length,
-        signalCount: Number(text("statSignals")) || 0,
-        errorDetails: errors.slice(0, 100),
+        successfulSymbols: scanCompleted ? rows.filter(r => r.length > 1 && !r.join(" ").includes("داده‌ای برای نمایش")).length : 0,
+        errorCount: scanCompleted ? (Number(text("statErrors")) || errors.length) : Math.max(1, errors.length),
+        signalCount: scanCompleted ? (Number(text("statSignals")) || 0) : 0,
+        errorDetails: errors.length ? errors.slice(0, 100) : (scanCompleted ? [] : [text("scanProgress") || text("scanStatus") || "اسکن کامل نشد"]),
         errorBreakdown,
         staleDepthAgeStats: staleDepthAges.length ? {
           count: staleDepthAges.length,
@@ -232,8 +238,8 @@ function nextScheduledSlot(date = new Date()) {
           medianMs: staleTradeAges[Math.floor(staleTradeAges.length / 2)],
           maxMs: staleTradeAges[staleTradeAges.length - 1]
         } : null,
-        nearCandidates: nearCandidates.slice(0, 100),
-        rows: rows.slice(0, 100).map(r => r.slice(0, 13))
+        nearCandidates: scanCompleted ? nearCandidates.slice(0, 100) : [],
+        rows: scanCompleted ? rows.slice(0, 100).map(r => r.slice(0, 13)) : []
       };
     });
 
@@ -244,6 +250,17 @@ function nextScheduledSlot(date = new Date()) {
     report.error = String(error?.stack || error);
     report.errorDetails = [String(error?.message || error)];
     report.browserDiagnostics = browserDiagnostics;
+    report.requestedSymbols = SCAN_SYMBOLS;
+    report.successfulSymbols = 0;
+    report.errorCount = 1;
+    report.signalCount = 0;
+    report.nearCandidates = [];
+    report.quoteAudit = [];
+    report.quoteAuditCount = 0;
+    report.shadowCandidates = [];
+    report.shadow6BarBreakoutCount = 0;
+    report.shadow6BarWouldPassCount = 0;
+    report.rows = [];
     if (page) {
       report.connectionDiagnostic = await page.evaluate(() => ({
         connection: document.querySelector("#connection")?.innerText || "",
@@ -252,6 +269,9 @@ function nextScheduledSlot(date = new Date()) {
         scanProgress: document.querySelector("#scanProgress")?.innerText || "",
         logTail: (document.querySelector("#log")?.innerText || "").slice(-5000)
       })).catch(e => ({ captureError: String(e) }));
+      report.scanStatus = report.connectionDiagnostic.scanStatus || "اسکن اجرا نشد";
+      report.scanProgress = report.connectionDiagnostic.scanProgress || report.errorDetails[0];
+      report.errorDetails = [report.connectionDiagnostic.summary || report.connectionDiagnostic.connection || report.scanProgress || report.errorDetails[0]];
     }
   } finally {
     if (browser) await browser.close().catch(() => {});
