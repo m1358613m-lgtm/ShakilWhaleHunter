@@ -601,7 +601,7 @@ function toMs(t){
 }
 
 /* NETWORK */
-async function api(url,timeout=REQUEST_TIMEOUT){
+async function api(url,timeout=REQUEST_TIMEOUT,diagnostic=null){
  if(window.__WH_WORKER_QUOTA_BLOCKED){
   throw new Error("درخواست متوقف شد: Cloudflare قبلاً خطای 1027 داده است؛ تا بازنشانی سهمیه درخواست تازه‌ای ارسال نمی‌شود.");
  }
@@ -609,7 +609,9 @@ async function api(url,timeout=REQUEST_TIMEOUT){
 
  for(let attempt=0;attempt<=RETRIES;attempt++){
   const controller=new AbortController();
+  const attemptStartedAt=Date.now();
   const timer=setTimeout(()=>controller.abort(),timeout);
+  let requestPhase="FETCH_WAIT";
 
   try{
    const proxied=WORKER_URL+"?url="+encodeURIComponent(url);
@@ -619,12 +621,15 @@ async function api(url,timeout=REQUEST_TIMEOUT){
     headers:{"Accept":"application/json"}
    });
 
+   requestPhase="BODY_READ";
+   if(diagnostic){
+    log(diagnostic+": پاسخ HTTP دریافت شد (status "+response.status+") پس از "+(Date.now()-attemptStartedAt)+"ms؛ اکنون بدنه پاسخ خوانده می‌شود.");
+   }
+
+   const rawBody=await response.text();
+
    if(!response.ok){
-    let detail="";
-    try{
-     const body=await response.text();
-     detail=String(body||"").replace(/\s+/g," ").trim().slice(0,240);
-    }catch(_){}
+    const detail=String(rawBody||"").replace(/\s+/g," ").trim().slice(0,240);
     const quotaLimit=/error\s*1027|1027/i.test(detail);
     if(quotaLimit){
      window.__WH_WORKER_QUOTA_BLOCKED=true;
@@ -635,7 +640,14 @@ async function api(url,timeout=REQUEST_TIMEOUT){
     throw err;
    }
 
-   const json=await response.json();
+   let json;
+   try{
+    json=JSON.parse(rawBody);
+   }catch(parseError){
+    const err=new Error("JSON_PARSE: پاسخ HTTP دریافت شد اما JSON معتبر نبود: "+String(parseError.message||parseError));
+    err.retryable=false;
+    throw err;
+   }
 
    if(json&&json.success===false){
     const err=new Error(json.message||json.msg||"API success=false");
@@ -643,11 +655,14 @@ async function api(url,timeout=REQUEST_TIMEOUT){
     throw err;
    }
 
+   if(diagnostic){
+    log(diagnostic+": بدنه JSON کامل دریافت شد؛ کل زمان این تلاش "+(Date.now()-attemptStartedAt)+"ms.");
+   }
    return json;
 
   }catch(e){
    if(e.name==="AbortError"){
-    lastError=new Error("TIMEOUT: درخواست پس از "+Math.round(timeout/1000)+" ثانیه پاسخ نداد.");
+    lastError=new Error("TIMEOUT ["+requestPhase+"]: درخواست پس از "+Math.round(timeout/1000)+" ثانیه در مرحله "+(requestPhase==="FETCH_WAIT"?"انتظار پاسخ HTTP":"خواندن بدنه پاسخ")+" متوقف شد؛ زمان تلاش "+(Date.now()-attemptStartedAt)+"ms.");
     lastError.retryable=true;
    }else{
     lastError=e;
@@ -3533,7 +3548,7 @@ async function testConnection(){
   endpointStartedAt=Date.now();
   // Request only BTC_USDT; downloading the entire ~1,190-contract ticker
   // list can take tens of seconds and makes the quote comparison meaningless.
-  const tickerRaw=await api(API_BASE+"/ticker?symbol="+encodeURIComponent(symbol),20000);
+  const tickerRaw=await api(API_BASE+"/ticker?symbol="+encodeURIComponent(symbol),20000,"TICKER");
   const tickerReceivedAt=Date.now();
   tickerLatencyMs=tickerReceivedAt-endpointStartedAt;
   const tickers=parseArray(tickerRaw);
