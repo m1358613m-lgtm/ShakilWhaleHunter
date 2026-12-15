@@ -2527,11 +2527,16 @@ async function loadRemoteScheduleStatus(){
   $("remoteCountdown").textContent="غیرفعال";
   const reportAgeMs=Date.now()-new Date(data.scannedAt||"").getTime();
   const reportFresh=Number.isFinite(reportAgeMs)&&reportAgeMs>=0&&reportAgeMs<=15*60*1000;
-  const reportUsable=data.status==="success"&&reportFresh;
-  const ok=reportUsable?(Number(data.successfulSymbols)||0):0;
   const errors=Number(data.errorCount)||0;
+  const successfulCount=Number(data.successfulSymbols)||0;
+  const hasRows=Array.isArray(data.rows)&&data.rows.length>0;
+  // A run may contain valid symbol analyses alongside isolated data errors.
+  // Keep the valid rows usable while reporting the failed symbols separately.
+  const reportUsable=reportFresh&&hasRows&&successfulCount>0;
+  const ok=reportUsable?successfulCount:0;
   const signals=reportUsable?(Number(data.signalCount)||0):0;
-  $("remoteSummary").textContent=(reportUsable?"موفق":data.status==="success"?"گزارش کهنه":"دارای خطا")+" | "+ok+" تحلیل";
+  const reportLabel=!reportFresh?"گزارش کهنه":reportUsable?(errors>0?"موفق با خطای داده":"موفق"):"دارای خطا";
+  $("remoteSummary").textContent=reportLabel+" | "+ok+" تحلیل";
   const triggerText=manualRun?"دستی":"نامشخص";
   $("remoteErrorSummary").textContent=
    "منبع آمار: آخرین اجرای مستقل GitHub | نوع اجرا: "+triggerText+
@@ -2541,7 +2546,8 @@ async function loadRemoteScheduleStatus(){
    " | حالت فعلی: فقط اجرای دستی؛ زمان‌بندی خودکار غیرفعال است."+
    (data.errorDetails?.length?"\nخطاهای آخرین اجرا: "+data.errorDetails.slice(0,5).join(" ؛ "):"")+
    (!reportFresh?"\nگزارش بیش از ۱۵ دقیقه عمر دارد؛ برای جلوگیری از نمایش فرصت‌های منسوخ، نتایج آن پنهان شدند.":"")+
-   (data.status!=="success"?"\nآخرین اجرا ناموفق بوده؛ داده‌های آن به‌عنوان تحلیل موفق یا فرصت جاری نمایش داده نمی‌شوند.":"");
+   (reportUsable&&errors>0?"\nگزارش ناقص اما قابل استفاده است: "+ok+" تحلیل موفق نمایش داده می‌شود و "+errors+" خطای داده جداگانه گزارش شده است.":"")+
+   (!reportUsable&&data.status!=="success"?"\nآخرین اجرا تحلیل معتبر قابل نمایش نداشته یا گزارش ساختار معتبر ندارد؛ نتایج آن پنهان شدند.":"");
   if(!hasLocalScan){
    $("statSymbols").textContent=ok;
    $("statSignals").textContent=signals;
@@ -3642,7 +3648,8 @@ async function testConnection(){
   log("QUOTE DIAGNOSTIC BTC_USDT:\n"+report);
 
   if(bookFresh&&quoteConsistent&&tradeFresh){
-   setConnection("Worker سالم است | تازگی دفتر سفارش و هماهنگی قیمت‌ها تأیید شد",true);
+   const exactMatchLabel=bidMatch&&askMatch?"تطبیق دقیق قیمت‌ها برقرار است":"تطبیق دقیق قیمت‌ها برقرار نیست";
+   setConnection("Worker سالم است | دفتر سفارش تازه | اختلاف Ticker/Depth در محدوده مجاز ("+quoteDeltaBps.toFixed(2)+" bps) | "+exactMatchLabel,true);
    log("آزمایش endpointها موفق بود؛ هیچ اسکن بازاری اجرا نشد.");
   }else if(bookStale){
    setConnection("Worker سالم است اما دفتر سفارش قطعاً کهنه است ("+
