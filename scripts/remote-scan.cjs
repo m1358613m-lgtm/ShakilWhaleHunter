@@ -9,7 +9,7 @@ const SCAN_UNIVERSE = process.env.SCAN_UNIVERSE || "volume100";
 function nextScheduledSlot(date = new Date()) {
   const d = new Date(date);
   d.setUTCSeconds(0, 0);
-  const nextMinute = (Math.floor(d.getUTCMinutes() / 5) + 1) * 5;
+  const nextMinute = (Math.floor(d.getUTCMinutes() / 15) + 1) * 15;
   if (nextMinute < 60) {
     d.setUTCMinutes(nextMinute);
   } else {
@@ -40,7 +40,7 @@ function nextScheduledSlot(date = new Date()) {
     runId: process.env.GITHUB_RUN_ID || null,
     runNumber: process.env.GITHUB_RUN_NUMBER || null,
     runAttempt: process.env.GITHUB_RUN_ATTEMPT || null,
-    schedule: "*/5 * * * * (UTC)",
+    schedule: "*/15 * * * * (UTC)",
     requestedSymbols: SCAN_SYMBOLS,
     universeMode: SCAN_UNIVERSE,
     marketSelection: null,
