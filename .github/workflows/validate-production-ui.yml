@@ -58,12 +58,12 @@ jobs:
           const checks = {
             noUndefinedMarketPriceGuard: !html.includes("marketPriceValid"),
             longUsesAsk: html.includes('direction==="LONG"?bookAsk'),
-            shortUsesBid: html.includes('direction==="SHORT"?bookBid'),
+            shortUsesBid: html.includes('executionPrice=direction==="LONG"?bookAsk:bookBid;') && html.includes('executionPriceSide:direction==="LONG"?"ASK":"BID"'),
             oneSecondQuoteLimit: html.includes("const maxQuoteAgeMs=1000"),
             singleDepthRetry: html.includes("depthAttempt<2"),
             quoteSnapshotAudit: html.includes("orderBookTimestamp") && html.includes("depthAttempts"),
-            connectionStatusCompatible: html.includes("MEXC متصل و سالم"),
-            shortDiagnosticTimeouts: html.includes('api(API_BASE+"/ping",6000)'),
+            connectionStatusCompatible: html.includes("Worker سالم است") && html.includes("خطای آزمایش اتصال در"),
+            pingTimeoutTwentySeconds: html.includes('api(API_BASE+"/ping",20000)') && html.includes("measureExchangeClock(sampleCount=3)"),
             oneSecondRetrySpacing: html.includes("await sleep(1050)"),
             shadowSixBarOnlyDiagnostics: html.includes("shadow6BarWouldPass")
           };
