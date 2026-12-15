@@ -1,0 +1,44 @@
+{
+  "runStartedAt": "2026-12-15T17:20:43.467Z",
+  "scannedAt": "2026-12-15T17:20:43.467Z",
+  "nextScheduledAt": "2026-12-15T17:25:00.000Z",
+  "triggerType": "manual",
+  "triggerSource": "manual",
+  "eventName": "workflow_dispatch",
+  "runId": "49600962638",
+  "runNumber": "1906",
+  "runAttempt": "1",
+  "schedule": "*/5 * * * * (UTC)",
+  "requestedSymbols": 100,
+  "universeMode": "volume100",
+  "marketSelection": null,
+  "status": "error",
+  "successfulSymbols": 0,
+  "errorCount": 1,
+  "signalCount": 0,
+  "errorDetails": [
+    "در انتظار بررسی..."
+  ],
+  "rows": [],
+  "error": "page.waitForFunction: Timeout 90000ms exceeded.\n    at /home/runner/work/ShakilWhaleHunter/ShakilWhaleHunter/scripts/remote-scan.cjs:73:16",
+  "browserDiagnostics": {
+    "pageErrors": [],
+    "consoleErrors": [],
+    "requestFailures": []
+  },
+  "nearCandidates": [],
+  "quoteAudit": [],
+  "quoteAuditCount": 0,
+  "shadowCandidates": [],
+  "shadow6BarBreakoutCount": 0,
+  "shadow6BarWouldPassCount": 0,
+  "connectionDiagnostic": {
+    "connection": "اتصال Worker هنوز آزمایش نشده است؛ برای بررسی، دکمه تست اتصال را بزن.",
+    "summary": "در انتظار بررسی...",
+    "scanStatus": "وضعیت اسکن: آماده",
+    "scanProgress": "آماده اسکن",
+    "logTail": "[۱۷:۲۰:۴۴] SHAKIL WHALE HUNTER BALANCED EDITION آماده است؛ اسکن فقط دستی است."
+  },
+  "scanStatus": "وضعیت اسکن: آماده",
+  "scanProgress": "آماده اسکن"
+}

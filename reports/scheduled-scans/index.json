@@ -1,6 +1,23 @@
 {
   "reports": [
     {
+      "runId": "49600962638",
+      "runNumber": "1906",
+      "scannedAt": "2026-12-15T17:20:43.467Z",
+      "status": "error",
+      "requestedSymbols": 100,
+      "successfulSymbols": 0,
+      "errorCount": 1,
+      "signalCount": 0,
+      "quoteAuditCount": 0,
+      "shadow6BarBreakoutCount": 0,
+      "shadow6BarWouldPassCount": 0,
+      "errorBreakdown": {},
+      "staleDepthAgeStats": null,
+      "fatalError": "page.waitForFunction: Timeout 90000ms exceeded.\n    at /home/runner/work/ShakilWhaleHunter/ShakilWhaleHunter/scripts/remote-scan.cjs:73:16",
+      "file": "reports/scheduled-scans/run-49600962638.json"
+    },
+    {
       "runId": "49409855841",
       "runNumber": "1905",
       "scannedAt": "2026-12-14T22:36:59.862Z",
