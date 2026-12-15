@@ -584,28 +584,35 @@ function strengthScore(votes,trend,indicators){
  return Math.max(0,Math.min(100,Math.round(score)));
 }
 
-/* ENTRY CONFIRMATION: closed 5m candles only */
+/* ENTRY CONFIRMATION: closed 5m candles; 4/5/6-bar breakout OR optional EMA20 reclaim */
 function entryConfirmation(direction,c5,trendAligned,strength,minStrength){
  if(!trendAligned)return {ok:false,reason:"روند با جهت موردنظر هم‌راستا نیست"};
  if(strength<minStrength)return {ok:false,reason:"قدرت روند کمتر از حداقل تنظیم‌شده است"};
  if(c5.length<30)return {ok:false,reason:"تعداد کندل ۵ دقیقه کافی نیست"};
- const last=c5.at(-1),prior=c5.slice(-13,-1);
+ const last=c5.at(-1),previous=c5.at(-2);
  const a=atr(c5);
  if(!a)return {ok:false,reason:"ATR معتبر نیست"};
  const body=Math.abs(last.close-last.open);
  const ratio=body/a;
- const e20=ema(c5.map(x=>x.close),20).at(-1);
- const high=Math.max(...prior.map(x=>x.high));
- const low=Math.min(...prior.map(x=>x.low));
- let trigger=false;
- if(direction==="LONG"){
-  trigger=last.close>last.open&&last.close>e20&&(last.close>high||(last.low<=e20&&last.close>e20));
- }else{
-  trigger=last.close<last.open&&last.close<e20&&(last.close<low||(last.high>=e20&&last.close<e20));
- }
- if(ratio<.25)return {ok:false,reason:"بدنه کندل بسته‌شده کمتر از ۰٫۲۵ ATR است",body,atr:a,ratio,required:.25};
- if(!trigger)return {ok:false,reason:"شکست یا پولبک معتبر در کندل بسته‌شده ۵ دقیقه دیده نشد",body,atr:a,ratio,required:.25};
- return {ok:true,reason:"کندل بسته‌شده ۵ دقیقه، جهت روند و ماشه ورود تأیید شدند",body,atr:a,ratio,required:.25};
+ const closes=c5.map(x=>x.close);
+ const e20=ema(closes,20).at(-1);
+ const breakoutChecks=[4,5,6].map(n=>{
+  const prior=c5.slice(-(n+1),-1);
+  const high=Math.max(...prior.map(x=>x.high));
+  const low=Math.min(...prior.map(x=>x.low));
+  return direction==="LONG"
+   ? {bars:n,ok:last.close>high&&last.close>e20,level:high}
+   : {bars:n,ok:last.close<low&&last.close<e20,level:low};
+ });
+ const breakout=breakoutChecks.find(x=>x.ok);
+ const emaReclaim=direction==="LONG"
+  ? last.low<=e20&&last.close>e20&&last.close>previous.close
+  : last.high>=e20&&last.close<e20&&last.close<previous.close;
+ const trigger=!!breakout||emaReclaim;
+ if(ratio<.20)return {ok:false,reason:"بدنه کندل بسته‌شده کمتر از ۰٫۲۰ ATR است",body,atr:a,ratio,required:.20,breakoutChecks};
+ if(!trigger)return {ok:false,reason:"شکست بسته‌شده ۴/۵/۶ کندلی یا بازپس‌گیری EMA20 تأیید نشده است",body,atr:a,ratio,required:.20,breakoutChecks};
+ const triggerType=breakout?"BREAKOUT_"+breakout.bars+"_BAR":"EMA20_RECLAIM";
+ return {ok:true,reason:"ماشه تأیید شد: "+triggerType+" | بدنه حداقل ۰٫۲۰ ATR",body,atr:a,ratio,required:.20,triggerType,breakoutChecks};
 }
 
 /* ANALYZE ONE SYMBOL */
@@ -816,7 +823,7 @@ function showDetails(r){
  if(r.confirm.body!==undefined){
   html+=`<div class="cardrow"><b>بدنه کندل</b><span>${fmt(r.confirm.body)}</span></div>`;
   html+=`<div class="cardrow"><b>ATR ۱۴</b><span>${fmt(r.confirm.atr)}</span></div>`;
-  html+=`<div class="cardrow"><b>نسبت Body/ATR</b><span class="${r.confirm.ratio>=.25?"good":"warn"}">${fmt(r.confirm.ratio,3)} | حداقل 0.250</span></div>`;
+  html+=`<div class="cardrow"><b>نسبت Body/ATR</b><span class="${r.confirm.ratio>=.20?"good":"warn"}">${fmt(r.confirm.ratio,3)} | حداقل 0.200</span></div>`;
  }else{
   html+=`<div class="cardrow"><b>وضعیت</b><span>${escapeHTML(r.confirm.reason)}</span></div>`;
  }
