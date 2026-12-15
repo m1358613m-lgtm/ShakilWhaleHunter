@@ -1,0 +1,44 @@
+{
+  "runStartedAt": "2026-12-15T17:29:27.188Z",
+  "scannedAt": "2026-12-15T17:29:27.188Z",
+  "nextScheduledAt": "2026-12-15T17:30:00.000Z",
+  "triggerType": "manual",
+  "triggerSource": "manual",
+  "eventName": "workflow_dispatch",
+  "runId": "49602747440",
+  "runNumber": "1907",
+  "runAttempt": "1",
+  "schedule": "*/5 * * * * (UTC)",
+  "requestedSymbols": 100,
+  "universeMode": "volume100",
+  "marketSelection": null,
+  "status": "error",
+  "successfulSymbols": 0,
+  "errorCount": 1,
+  "signalCount": 0,
+  "errorDetails": [
+    "در انتظار بررسی..."
+  ],
+  "rows": [],
+  "error": "locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator('#testConnection')\n    - locator resolved to <button class=\"btn primary\" id=\"testConnection\">آزمایش اتصال</button>\n  - attempting click action\n    2 × waiting for element to be visible, enabled and stable\n      - element is not visible\n    - retrying click action\n    - waiting 20ms\n    2 × waiting for element to be visible, enabled and stable\n      - element is not visible\n    - retrying click action\n      - waiting 100ms\n    58 × waiting for element to be visible, enabled and stable\n       - element is not visible\n     - retrying click action\n       - waiting 500ms\n\n    at /home/runner/work/ShakilWhaleHunter/ShakilWhaleHunter/scripts/remote-scan.cjs:73:43",
+  "browserDiagnostics": {
+    "pageErrors": [],
+    "consoleErrors": [],
+    "requestFailures": []
+  },
+  "nearCandidates": [],
+  "quoteAudit": [],
+  "quoteAuditCount": 0,
+  "shadowCandidates": [],
+  "shadow6BarBreakoutCount": 0,
+  "shadow6BarWouldPassCount": 0,
+  "connectionDiagnostic": {
+    "connection": "اتصال Worker هنوز آزمایش نشده است؛ برای بررسی، دکمه تست اتصال را بزن.",
+    "summary": "در انتظار بررسی...",
+    "scanStatus": "وضعیت اسکن: آماده",
+    "scanProgress": "آماده اسکن",
+    "logTail": "[۱۷:۲۹:۲۷] SHAKIL WHALE HUNTER BALANCED EDITION آماده است؛ اسکن فقط دستی است."
+  },
+  "scanStatus": "وضعیت اسکن: آماده",
+  "scanProgress": "آماده اسکن"
+}

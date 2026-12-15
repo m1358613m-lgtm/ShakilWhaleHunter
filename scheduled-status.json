@@ -1,12 +1,12 @@
 {
-  "runStartedAt": "2026-12-15T17:20:43.467Z",
-  "scannedAt": "2026-12-15T17:20:43.467Z",
-  "nextScheduledAt": "2026-12-15T17:25:00.000Z",
+  "runStartedAt": "2026-12-15T17:29:27.188Z",
+  "scannedAt": "2026-12-15T17:29:27.188Z",
+  "nextScheduledAt": "2026-12-15T17:30:00.000Z",
   "triggerType": "manual",
   "triggerSource": "manual",
   "eventName": "workflow_dispatch",
-  "runId": "49600962638",
-  "runNumber": "1906",
+  "runId": "49602747440",
+  "runNumber": "1907",
   "runAttempt": "1",
   "schedule": "*/5 * * * * (UTC)",
   "requestedSymbols": 100,
@@ -20,7 +20,7 @@
     "در انتظار بررسی..."
   ],
   "rows": [],
-  "error": "page.waitForFunction: Timeout 90000ms exceeded.\n    at /home/runner/work/ShakilWhaleHunter/ShakilWhaleHunter/scripts/remote-scan.cjs:73:16",
+  "error": "locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator('#testConnection')\n    - locator resolved to <button class=\"btn primary\" id=\"testConnection\">آزمایش اتصال</button>\n  - attempting click action\n    2 × waiting for element to be visible, enabled and stable\n      - element is not visible\n    - retrying click action\n    - waiting 20ms\n    2 × waiting for element to be visible, enabled and stable\n      - element is not visible\n    - retrying click action\n      - waiting 100ms\n    58 × waiting for element to be visible, enabled and stable\n       - element is not visible\n     - retrying click action\n       - waiting 500ms\n\n    at /home/runner/work/ShakilWhaleHunter/ShakilWhaleHunter/scripts/remote-scan.cjs:73:43",
   "browserDiagnostics": {
     "pageErrors": [],
     "consoleErrors": [],
@@ -37,7 +37,7 @@
     "summary": "در انتظار بررسی...",
     "scanStatus": "وضعیت اسکن: آماده",
     "scanProgress": "آماده اسکن",
-    "logTail": "[۱۷:۲۰:۴۴] SHAKIL WHALE HUNTER BALANCED EDITION آماده است؛ اسکن فقط دستی است."
+    "logTail": "[۱۷:۲۹:۲۷] SHAKIL WHALE HUNTER BALANCED EDITION آماده است؛ اسکن فقط دستی است."
   },
   "scanStatus": "وضعیت اسکن: آماده",
   "scanProgress": "آماده اسکن"

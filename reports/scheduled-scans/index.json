@@ -1,6 +1,23 @@
 {
   "reports": [
     {
+      "runId": "49602747440",
+      "runNumber": "1907",
+      "scannedAt": "2026-12-15T17:29:27.188Z",
+      "status": "error",
+      "requestedSymbols": 100,
+      "successfulSymbols": 0,
+      "errorCount": 1,
+      "signalCount": 0,
+      "quoteAuditCount": 0,
+      "shadow6BarBreakoutCount": 0,
+      "shadow6BarWouldPassCount": 0,
+      "errorBreakdown": {},
+      "staleDepthAgeStats": null,
+      "fatalError": "locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator('#testConnection')\n    - locator resolved to <button class=\"btn primary\" id=\"testConnection\">آزمایش اتصال</button>\n  - attemp",
+      "file": "reports/scheduled-scans/run-49602747440.json"
+    },
+    {
       "runId": "49600962638",
       "runNumber": "1906",
       "scannedAt": "2026-12-15T17:20:43.467Z",
