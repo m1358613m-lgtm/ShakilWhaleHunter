@@ -3537,10 +3537,12 @@ async function testConnection(){
   const tickerReceivedAt=Date.now();
   tickerLatencyMs=tickerReceivedAt-endpointStartedAt;
   const tickers=parseArray(tickerRaw);
-  const quote=(tickerRaw?.data&&typeof tickerRaw.data==="object"&&!Array.isArray(tickerRaw.data)
+  const quote=(tickerRaw?.data&&typeof tickerRaw.data==="object"&&!Array.isArray(tickerRaw.data)&&
+      (tickerRaw.data.symbol||tickerRaw.data.contractCode)
     ?tickerRaw.data
-    :tickerRaw&&typeof tickerRaw==="object"&&!Array.isArray(tickerRaw)?tickerRaw:null)
-    ||tickers.find(x=>(x.symbol||x.contractCode)===symbol);
+    :tickerRaw&&typeof tickerRaw==="object"&&(tickerRaw.symbol||tickerRaw.contractCode)
+      ?tickerRaw
+      :tickers.find(x=>(x.symbol||x.contractCode)===symbol));
   if(!quote||(quote.symbol||quote.contractCode)!==symbol){
    throw new Error("TICKER SYMBOL: پاسخ اختصاصی "+symbol+" معتبر نیست: "+JSON.stringify(tickerRaw).slice(0,300));
   }
