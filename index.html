@@ -270,7 +270,7 @@ main,.page,.panel{min-width:0;max-width:100%}
 
 <div class="panel" id="setupTrackerPanel">
 <h2>ردیاب هوشمند فرصت‌ها | Setup Tracker</h2>
-<div class="small" id="setupTrackerSummary">تغییر وضعیت نامزدها، فاصله تا سطح شکست ۱۲ کندل و علت خروج از فهرست؛ پولبک EMA20 فقط اطلاعاتی است.</div>
+<div class="small" id="setupTrackerSummary">تغییر وضعیت نامزدها، فاصله تا نزدیک‌ترین سطح شکست ۴، ۵ یا ۶ کندلی و علت خروج از فهرست؛ پولبک EMA20 فقط اطلاعاتی است.</div>
 <div class="tablewrap"><table class="tracker-table">
 <thead><tr><th>نماد</th><th>جهت</th><th>وضعیت تغییر</th><th>توافق</th><th>امتیاز نزدیکی</th><th>قدرت روند</th><th>فاصله تا سطح ماشه</th><th>وضعیت EMA20</th><th>شرط‌های باقی‌مانده</th></tr></thead>
 <tbody id="setupTrackerRows"><tr><td colspan="9">در انتظار اولین اسکن</td></tr></tbody>
@@ -1234,7 +1234,8 @@ function entryConfirmation(direction,c5,trendAligned,strength,minStrength,scalpV
  });
  const selectedBreakout=breakoutChecks.find(x=>x.passed)||null;
  const breakout=!!selectedBreakout;
- const breakoutReference=selectedBreakout?.level??(direction==="LONG"?high12:direction==="SHORT"?low12:null);
+ const nearestBreakoutReference=breakoutChecks.map(x=>direction==="LONG"?x.high:direction==="SHORT"?x.low:null).filter(Number.isFinite).sort((a,b)=>Math.abs(last.close-a)-Math.abs(last.close-b))[0]??null;
+ const breakoutReference=selectedBreakout?.level??nearestBreakoutReference;
  const breakoutDistance=direction==="LONG"?last.close-breakoutReference:direction==="SHORT"?breakoutReference-last.close:null;
  const breakoutDistancePct=Number.isFinite(breakoutDistance)&&breakoutReference>0?Math.abs(breakoutDistance)/breakoutReference*100:null;
  const breakoutDistanceATR=Number.isFinite(breakoutDistance)?breakoutDistance/a:null;
@@ -2584,6 +2585,7 @@ async function scanMarket(){
  hasLocalScan=true;
  scanning=true;
  $("scanBtn").disabled=true;
+ $("testConnection").disabled=true;
  $("scanProgress").textContent="دریافت اطلاعات بازار...";
  $("progressBar").style.width="2%";
  setScanStatus("در حال دریافت بازار...",false);
@@ -2703,6 +2705,7 @@ async function scanMarket(){
  }finally{
   scanning=false;
   $("scanBtn").disabled=false;
+  $("testConnection").disabled=false;
 
   if(autoRunning)scheduleNextAuto();
  }
@@ -2733,9 +2736,7 @@ function buildNearSignalCandidates(source=results){
   const trendScore=trendAligned?25:0;
   const strengthScore=Math.round(Math.min(25,(strength/minStrength)*25));
   const candleAligned=!confirm.candleDirection||confirm.candleDirection===direction;
-  const setupMissing=!confirm.breakout||
-   confirm.bodyPass===false||!candleAligned||
-   (confirm.diagnosticReasons||[]).some(x=>x.includes("شکست معتبر سقف/کف ۱۲ کندل قبلی تشکیل نشده"));
+  const setupMissing=!confirm.breakout||confirm.bodyPass===false||!candleAligned;
   const triggerScore=confirm.trigger?(confirm.limitReachable?30:0):0;
   let proximityScore=Math.min(100,familyScore+trendScore+strengthScore+triggerScore);
   if(setupMissing){
@@ -2749,7 +2750,7 @@ function buildNearSignalCandidates(source=results){
   if(missedLimit)proximityScore=Math.min(proximityScore,54);
   let stage="ضعیف؛ هنوز دور از تأیید";
   if(missedLimit)stage=limitReason.includes("عبور")?"ماشه از دست رفته؛ ورود را تعقیب نکن":"ماشه تشکیل شد؛ فاصله Limit زیاد است";
-  else if(setupMissing)stage=confirm.breakout?(!candleAligned?"شکست تشکیل شده؛ منتظر کندل تأییدی هم‌جهت":confirm.bodyPass===false?"شکست تشکیل شده؛ منتظر بدنه کندل قوی‌تر":"شکست تشکیل شده؛ منتظر تأیید نهایی"):"منتظر شکست معتبر سقف/کف ۱۲ کندل";
+  else if(setupMissing)stage=confirm.breakout?(!candleAligned?"شکست تشکیل شده؛ منتظر کندل تأییدی هم‌جهت":confirm.bodyPass===false?"شکست تشکیل شده؛ منتظر بدنه کندل قوی‌تر":"شکست تشکیل شده؛ منتظر تأیید نهایی"):"منتظر شکست معتبر در پنجره ۴، ۵ یا ۶ کندلی";
   else if(!trendAligned)stage="ضعیف؛ نیازمند تأیید روند";
   else if(strength<minStrength)stage="روند هم‌جهت؛ قدرت ناکافی";
   else if(proximityScore>=80&&confirm.ok&&confirm.limitReachable&&confirm.bodyPass)stage="بسیار نزدیک به ورود";
@@ -2874,11 +2875,7 @@ function renderSetupTracker(){
 }
 
 function renderNearSignals(source=results,sourceLabel="آخرین اسکن"){
- const candidates=(source.length&&source[0]?.agreement?
-  source:buildNearSignalCandidates(source)).map(c=>{
-   const missingSetup=(c.blockers||"").includes("شکست معتبر سقف/کف ۱۲ کندل قبلی تشکیل نشده");
-   return missingSetup?{...c,proximityScore:Math.min(Number(c.proximityScore)||0,49),priority:Math.min(Number(c.priority)||0,49),stage:"منتظر شکست معتبر سقف/کف ۱۲ کندل"}:c;
-  });
+ const candidates=source.length&&source[0]?.agreement?source:buildNearSignalCandidates(source);
  const body=$("nearSignalRows");
  if(!body)return;
  $("nearSignalSummary").textContent=
@@ -3150,8 +3147,8 @@ function showDetails(r,targetId="detailOutput"){
   ${metric("قیمت ۱۵ دقیقه",r.confirm.close15m)}
   ${metric("EMA20 پانزده دقیقه",r.confirm.ema20_15m)}
   ${metric("تعداد کندل‌های مرجع شکست (۴، ۵ یا ۶)",r.confirm.priorCandleCount,0)}
-  ${metric("سقف ۱۲ کندل مرجع تشخیصی",r.confirm.priorHigh)}
-  ${metric("کف ۱۲ کندل مرجع تشخیصی",r.confirm.priorLow)}
+  ${metric("سقف ۱۲ کندل (اطلاعات زمینه‌ای؛ نه شرط ورود)",r.confirm.priorHigh)}
+  ${metric("کف ۱۲ کندل (اطلاعات زمینه‌ای؛ نه شرط ورود)",r.confirm.priorLow)}
   ${metric("سطح مرجع شکست بر اساس جهت",r.confirm.breakoutReference)}
   ${metric("قیمت بازشدن آخرین کندل بسته‌شده ۵ دقیقه",r.confirm.candleOpen)}
   ${metric("بالاترین قیمت آخرین کندل بسته‌شده",r.confirm.candleHigh)}
@@ -3466,6 +3463,7 @@ async function testConnection(){
 
  connectionTesting=true;
  $("testConnection").disabled=true;
+ $("scanBtn").disabled=true;
  setConnection("در حال آزمایش Worker، ping، ticker و دفتر سفارش...",false);
  $("diagSummary").textContent="در حال بررسی مسیرهای واقعی MEXC از طریق Worker؛ بدون اجرای اسکن بازار...";
 
@@ -3572,6 +3570,7 @@ async function testConnection(){
  }finally{
   connectionTesting=false;
   $("testConnection").disabled=false;
+  $("scanBtn").disabled=false;
  }
 }
 
