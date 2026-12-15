@@ -49,9 +49,9 @@ function fail(message) {
   const eligible = symbols.filter(s => {
     const active = String(s?.status) === "1";
     const quote = String(s?.quoteAsset || "").toUpperCase() === "USDT";
-    const spotPermission = Array.isArray(s?.permissions)
-      ? s.permissions.includes("SPOT")
-      : s?.isSpotTradingAllowed === true;
+    const spotPermission =
+      (Array.isArray(s?.permissions) && s.permissions.includes("SPOT")) ||
+      s?.isSpotTradingAllowed === true;
     return active && quote && spotPermission && Boolean(String(s?.baseAsset || "").trim());
   });
 
