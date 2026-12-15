@@ -1543,8 +1543,8 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   if(!diagnosticTrendAligned)entryChecks.push("روند چندتایم‌فریمی هم‌جهت نیست");
   if(strength<requiredStrength)entryChecks.push("قدرت روند "+strength+" کمتر از حداقل "+requiredStrength+" است");
   if(scalpEnabled&&votes.SCALP.direction!==diagnosticDirection)entryChecks.push("رأی SCALP="+votes.SCALP.direction+"؛ جهت لازم "+diagnosticDirection+" است");
-  if(Number.isFinite(confirm.ratio)&&confirm.ratio<.25)entryChecks.push("بدنه کندل کمتر از ۰٫۲۵ ATR است");
-  if(!confirm.breakout)entryChecks.push("شکست معتبر سقف/کف ۱۲ کندل قبلی تشکیل نشده؛ پولبک EMA20 شرط ورود نیست");
+  if(Number.isFinite(confirm.ratio)&&confirm.ratio<.20)entryChecks.push("بدنه کندل کمتر از ۰٫۲۰ ATR است");
+  if(!confirm.breakout)entryChecks.push("شکست معتبر در پنجره ۴، ۵ یا ۶ کندلی تشکیل نشده؛ پولبک EMA20 شرط ورود نیست");
   if(confirm.trigger&&!confirm.limitSideValid)entryChecks.push("ماشه کندلی تشکیل شده، اما قیمت بازار از ناحیه Limit عبور کرده؛ ورود معتبر نیست و نباید تعقیب شود");
   else if(confirm.trigger&&!confirm.limitReachable)entryChecks.push("ماشه کندلی تشکیل شده، اما Limit بیش از ۱٫۵ ATR از بازار فاصله دارد؛ ورود معتبر نیست");
 
