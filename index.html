@@ -263,8 +263,8 @@ main,.page,.panel{min-width:0;max-width:100%}
 <h2>ردیاب فرصت‌های نزدیک به ورود</h2>
 <div class="small" id="nearSignalSummary">پس از هر اسکن، نمادهایی با حداقل دو خانواده هم‌جهت و بدون تعارض در این بخش رتبه‌بندی می‌شوند. این موارد هنوز سیگنال ورود نیستند.</div>
 <div class="tablewrap"><table class="tracker-table">
-<thead><tr><th>نماد</th><th>جهت</th><th>توافق</th><th>امتیاز نزدیکی</th><th>قدرت روند</th><th>رأی روند</th><th>رأی SCALP</th><th>وضعیت فرصت</th><th>شرط‌های باقی‌مانده</th></tr></thead>
-<tbody id="nearSignalRows"><tr><td colspan="9">در انتظار اولین اسکن</td></tr></tbody>
+<thead><tr><th>نماد</th><th>جهت</th><th>توافق</th><th>امتیاز آمادگی</th><th>قدرت روند</th><th>رأی روند</th><th>رأی SCALP</th><th>فاصله شکست</th><th>فاصله EMA20</th><th>فاصله Limit</th><th>وضعیت فرصت</th><th>شرط‌های باقی‌مانده</th></tr></thead>
+<tbody id="nearSignalRows"><tr><td colspan="12">در انتظار اولین اسکن</td></tr></tbody>
 </table></div>
 </div>
 
@@ -2544,7 +2544,7 @@ function renderRemoteResults(rows){
    ?"CONFLICT: تعارض بین خانواده‌ها: "+longParts.join("، ")+" در برابر "+shortParts.join("، ")
    :String(v[11]||"");
   const familyCount=Number((String(v[2]||"").match(/^(\d+)/)||[])[1]||0);
-  const stageText=decisionStageText({status:direction,reason,familyCount,requiredFamilies:2,activeFamilyCount:3,confirm:{diagnosticSummary:String(v[12]||""),reason:String(v[12]||""),trendAligned:!reason.includes("روند چندتایم‌فریمی"),trigger:!String(v[12]||"").includes("شکست معتبر")&&!String(v[12]||"").includes("نه شکست"),bodyPass:!String(v[12]||"").includes("۰٫۲۵ ATR"),limitSideValid:!String(v[12]||"").includes("عبور کرده"),limitReachable:!String(v[12]||"").includes("بیش از ۱٫۵ ATR")}});
+  const stageText=decisionStageText({status:direction,reason,familyCount,requiredFamilies:2,activeFamilyCount:3,confirm:{diagnosticSummary:String(v[12]||""),reason:String(v[12]||""),trendAligned:reason.includes("روند چندتایم‌فریمی")?false:(votes.includes("TREND:"+direction)?true:null),trigger:String(v[12]||"").includes("شکست معتبر")?false:(String(v[12]||"").includes("شرط‌های تشخیصی ماشه برقرارند")?true:null),bodyPass:String(v[12]||"").includes("بدنه کندل کمتر از ۰٫۲۰ ATR")||String(v[12]||"").includes("بدنه کندل کمتر از 0.20 ATR")?false:(String(v[12]||"").includes("شرط‌های تشخیصی ماشه برقرارند")?true:null),limitSideValid:String(v[12]||"").includes("قیمت بازار از ناحیه Limit عبور کرده")?false:null,limitReachable:String(v[12]||"").includes("بیش از ۱٫۵ ATR")?false:null}});
   const cells=[v[0],direction,v[2],votes,v[4],v[5],v[6],v[7],v[8],v[9],v[10],reason,v[12],stageText,"اسکن مستقل GitHub"];
   return "<tr>"+cells.map((value,i)=>"<td class='"+(i===1?sideClass(direction):i===11?"reason":"")+"'>"+escapeHTML(String(value??"—"))+"</td>").join("")+"</tr>";
  }).join("");
@@ -2739,40 +2739,47 @@ function buildNearSignalCandidates(source=results){
   const trendAligned=trendDirection===direction;
   const strength=Number(r.strength)||0;
   const confirm=r.confirm||{};
-  const setupPrice=Number(r.signalPrice||r.price);
-  const setupReference=confirm.referenceLevel!=null&&Number.isFinite(Number(confirm.referenceLevel))
-   ?Number(confirm.referenceLevel)
-   :confirm.ema20!=null&&Number.isFinite(Number(confirm.ema20))?Number(confirm.ema20):NaN;
+  const setupPrice=Number(r.price??r.signalPrice);
+  const breakoutReference=Number(confirm.referenceLevel);
   const setupATR=Number(confirm.atr);
-  const distanceToSetupATR=Number.isFinite(setupPrice)&&setupPrice>0&&Number.isFinite(setupReference)&&Number.isFinite(setupATR)&&setupATR>0
-   ?Math.abs(setupPrice-setupReference)/setupATR:null;
+  const ema20=Number(confirm.ema20);
+  const distanceToBreakoutATR=Number.isFinite(setupPrice)&&setupPrice>0&&Number.isFinite(breakoutReference)&&breakoutReference>0&&Number.isFinite(setupATR)&&setupATR>0
+   ?Math.abs(setupPrice-breakoutReference)/setupATR:null;
+  const distanceToEMA20ATR=Number.isFinite(setupPrice)&&setupPrice>0&&Number.isFinite(ema20)&&ema20>0&&Number.isFinite(setupATR)&&setupATR>0
+   ?Math.abs(setupPrice-ema20)/setupATR:null;
   const familyScore=r.familyCount>=3?20:14;
-  const trendScore=trendAligned?25:0;
-  const strengthScore=Math.round(Math.min(25,(strength/minStrength)*25));
-  const candleAligned=!confirm.candleDirection||confirm.candleDirection===direction;
-  const setupMissing=!confirm.breakout||confirm.bodyPass===false||!candleAligned;
-  const triggerScore=confirm.trigger?(confirm.limitReachable?30:0):0;
-  let proximityScore=Math.min(100,familyScore+trendScore+strengthScore+triggerScore);
-  if(setupMissing){
-   const setupProgress=confirm.breakout?12:0;
-   const distanceBonus=Number.isFinite(distanceToSetupATR)?Math.round((1-Math.min(1,distanceToSetupATR))*8):0;
-   proximityScore=Math.min(59,30+setupProgress+distanceBonus);
-  }
-  const limitEvidence=[confirm.reason,r.reason,confirm.diagnosticSummary,...(confirm.diagnosticReasons||[])].filter(Boolean).join("؛ ");
-  const missedLimit=(!!confirm.trigger&&!confirm.limitReachable)||/قیمت بازار از ناحیه Limit عبور کرده|عبور از ناحیه Limit/.test(limitEvidence);
+  const trendScore=trendAligned?20:0;
+  const strengthScore=Math.round(Math.min(20,Math.max(0,strength/minStrength*20)));
+  const candleAligned=confirm.candleDirection===direction;
+  const triggerReady=confirm.trigger===true&&confirm.breakout===true&&confirm.bodyPass===true&&candleAligned;
+  const triggerScore=triggerReady?25:0;
+  const limitGapPct=confirm.limitGapPct!=null&&Number.isFinite(Number(confirm.limitGapPct))?Number(confirm.limitGapPct):null;
+  const limitDistanceATR=confirm.limitDistanceATR!=null&&Number.isFinite(Number(confirm.limitDistanceATR))?Number(confirm.limitDistanceATR):null;
+  const lateLimit=confirm.trigger===true&&Number.isFinite(limitGapPct)&&limitGapPct>LATE_ENTRY_LIMIT;
+  const passedLimit=confirm.trigger===true&&confirm.limitSideValid===false;
+  const missedLimit=passedLimit||lateLimit;
+  const limitTooFar=confirm.trigger===true&&confirm.limitSideValid===true&&confirm.limitReachable===false&&!lateLimit;
+  const limitReady=triggerReady&&confirm.limitSideValid===true&&confirm.limitReachable===true&&Number.isFinite(limitGapPct)&&limitGapPct<=LATE_ENTRY_LIMIT;
+  const limitScore=limitReady?15:0;
+  const proximityScore=Math.min(100,familyScore+trendScore+strengthScore+triggerScore+limitScore);
   const limitReason=String((confirm.diagnosticReasons||[]).find(x=>/Limit|عبور/.test(x))||confirm.reason||r.reason||"");
-  if(missedLimit)proximityScore=Math.min(proximityScore,54);
-  let stage="ضعیف؛ هنوز دور از تأیید";
-  if(missedLimit)stage=limitReason.includes("عبور")?"ماشه از دست رفته؛ ورود را تعقیب نکن":"ماشه تشکیل شد؛ فاصله Limit زیاد است";
-  else if(setupMissing)stage=confirm.breakout?(!candleAligned?"شکست تشکیل شده؛ منتظر کندل تأییدی هم‌جهت":confirm.bodyPass===false?"شکست تشکیل شده؛ منتظر بدنه کندل قوی‌تر":"شکست تشکیل شده؛ منتظر تأیید نهایی"):"منتظر شکست معتبر در پنجره ۴، ۵ یا ۶ کندلی";
-  else if(!trendAligned)stage="ضعیف؛ نیازمند تأیید روند";
-  else if(strength<minStrength)stage="روند هم‌جهت؛ قدرت ناکافی";
-  else if(proximityScore>=80&&confirm.ok&&confirm.limitReachable&&confirm.bodyPass)stage="بسیار نزدیک به ورود";
-  else if(proximityScore>=60)stage="در حال تکمیل؛ چند فیلتر باقی است";
+  let stage="در انتظار تکمیل فیلترها";
+  if(missedLimit)stage="Limit ازدست‌رفته؛ غیرقابل ورود و بدون تعقیب قیمت";
+  else if(limitTooFar)stage="فاصله Limit زیاد است؛ ورود فعلاً معتبر نیست";
+  else if(!trendAligned)stage="روند با جهت توافق هم‌راستا نیست";
+  else if(strength<minStrength)stage="قدرت روند ناکافی است";
+  else if(!confirm.breakout)stage="منتظر شکست معتبر ۴، ۵ یا ۶ کندلی";
+  else if(confirm.bodyPass===false)stage="منتظر بدنه کندل حداقل ۰٫۲۰ ATR";
+  else if(!candleAligned)stage="منتظر کندل تأییدی هم‌جهت";
+  else if(confirm.trigger===true&&!limitReady)stage="ماشه تشکیل شده؛ اعتبار Limit کامل نیست";
+  else if(confirm.ok===true&&limitReady)stage="تمام فیلترهای ورود تأیید شده؛ برای سیگنال نهایی کافی نیست مگر وضعیت اصلی LONG/SHORT باشد";
   const blockers=[...(confirm.diagnosticReasons||[])];
-  if(missedLimit&&!blockers.some(x=>x.includes("Limit")))blockers.unshift(limitReason||"ماشه تشکیل شده اما ورود از محدوده Limit خارج است؛ قیمت را تعقیب نکن");
+  if(missedLimit&&!blockers.some(x=>x.includes("Limit")))blockers.unshift(limitReason||"قیمت از محدوده ورود مجاز عبور کرده؛ ورود را تعقیب نکن");
+  if(limitTooFar&&!blockers.some(x=>x.includes("فاصله")))blockers.unshift(limitReason||"فاصله Limit بیش از حد مجاز است");
   if(!trendAligned&&!blockers.some(x=>x.includes("روند")))blockers.unshift("رأی روند با جهت توافق خانواده‌ها هم‌جهت نیست");
   if(strength<minStrength&&!blockers.some(x=>x.includes("قدرت روند")))blockers.push("قدرت روند "+strength+" کمتر از حداقل "+minStrength+" است");
+  if(!confirm.breakout&&!blockers.some(x=>x.includes("شکست")))blockers.push("شکست معتبر در پنجره ۴، ۵ یا ۶ کندلی تأیید نشده است");
+  if(confirm.bodyPass===false&&!blockers.some(x=>x.includes("بدنه")))blockers.push("بدنه کندل کمتر از ۰٫۲۰ ATR است");
   if(r.reason&&r.status==="WAIT"&&!blockers.some(x=>r.reason.includes(x)))blockers.push(r.reason);
   if(!blockers.length&&r.status==="WAIT")blockers.push(confirm.reason||"فیلتر نهایی هنوز تأیید نشده است");
   return {
@@ -2786,12 +2793,24 @@ function buildNearSignalCandidates(source=results){
    proximityScore,
    priority:proximityScore,
    missedLimit,
-   distanceToSetupATR,
+   limitGapPct:confirm.trigger===true?limitGapPct:null,
+   limitDistanceATR:confirm.trigger===true?limitDistanceATR:null,
+   distanceToBreakoutATR,
+   distanceToEMA20ATR,
+   distanceToSetupATR:distanceToBreakoutATR,
+   limitStatus:missedLimit?"از دست رفته":limitTooFar?"بیش از حد دور":limitReady?"معتبر":"بررسی‌نشده/نامعتبر",
    blockers:blockers.join("؛ ")||"در انتظار تأیید نهایی"
   };
- }).filter(candidate=>!candidate.missedLimit&&
-  (candidate.distanceToSetupATR==null||candidate.distanceToSetupATR<=1))
- .sort((a,b)=>b.proximityScore-a.proximityScore||b.strength-a.strength);
+ }).filter(candidate=>
+  candidate.missedLimit||
+  candidate.distanceToBreakoutATR==null||
+  candidate.distanceToBreakoutATR<=1
+ )
+ .sort((a,b)=>
+  Number(b.missedLimit)-Number(a.missedLimit)||
+  b.proximityScore-a.proximityScore||
+  b.strength-a.strength
+ );
 }
 
 /* SETUP TRACKER v1 — browser-persistent opportunity lifecycle */
@@ -2892,11 +2911,12 @@ function renderNearSignals(source=results,sourceLabel="آخرین اسکن"){
  const candidates=source.length&&source[0]?.agreement?source:buildNearSignalCandidates(source);
  const body=$("nearSignalRows");
  if(!body)return;
+ const missed=candidates.filter(c=>c.missedLimit).length;
  $("nearSignalSummary").textContent=
-  sourceLabel+" | "+candidates.length+
-  " نامزد رتبه‌بندی‌شده؛ امتیاز فقط نزدیکی به فیلترهاست و احتمال موفقیت نیست. هیچ‌کدام سیگنال ورود محسوب نمی‌شوند.";
+  sourceLabel+" | "+candidates.length+" نامزد؛ "+missed+
+  " مورد Limit ازدست‌رفته. امتیاز آمادگی فیلترهاست، نه احتمال موفقیت؛ هیچ موردی به‌تنهایی سیگنال ورود نیست.";
  if(!candidates.length){
-  body.innerHTML='<tr><td colspan="9">در این اسکن فرصت نزدیکی به ورود پیدا نشد. نمادهای دارای توافق ۲ از ۳ نیز اگر بیش از ۱ ATR از سطح شکست یا EMA20 فاصله داشته باشند، تا نزدیک‌شدن قیمت در این فهرست نمایش داده نمی‌شوند؛ این موضوع به معنی نبود توافق خانواده‌ها نیست.</td></tr>';
+  body.innerHTML='<tr><td colspan="12">در این اسکن نامزد واجد شرایطی پیدا نشد. این موضوع به‌تنهایی به معنی نبود حرکت بازار نیست.</td></tr>';
   return;
  }
  body.innerHTML=candidates.map(c=>`<tr>
@@ -2907,7 +2927,10 @@ function renderNearSignals(source=results,sourceLabel="آخرین اسکن"){
   <td>${c.strength}/100</td>
   <td>${escapeHTML(c.trendDirection)}</td>
   <td>${escapeHTML(c.scalpDirection)}</td>
-  <td class="wait">${escapeHTML(c.stage)}</td>
+  <td>${escapeHTML(c.distanceToBreakoutATR==null?"—":c.distanceToBreakoutATR.toFixed(2)+" ATR")}</td>
+  <td>${escapeHTML(c.distanceToEMA20ATR==null?"—":c.distanceToEMA20ATR.toFixed(2)+" ATR")}</td>
+  <td>${escapeHTML(c.limitGapPct==null?"—":c.limitGapPct.toFixed(3)+"%")}</td>
+  <td class="${c.missedLimit?"reason":"wait"}">${escapeHTML(c.stage)}</td>
   <td class="reason">${escapeHTML(c.blockers)}</td>
  </tr>`).join("");
  return candidates;
@@ -2927,19 +2950,22 @@ function decisionStageText(r){
  if(conflict)stage1="۱ توافق خانواده‌ها: رد؛ تعارض جهت";
  else if(active<3)stage1="۱ توافق خانواده‌ها: رد؛ خانواده غیرفعال";
  else if(count<required)stage1="۱ توافق خانواده‌ها: رد؛ اجماع ناکافی";
- let stage2="۲ آمادگی ماشه: تأیید";
- if(conflict||active<3||count<required)stage2="۲ آمادگی ماشه: بررسی نشد";
- else if(c.trendAligned===false||reason.includes("روند چندتایم‌فریمی")||reason.includes("قدرت روند"))stage2="۲ آمادگی ماشه: رد؛ فیلتر روند";
- else if(c.bodyPass===false||c.trigger===false||reason.includes("شرایط تشکیل ناحیه ورود")||diagnostic.includes("شکست معتبر")||diagnostic.includes("کندل نزولی")||diagnostic.includes("کندل صعودی"))stage2="۲ آمادگی ماشه: رد؛ شرط شکست/کندل تأییدی";
- let stage3="۳ اعتبار Limit و ریسک: تأیید";
- if(conflict||active<3||count<required||stage2!=="۲ آمادگی ماشه: تأیید")stage3="۳ اعتبار Limit و ریسک: بررسی نشد";
+ const consensusPassed=!conflict&&active>=3&&count>=required;
+ let stage2="۲ آمادگی ماشه: داده مرحله موجود نیست";
+ if(!consensusPassed)stage2="۲ آمادگی ماشه: بررسی نشد";
+ else if(c.trendAligned===false||Number.isFinite(Number(c.strength))&&Number(c.strength)<Number(c.minStrength??r.requiredStrength??60)||reason.includes("روند چندتایم‌فریمی")||reason.includes("قدرت روند"))stage2="۲ آمادگی ماشه: رد؛ فیلتر روند";
+ else if(c.bodyPass===false||c.trigger===false||diagnostic.includes("شکست معتبر")||diagnostic.includes("بدنه کندل کمتر از ۰٫۲۰ ATR")||diagnostic.includes("بدنه کندل کمتر از 0.20 ATR"))stage2="۲ آمادگی ماشه: رد؛ شرط شکست/بدنه کندل";
+ else if(c.trendAligned===true&&c.bodyPass===true&&c.trigger===true)stage2="۲ آمادگی ماشه: تأیید";
+ let stage3="۳ اعتبار Limit و ریسک: بررسی نشد";
+ if(stage2!=="۲ آمادگی ماشه: تأیید")stage3="۳ اعتبار Limit و ریسک: بررسی نشد";
  else if(c.limitSideValid===false||reason.includes("قیمت بازار از ناحیه Limit عبور کرده")||diagnostic.includes("قیمت بازار از ناحیه Limit عبور کرده"))stage3="۳ اعتبار Limit و ریسک: رد؛ قیمت عبور کرده";
  else if(c.limitReachable===false||reason.includes("بیش از ۱٫۵ ATR")||diagnostic.includes("بیش از ۱٫۵ ATR"))stage3="۳ اعتبار Limit و ریسک: رد؛ فاصله زیاد";
- else if(reason.includes("نسبت سود به زیان")||reason.includes("کارمزد")||diagnostic.includes("سود خالص هدف اول")||diagnostic.includes("نسبت سود به زیان"))stage3="۳ اعتبار Limit و ریسک: رد؛ نسبت سود/هزینه";
- else if(String(r.status||"")==="WAIT"&&!c.ok)stage3="۳ اعتبار Limit و ریسک: رد؛ فیلتر نهایی";
+ else if(c.limitGapPct!=null&&Number(c.limitGapPct)>LATE_ENTRY_LIMIT)stage3="۳ اعتبار Limit و ریسک: رد؛ انحراف Limit بیش از "+LATE_ENTRY_LIMIT+"٪";
+ else if(r.rewardRisk?.accepted===false||reason.includes("نسبت سود به زیان")||reason.includes("کارمزد")||diagnostic.includes("سود خالص هدف اول")||diagnostic.includes("نسبت سود به زیان"))stage3="۳ اعتبار Limit و ریسک: رد؛ نسبت سود/هزینه";
+ else if(c.limitSideValid===true&&c.limitReachable===true&&c.limitGapPct!=null&&r.rewardRisk?.accepted===true)stage3="۳ اعتبار Limit و ریسک: تأیید";
+ else stage3="۳ اعتبار Limit و ریسک: داده کامل نیست؛ نتیجه قطعی ثبت نشده";
  return stage1+" | "+stage2+" | "+stage3;
 }
-
 function renderResults(){
  const body=$("results");
 
