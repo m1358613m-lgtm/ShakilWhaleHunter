@@ -1882,6 +1882,11 @@ async function getMarket(){
   return selected;
  }
 
+ const volume100Universe=tickers.filter(x=>{
+  const symbol=x.symbol||x.contractCode;
+  return symbol&&symbol.endsWith("_USDT");
+ });
+
  // volume100: require verified Spot USDT presence, Futures USDT settlement,
  // and explicitly exclude known tokenized equities/ETFs. This denylist is
  // maintained from MEXC's official Stocks/xStocks listings; it is not a
@@ -1948,7 +1953,7 @@ async function getMarket(){
   if(exclusionSamples[reason].length<12)exclusionSamples[reason].push(symbol);
  };
 
- for(const x of allUsdtContracts){
+ for(const x of volume100Universe){
   const symbol=x.symbol||x.contractCode||"UNKNOWN";
   const d=detailBySymbol.get(symbol);
   if(!d){recordExclusion("missingContractDetail",symbol);continue;}
@@ -1974,9 +1979,9 @@ async function getMarket(){
  if(!cryptoVolume100.length){
   window.__WH_MOVER_META={
    mode:"volume100",
-   marketUsdtCount:allUsdtContracts.length,
+   marketUsdtCount:volume100Universe.length,
    cryptoUsdtContractCount:0,
-   excludedNonCryptoContractCount:allUsdtContracts.length,
+   excludedNonCryptoContractCount:volume100Universe.length,
    spotQualifiedBaseAssetCount:spotCryptoBases.size,
    tokenizedSecurityDenylistCount:TOKENIZED_SECURITY_BASES.size,
    exclusionCounts,
@@ -1997,9 +2002,9 @@ async function getMarket(){
 
  window.__WH_MOVER_META={
   mode:"volume100",
-  marketUsdtCount:allUsdtContracts.length,
+  marketUsdtCount:volume100Universe.length,
   cryptoUsdtContractCount:cryptoVolume100.length,
-  excludedNonCryptoContractCount:allUsdtContracts.length-cryptoVolume100.length,
+  excludedNonCryptoContractCount:volume100Universe.length-cryptoVolume100.length,
   spotQualifiedBaseAssetCount:spotCryptoBases.size,
   tokenizedSecurityDenylistCount:TOKENIZED_SECURITY_BASES.size,
   exclusionCounts,
