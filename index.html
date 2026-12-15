@@ -3150,6 +3150,10 @@ function showDetails(r,targetId="detailOutput"){
   ${metric("EMA20 ماشه ۵ دقیقه",r.confirm.ema20)}
   ${metric("جهت کندل ۵ دقیقه",r.confirm.candleDirection||"—")}
   ${metric("شکست سقف/کف",r.confirm.breakout?"بله":"خیر")}
+  ${metric("نوع شکست فعال",r.confirm.setupType||"—")}
+  ${metric("شکست ۴ کندلی",r.confirm.breakoutChecks?.find(x=>x.bars===4)?.passed?"تأیید":"رد")}
+  ${metric("شکست ۵ کندلی",r.confirm.breakoutChecks?.find(x=>x.bars===5)?.passed?"تأیید":"رد")}
+  ${metric("شکست ۶ کندلی",r.confirm.breakoutChecks?.find(x=>x.bars===6)?.passed?"تأیید":"رد")}
   ${metric("پولبک EMA (اطلاعاتی؛ غیراجباری)",r.confirm.pullback?"مشاهده شد":"مشاهده نشد")}
   ${metric("بدنه کافی",r.confirm.bodyPass?"بله":"خیر")}
   ${metric("شکست معتبر ۴/۵/۶ کندلی با قیمت بسته‌شدن",r.confirm.trigger?"تأیید":"رد")}
