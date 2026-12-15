@@ -3452,10 +3452,15 @@ async function testConnection(){
  setConnection("در حال آزمایش Worker، ping، ticker و دفتر سفارش...",false);
  $("diagSummary").textContent="در حال بررسی مسیرهای واقعی MEXC از طریق Worker؛ بدون اجرای اسکن بازار...";
 
+ let activeEndpoint="PING";
+ let endpointStartedAt=Date.now();
+ let pingLatencyMs=null,tickerLatencyMs=null;
  try{
   const pingStartedAt=Date.now();
-  const pingRaw=await api(API_BASE+"/ping",6000);
+  endpointStartedAt=pingStartedAt;
+  const pingRaw=await api(API_BASE+"/ping",20000);
   const pingReceivedAt=Date.now();
+  pingLatencyMs=pingReceivedAt-pingStartedAt;
   const serverTime=Number(pingRaw?.data);
   if(!Number.isFinite(serverTime)||serverTime<=0){
    throw new Error("PING: پاسخ Worker/MEXC فاقد data عددی معتبر است: "+JSON.stringify(pingRaw).slice(0,240));
@@ -3466,7 +3471,10 @@ async function testConnection(){
    checkedAt:new Date(pingReceivedAt).toISOString()
   };
 
-  const tickerRaw=await api(API_BASE+"/ticker",6000);
+  activeEndpoint="TICKER";
+  endpointStartedAt=Date.now();
+  const tickerRaw=await api(API_BASE+"/ticker",20000);
+  tickerLatencyMs=Date.now()-endpointStartedAt;
   const tickers=parseArray(tickerRaw);
   if(!tickers.length)throw new Error("TICKER: پاسخ دریافت شد اما آرایه نمادها خالی است.");
 
@@ -3484,9 +3492,11 @@ async function testConnection(){
   const depthSamples=[];
   let depthRaw=null,depth=null,depthStartedAt=0,depthReceivedAt=0;
   let bids=[],asks=[],bid1=NaN,ask1=NaN,bookTime=NaN,bookAgeMs=NaN;
+  activeEndpoint="DEPTH";
   for(let depthAttempt=0;depthAttempt<2;depthAttempt++){
    depthStartedAt=Date.now();
-   depthRaw=await api(API_BASE+"/depth/"+symbol,6000);
+   endpointStartedAt=depthStartedAt;
+   depthRaw=await api(API_BASE+"/depth/"+symbol,20000);
    depthReceivedAt=Date.now();
    depth=depthRaw?.data??depthRaw;
    bids=Array.isArray(depth?.bids)?depth.bids:[];
@@ -3514,7 +3524,8 @@ async function testConnection(){
   const lastVsBookMidPct=(lastPrice-bookMid)/bookMid*100;
   const report=
    "Worker: OK | ticker symbols: "+tickers.length+
-   "\nPING: OK | exchange clock offset: "+Math.round(offsetMs)+"ms"+
+   "\nPING: OK | latency: "+pingLatencyMs+"ms | exchange clock offset: "+Math.round(offsetMs)+"ms"+
+   "\nTICKER: OK | latency: "+tickerLatencyMs+"ms"+
    "\nBTC lastPrice: "+lastPrice+" | last-trade age: "+Math.round(tradeAgeMs)+"ms"+
    "\nDEPTH: OK | bid1: "+bid1+" | ask1: "+ask1+
    "\nBook snapshot age: "+Math.round(bookAgeMs)+"ms | attempts: "+depthSamples.length+" | limit: 1000ms | "+(bookFresh?"FRESH":"STALE")+
@@ -3535,10 +3546,12 @@ async function testConnection(){
    log("هشدار: اتصال سالم است ولی شرط تازگی ۱۰۰۰ms برقرار نیست.");
   }
  }catch(e){
-  const msg=e.name==="AbortError"?"TIMEOUT: پاسخ Health دریافت نشد.":e.message;
-  setConnection("خطای آزمایش اتصال: "+msg,false);
-  $("diagSummary").textContent="آزمایش endpointها ناموفق: "+msg;
-  log("آزمایش endpointها ناموفق: "+msg);
+  const elapsedMs=Math.max(0,Date.now()-endpointStartedAt);
+  const msg=(e.message||String(e));
+  const detail="مرحله: "+activeEndpoint+" | زمان سپری‌شده: "+elapsedMs+"ms | "+msg;
+  setConnection("خطای آزمایش اتصال در "+activeEndpoint+": "+msg,false);
+  $("diagSummary").textContent="آزمایش endpointها ناموفق: "+detail;
+  log("آزمایش endpointها ناموفق: "+detail);
  }finally{
   connectionTesting=false;
   $("testConnection").disabled=false;
