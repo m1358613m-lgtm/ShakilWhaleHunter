@@ -1,6 +1,23 @@
 {
   "reports": [
     {
+      "runId": "49625656856",
+      "runNumber": "1908",
+      "scannedAt": "2026-12-15T19:19:25.825Z",
+      "status": "error",
+      "requestedSymbols": 100,
+      "successfulSymbols": 0,
+      "errorCount": 1,
+      "signalCount": 0,
+      "quoteAuditCount": 0,
+      "shadow6BarBreakoutCount": 0,
+      "shadow6BarWouldPassCount": 0,
+      "errorBreakdown": {},
+      "staleDepthAgeStats": null,
+      "fatalError": "locator.fill: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator('#maxSymbols')\n    - locator resolved to <input min=\"5\" max=\"100\" value=\"100\" type=\"number\" id=\"maxSymbols\"/>\n    - fill(\"100\"",
+      "file": "reports/scheduled-scans/run-49625656856.json"
+    },
+    {
       "runId": "49602747440",
       "runNumber": "1907",
       "scannedAt": "2026-12-15T17:29:27.188Z",

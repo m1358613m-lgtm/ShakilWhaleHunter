@@ -1,0 +1,44 @@
+{
+  "runStartedAt": "2026-12-15T19:19:25.825Z",
+  "scannedAt": "2026-12-15T19:19:25.825Z",
+  "nextScheduledAt": "2026-12-15T19:20:00.000Z",
+  "triggerType": "manual",
+  "triggerSource": "manual",
+  "eventName": "workflow_dispatch",
+  "runId": "49625656856",
+  "runNumber": "1908",
+  "runAttempt": "1",
+  "schedule": "*/5 * * * * (UTC)",
+  "requestedSymbols": 100,
+  "universeMode": "volume100",
+  "marketSelection": null,
+  "status": "error",
+  "successfulSymbols": 0,
+  "errorCount": 1,
+  "signalCount": 0,
+  "errorDetails": [
+    "Worker: OK | ticker response: 1 record(s) for BTC_USDT PING: OK | best RTT: 206ms | samples: 3 | clock offset: -5ms | uncertainty: ±103ms PING samples: [{\"rttMs\":586,\"offsetMs\":185},{\"rttMs\":463,\"offsetMs\":153},{\"rttMs\":206,\"offsetMs\":-5}] TICKER: OK | latency: 313ms BTC lastPrice: 45506.9 | last-trade age: 3473ms DEPTH: OK | bid1: 45513.3 | ask1: 45513.4 Book snapshot age estimate: 331ms ±103ms | interval [228, 434]ms | attempts: 2 | limit: 1000ms | FRESH Depth attempt details: [{\"attempt\":1,\"latencyMs\":384,\"ageMs\":899},{\"attempt\":2,\"latencyMs\":176,\"ageMs\":331}] Ticker bid1/ask1: 45518.9 / 45519 Ticker/depth delta: bid 1.23 bps | ask 1.23 bps Exact match flags: bid false | ask false Last trade vs book midpoint: -0.0142% Depth response received: 2026-12-15T19:19:29.580Z"
+  ],
+  "rows": [],
+  "error": "locator.fill: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator('#maxSymbols')\n    - locator resolved to <input min=\"5\" max=\"100\" value=\"100\" type=\"number\" id=\"maxSymbols\"/>\n    - fill(\"100\")\n  - attempting fill action\n    2 × waiting for element to be visible, enabled and editable\n      - element is not visible\n    - retrying fill action\n    - waiting 20ms\n    2 × waiting for element to be visible, enabled and editable\n      - element is not visible\n    - retrying fill action\n      - waiting 100ms\n    60 × waiting for element to be visible, enabled and editable\n       - element is not visible\n     - retrying fill action\n       - waiting 500ms\n\n    at /home/runner/work/ShakilWhaleHunter/ShakilWhaleHunter/scripts/remote-scan.cjs:95:39",
+  "connectionDiagnostic": {
+    "connection": "Worker سالم است | تازگی دفتر سفارش و هماهنگی قیمت‌ها تأیید شد",
+    "summary": "Worker: OK | ticker response: 1 record(s) for BTC_USDT PING: OK | best RTT: 206ms | samples: 3 | clock offset: -5ms | uncertainty: ±103ms PING samples: [{\"rttMs\":586,\"offsetMs\":185},{\"rttMs\":463,\"offsetMs\":153},{\"rttMs\":206,\"offsetMs\":-5}] TICKER: OK | latency: 313ms BTC lastPrice: 45506.9 | last-trade age: 3473ms DEPTH: OK | bid1: 45513.3 | ask1: 45513.4 Book snapshot age estimate: 331ms ±103ms | interval [228, 434]ms | attempts: 2 | limit: 1000ms | FRESH Depth attempt details: [{\"attempt\":1,\"latencyMs\":384,\"ageMs\":899},{\"attempt\":2,\"latencyMs\":176,\"ageMs\":331}] Ticker bid1/ask1: 45518.9 / 45519 Ticker/depth delta: bid 1.23 bps | ask 1.23 bps Exact match flags: bid false | ask false Last trade vs book midpoint: -0.0142% Depth response received: 2026-12-15T19:19:29.580Z",
+    "scanStatus": "وضعیت اسکن: آماده",
+    "scanProgress": "آماده اسکن",
+    "logTail": "[۱۹:۱۹:۲۹] آزمایش endpointها موفق بود؛ هیچ اسکن بازاری اجرا نشد.\n[۱۹:۱۹:۲۹] QUOTE DIAGNOSTIC BTC_USDT:\nWorker: OK | ticker response: 1 record(s) for BTC_USDT\nPING: OK | best RTT: 206ms | samples: 3 | clock offset: -5ms | uncertainty: ±103ms\nPING samples: [{\"rttMs\":586,\"offsetMs\":185},{\"rttMs\":463,\"offsetMs\":153},{\"rttMs\":206,\"offsetMs\":-5}]\nTICKER: OK | latency: 313ms\nBTC lastPrice: 45506.9 | last-trade age: 3473ms\nDEPTH: OK | bid1: 45513.3 | ask1: 45513.4\nBook snapshot age estimate: 331ms ±103ms | interval [228, 434]ms | attempts: 2 | limit: 1000ms | FRESH\nDepth attempt details: [{\"attempt\":1,\"latencyMs\":384,\"ageMs\":899},{\"attempt\":2,\"latencyMs\":176,\"ageMs\":331}]\nTicker bid1/ask1: 45518.9 / 45519\nTicker/depth delta: bid 1.23 bps | ask 1.23 bps\nExact match flags: bid false | ask false\nLast trade vs book midpoint: -0.0142%\nDepth response received: 2026-12-15T19:19:29.580Z\n[۱۹:۱۹:۲۶] TICKER: بدنه JSON کامل دریافت شد؛ کل زمان این تلاش 313ms.\n[۱۹:۱۹:۲۶] TICKER: پاسخ HTTP دریافت شد (status 200) پس از 313ms؛ اکنون بدنه پاسخ خوانده می‌شود.\n[۱۹:۱۹:۲۶] SHAKIL WHALE HUNTER BALANCED EDITION آماده است؛ اسکن فقط دستی است."
+  },
+  "browserDiagnostics": {
+    "pageErrors": [],
+    "consoleErrors": [],
+    "requestFailures": []
+  },
+  "nearCandidates": [],
+  "quoteAudit": [],
+  "quoteAuditCount": 0,
+  "shadowCandidates": [],
+  "shadow6BarBreakoutCount": 0,
+  "shadow6BarWouldPassCount": 0,
+  "scanStatus": "وضعیت اسکن: آماده",
+  "scanProgress": "آماده اسکن"
+}
