@@ -99,7 +99,9 @@ function nextScheduledSlot(date = new Date()) {
     await page.locator("#scanBtn").click();
     await page.waitForFunction(() => {
       const t = document.querySelector("#scanStatus")?.innerText || "";
-      return t.includes("پایان موفق") || t.includes("خطا:");
+      return t.includes("پایان موفق") ||
+        t.includes("پایان با خطا/داده ناقص") ||
+        t.includes("خطا:");
     }, undefined, { timeout: 12 * 60 * 1000 });
 
     const data = await page.evaluate(() => {
@@ -137,7 +139,9 @@ function nextScheduledSlot(date = new Date()) {
       const errorText = text("scanErrors");
       const errors = errorText && !errorText.includes("خطای داده ثبت نشد")
         ? errorText.split("\n").filter(Boolean).filter(message => !message.includes("هنوز اسکن انجام نشده است")) : [];
-      const scanCompleted = text("scanStatus").includes("پایان موفق");
+      const terminalStatus = text("scanStatus");
+      const scanCompleted = terminalStatus.includes("پایان موفق");
+      const scanFinished = scanCompleted || terminalStatus.includes("پایان با خطا/داده ناقص");
       const staleDepthAges = errors.map(message => {
         const match = String(message).match(/snapshot برابر (-?\d+(?:\.\d+)?)ms/);
         return match ? Number(match[1]) : null;
@@ -216,18 +220,18 @@ function nextScheduledSlot(date = new Date()) {
       const shadow6BarWouldPassCount = rawResults.filter(x => x?.confirm?.shadow6BarWouldPass).length;
       return {
         scanStatus: text("scanStatus"),
-        shadow6BarBreakoutCount: scanCompleted ? shadow6BarBreakoutCount : 0,
-        shadow6BarWouldPassCount: scanCompleted ? shadow6BarWouldPassCount : 0,
-        shadowCandidates: scanCompleted ? shadowCandidates : [],
-        quoteAuditCount: scanCompleted ? quoteAudit.length : 0,
-        quoteAudit: scanCompleted ? quoteAudit : [],
+        shadow6BarBreakoutCount: scanFinished ? shadow6BarBreakoutCount : 0,
+        shadow6BarWouldPassCount: scanFinished ? shadow6BarWouldPassCount : 0,
+        shadowCandidates: scanFinished ? shadowCandidates : [],
+        quoteAuditCount: scanFinished ? quoteAudit.length : 0,
+        quoteAudit: scanFinished ? quoteAudit : [],
         marketSelection: window.__WH_MOVER_META || null,
         scanProgress: text("scanProgress"),
         requestedSymbols: Number(text("statSymbols")) || 100,
-        successfulSymbols: scanCompleted ? rows.filter(r => r.length > 1 && !r.join(" ").includes("داده‌ای برای نمایش")).length : 0,
-        errorCount: scanCompleted ? (Number(text("statErrors")) || errors.length) : Math.max(1, errors.length),
-        signalCount: scanCompleted ? (Number(text("statSignals")) || 0) : 0,
-        errorDetails: errors.length ? errors.slice(0, 100) : (scanCompleted ? [] : [text("scanProgress") || text("scanStatus") || "اسکن کامل نشد"]),
+        successfulSymbols: scanFinished ? rows.filter(r => r.length > 1 && !r.join(" ").includes("داده‌ای برای نمایش")).length : 0,
+        errorCount: scanFinished ? (Number(text("statErrors")) || errors.length) : Math.max(1, errors.length),
+        signalCount: scanFinished ? (Number(text("statSignals")) || 0) : 0,
+        errorDetails: errors.length ? errors.slice(0, 100) : (scanFinished ? [] : [text("scanProgress") || text("scanStatus") || "اسکن کامل نشد"]),
         errorBreakdown,
         staleDepthAgeStats: staleDepthAges.length ? {
           count: staleDepthAges.length,
@@ -241,8 +245,8 @@ function nextScheduledSlot(date = new Date()) {
           medianMs: staleTradeAges[Math.floor(staleTradeAges.length / 2)],
           maxMs: staleTradeAges[staleTradeAges.length - 1]
         } : null,
-        nearCandidates: scanCompleted ? nearCandidates.slice(0, 100) : [],
-        rows: scanCompleted ? rows.slice(0, 100).map(r => r.slice(0, 13)) : []
+        nearCandidates: scanFinished ? nearCandidates.slice(0, 100) : [],
+        rows: scanFinished ? rows.slice(0, 100).map(r => r.slice(0, 13)) : []
       };
     });
 
