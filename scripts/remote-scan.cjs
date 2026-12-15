@@ -213,11 +213,11 @@ function nextScheduledSlot(date = new Date()) {
       const shadow6BarWouldPassCount = rawResults.filter(x => x?.confirm?.shadow6BarWouldPass).length;
       return {
         scanStatus: text("scanStatus"),
-        shadow6BarBreakoutCount,
-        shadow6BarWouldPassCount,
-        shadowCandidates,
-        quoteAuditCount: quoteAudit.length,
-        quoteAudit,
+        shadow6BarBreakoutCount: scanCompleted ? shadow6BarBreakoutCount : 0,
+        shadow6BarWouldPassCount: scanCompleted ? shadow6BarWouldPassCount : 0,
+        shadowCandidates: scanCompleted ? shadowCandidates : [],
+        quoteAuditCount: scanCompleted ? quoteAudit.length : 0,
+        quoteAudit: scanCompleted ? quoteAudit : [],
         marketSelection: window.__WH_MOVER_META || null,
         scanProgress: text("scanProgress"),
         requestedSymbols: Number(text("statSymbols")) || 100,
