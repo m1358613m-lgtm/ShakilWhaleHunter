@@ -1378,9 +1378,9 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   familyCount>=requiredFamilies&&
   allFamiliesActive;
 
- // Use the scan-wide ticker snapshot for context; verify live execution with a fresh order book.
- // Reuse the bulk ticker snapshot already fetched by getMarket().
- // The independently timestamped order book below remains the live execution reference.
+ // Validate the bulk ticker snapshot first. It is sufficient for technical screening.
+ // A live order book is requested only after independent families and trend strength
+ // establish a genuine candidate; this avoids 100 unnecessary depth requests per scan.
  const snapshotMeta=ticker?.__whTickerSnapshot;
  const quoteRequestStartedAt=Number(snapshotMeta?.requestStartedAt);
  const quoteReceivedAt=Number(snapshotMeta?.responseReceivedAt);
@@ -1402,91 +1402,108 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   throw new Error("زمان سرور یا زمان آخرین معامله "+symbol+" معتبر نیست؛ تحلیل متوقف شد.");
  }
  const estimatedExchangeNow=quoteReceivedAt+quoteClock.offsetMs;
- const maxQuoteAgeMs=1000;
- const depthSamples=[];
- let depthRaw=null,depth=null,depthRequestStartedAt=0,depthReceivedAt=0;
- let bids=[],asks=[],bookBid=NaN,bookAsk=NaN,bookTimestamp=NaN,bookAgeMs=NaN;
- for(let depthAttempt=0;depthAttempt<2;depthAttempt++){
-  depthRequestStartedAt=Date.now();
-  depthRaw=await api(API_BASE+"/depth/"+encodeURIComponent(symbol));
-  depthReceivedAt=Date.now();
-  depth=depthRaw?.data??depthRaw;
-  bids=Array.isArray(depth?.bids)?depth.bids:[];
-  asks=Array.isArray(depth?.asks)?depth.asks:[];
-  bookBid=Number(bids[0]?.[0]);
-  bookAsk=Number(asks[0]?.[0]);
-  bookTimestamp=toMs(depth?.timestamp);
-  if(!(bookBid>0&&bookAsk>=bookBid&&Number.isFinite(bookTimestamp))){
-   throw new Error("مظنه دفتر سفارش یا timestamp سرور "+symbol+" معتبر نیست؛ تحلیل متوقف شد.");
-  }
-  const estimatedExchangeNowAtDepth=depthReceivedAt+quoteClock.offsetMs;
-  bookAgeMs=estimatedExchangeNowAtDepth-bookTimestamp;
-  depthSamples.push({
-   attempt:depthAttempt+1,
-   requestStartedAt:new Date(depthRequestStartedAt).toISOString(),
-   responseReceivedAt:new Date(depthReceivedAt).toISOString(),
-   latencyMs:depthReceivedAt-depthRequestStartedAt,
-   snapshotTime:new Date(bookTimestamp).toISOString(),
-   conservativeAgeMs:Number(bookAgeMs.toFixed(1))
-  });
-  if(bookAgeMs>=-1000&&bookAgeMs<=maxQuoteAgeMs)break;
-  if(depthAttempt===0){
-   log("دفتر سفارش "+symbol+" در تلاش اول خارج از بازه یک‌ثانیه بود ("+Math.round(bookAgeMs)+"ms)؛ یک بار دریافت مجدد.");
-   await sleep(1050);
-  }
- }
- if(bookAgeMs < -1000 || bookAgeMs > maxQuoteAgeMs){
-  throw new Error("دفتر سفارش "+symbol+" پس از ۲ تلاش تازه نشد؛ سن snapshot برابر "+Math.round(bookAgeMs)+"ms (حد مجاز "+maxQuoteAgeMs+"ms).");
- }
- const estimatedExchangeNowAtDepth=depthReceivedAt+quoteClock.offsetMs;
- const lastTradeAgeAtDepthReceiptMs=estimatedExchangeNowAtDepth-exchangeTradeTimestamp;
- // MEXC ticker.timestamp is the last-trade time, not the ticker response time.
- // Quiet symbols can legitimately have an old last trade while their order book is fresh.
- // Use the independently timestamped fresh order book as the live reference/execution quote.
  const parsedPrice=Number(quoteTicker.lastPrice??quoteTicker.last??quoteTicker.price);
  if(!Number.isFinite(parsedPrice)||parsedPrice<=0){
   throw new Error("آخرین قیمت معامله "+symbol+" نامعتبر است؛ تحلیل متوقف شد.");
  }
- const bookMid=(bookBid+bookAsk)/2;
- if(!Number.isFinite(bookMid)||bookMid<=0){
-  throw new Error("قیمت میانی دفتر سفارش "+symbol+" معتبر نیست؛ تحلیل متوقف شد.");
- }
- const price=bookMid;
- const executionPrice=direction==="LONG"?bookAsk:direction==="SHORT"?bookBid:parsedPrice;
- if(!Number.isFinite(executionPrice)||executionPrice<=0){
-  throw new Error("قیمت قابل‌اجرای سمت "+direction+" برای "+symbol+" معتبر نیست؛ تحلیل متوقف شد.");
- }
- const quoteSnapshot={
-  symbol,price,lastPrice:parsedPrice,executionPrice,executionPriceSide:direction==="LONG"?"ASK":direction==="SHORT"?"BID":"LAST",bid1:bookBid,ask1:bookAsk,
-  tickerBid1:Number(quoteTicker.bid1??quoteTicker.bidPrice??quoteTicker.bid)||null,
-  tickerAsk1:Number(quoteTicker.ask1??quoteTicker.askPrice??quoteTicker.ask)||null,
-  tickerVsDepthBidDeltaBps:Number.isFinite(Number(quoteTicker.bid1??quoteTicker.bidPrice??quoteTicker.bid))?Number(((Number(quoteTicker.bid1??quoteTicker.bidPrice??quoteTicker.bid)-bookBid)/bookBid*10000).toFixed(2)):null,
-  tickerVsDepthAskDeltaBps:Number.isFinite(Number(quoteTicker.ask1??quoteTicker.askPrice??quoteTicker.ask))?Number(((Number(quoteTicker.ask1??quoteTicker.askPrice??quoteTicker.ask)-bookAsk)/bookAsk*10000).toFixed(2)):null,
-  tickerVsDepthBidMatch:Number(quoteTicker.bid1??quoteTicker.bidPrice??quoteTicker.bid)===bookBid,
-  tickerVsDepthAskMatch:Number(quoteTicker.ask1??quoteTicker.askPrice??quoteTicker.ask)===bookAsk,
-  exchangeTradeTimestamp,
-  exchangeTradeTime:new Date(exchangeTradeTimestamp).toISOString(),
+ const tickerBid=Number(quoteTicker.bid1??quoteTicker.bidPrice??quoteTicker.bid);
+ const tickerAsk=Number(quoteTicker.ask1??quoteTicker.askPrice??quoteTicker.ask);
+ let price=parsedPrice;
+ let executionPrice=direction==="LONG"?(tickerAsk>0?tickerAsk:parsedPrice):direction==="SHORT"?(tickerBid>0?tickerBid:parsedPrice):parsedPrice;
+ let quoteSnapshot={
+  symbol,price,lastPrice:parsedPrice,executionPrice,
+  executionPriceSide:direction==="LONG"?"ASK":direction==="SHORT"?"BID":"LAST",
+  bid1:Number.isFinite(tickerBid)&&tickerBid>0?tickerBid:null,
+  ask1:Number.isFinite(tickerAsk)&&tickerAsk>0?tickerAsk:null,
+  tickerBid1:Number.isFinite(tickerBid)&&tickerBid>0?tickerBid:null,
+  tickerAsk1:Number.isFinite(tickerAsk)&&tickerAsk>0?tickerAsk:null,
+  tickerVsDepthBidDeltaBps:null,tickerVsDepthAskDeltaBps:null,
+  tickerVsDepthBidMatch:null,tickerVsDepthAskMatch:null,
+  exchangeTradeTimestamp,exchangeTradeTime:new Date(exchangeTradeTimestamp).toISOString(),
   lastTradeAgeAtTickerReceiptMs:Number((estimatedExchangeNow-exchangeTradeTimestamp).toFixed(1)),
-  lastTradeAgeAtReceiptMs:Number(lastTradeAgeAtDepthReceiptMs.toFixed(1)),
-  lastTradeAgeLimitApplied:false,
-  lastTradeAgeLimitMs:null,
+  lastTradeAgeAtReceiptMs:null,lastTradeAgeLimitApplied:false,lastTradeAgeLimitMs:null,
   tickerSnapshotRequestStartedAt:new Date(quoteRequestStartedAt).toISOString(),
   tickerSnapshotResponseReceivedAt:new Date(quoteReceivedAt).toISOString(),
   tickerSnapshotAgeAtQuoteMs:Number(tickerSnapshotAgeMs.toFixed(1)),
   tickerSnapshotMaxAgeMs:maxTickerSnapshotAgeMs,
-  orderBookTimestamp:bookTimestamp,
-  orderBookTime:new Date(bookTimestamp).toISOString(),
-  depthRequestStartedAt:new Date(depthRequestStartedAt).toISOString(),
-  depthResponseReceivedAt:new Date(depthReceivedAt).toISOString(),
-  requestStartedAt:new Date(quoteRequestStartedAt).toISOString(),
+  orderBookTimestamp:null,orderBookTime:null,depthRequestStartedAt:null,
+  depthResponseReceivedAt:null,requestStartedAt:new Date(quoteRequestStartedAt).toISOString(),
   responseReceivedAt:new Date(quoteReceivedAt).toISOString(),
-  estimatedExchangeNowAtDepthReceipt:new Date(estimatedExchangeNowAtDepth).toISOString(),
-  ageAtReceiptMs:Number(bookAgeMs.toFixed(1)),
-  depthAttempts:depthSamples,
-  maxAllowedAgeMs:maxQuoteAgeMs,
-  source:"MEXC_BULK_TICKER_SNAPSHOT_PLUS_TIMESTAMPED_ORDER_BOOK"
+  estimatedExchangeNowAtDepthReceipt:null,ageAtReceiptMs:null,depthAttempts:[],
+  maxAllowedAgeMs:1000,
+  orderBookChecked:false,
+  orderBookSkippedReason:(!consensusReady?"اجماع سه خانواده برقرار نیست":!trendAligned?"روند هم‌جهت نیست":strength<requiredStrength?"قدرت روند کمتر از حداقل است":null),
+  source:"MEXC_BULK_TICKER_SCREENING_ONLY"
  };
 
+ // Expensive live depth validation is deferred until the independent-family and
+ // trend gates pass. A candidate still cannot become a signal without fresh depth.
+ if(consensusReady&&trendAligned&&strength>=requiredStrength){
+  const maxQuoteAgeMs=1000;
+  const depthSamples=[];
+  let depthRaw=null,depth=null,depthRequestStartedAt=0,depthReceivedAt=0;
+  let bids=[],asks=[],bookBid=NaN,bookAsk=NaN,bookTimestamp=NaN,bookAgeMs=NaN;
+  for(let depthAttempt=0;depthAttempt<2;depthAttempt++){
+   depthRequestStartedAt=Date.now();
+   depthRaw=await api(API_BASE+"/depth/"+encodeURIComponent(symbol));
+   depthReceivedAt=Date.now();
+   depth=depthRaw?.data??depthRaw;
+   bids=Array.isArray(depth?.bids)?depth.bids:[];
+   asks=Array.isArray(depth?.asks)?depth.asks:[];
+   bookBid=Number(bids[0]?.[0]);
+   bookAsk=Number(asks[0]?.[0]);
+   bookTimestamp=toMs(depth?.timestamp);
+   if(!(bookBid>0&&bookAsk>=bookBid&&Number.isFinite(bookTimestamp))){
+    throw new Error("مظنه دفتر سفارش یا timestamp سرور "+symbol+" معتبر نیست؛ تحلیل متوقف شد.");
+   }
+   const estimatedExchangeNowAtDepth=depthReceivedAt+quoteClock.offsetMs;
+   bookAgeMs=estimatedExchangeNowAtDepth-bookTimestamp;
+   depthSamples.push({
+    attempt:depthAttempt+1,
+    requestStartedAt:new Date(depthRequestStartedAt).toISOString(),
+    responseReceivedAt:new Date(depthReceivedAt).toISOString(),
+    latencyMs:depthReceivedAt-depthRequestStartedAt,
+    snapshotTime:new Date(bookTimestamp).toISOString(),
+    conservativeAgeMs:Number(bookAgeMs.toFixed(1))
+   });
+   if(bookAgeMs>=-1000&&bookAgeMs<=maxQuoteAgeMs)break;
+   if(depthAttempt===0){
+    log("دفتر سفارش "+symbol+" در تلاش اول خارج از بازه یک‌ثانیه بود ("+Math.round(bookAgeMs)+"ms)؛ یک بار دریافت مجدد.");
+    await sleep(1050);
+   }
+  }
+  if(bookAgeMs < -1000 || bookAgeMs > maxQuoteAgeMs){
+   throw new Error("دفتر سفارش "+symbol+" پس از ۲ تلاش تازه نشد؛ سن snapshot برابر "+Math.round(bookAgeMs)+"ms (حد مجاز "+maxQuoteAgeMs+"ms).");
+  }
+  const estimatedExchangeNowAtDepth=depthReceivedAt+quoteClock.offsetMs;
+  const lastTradeAgeAtDepthReceiptMs=estimatedExchangeNowAtDepth-exchangeTradeTimestamp;
+  const bookMid=(bookBid+bookAsk)/2;
+  if(!Number.isFinite(bookMid)||bookMid<=0){
+   throw new Error("قیمت میانی دفتر سفارش "+symbol+" معتبر نیست؛ تحلیل متوقف شد.");
+  }
+  price=bookMid;
+  executionPrice=direction==="LONG"?bookAsk:bookBid;
+  if(!Number.isFinite(executionPrice)||executionPrice<=0){
+   throw new Error("قیمت قابل‌اجرای سمت "+direction+" برای "+symbol+" معتبر نیست؛ تحلیل متوقف شد.");
+  }
+  quoteSnapshot={
+   ...quoteSnapshot,price,lastPrice:parsedPrice,executionPrice,
+   executionPriceSide:direction==="LONG"?"ASK":"BID",
+   bid1:bookBid,ask1:bookAsk,
+   tickerVsDepthBidDeltaBps:Number.isFinite(tickerBid)?Number(((tickerBid-bookBid)/bookBid*10000).toFixed(2)):null,
+   tickerVsDepthAskDeltaBps:Number.isFinite(tickerAsk)?Number(((tickerAsk-bookAsk)/bookAsk*10000).toFixed(2)):null,
+   tickerVsDepthBidMatch:Number.isFinite(tickerBid)?tickerBid===bookBid:null,
+   tickerVsDepthAskMatch:Number.isFinite(tickerAsk)?tickerAsk===bookAsk:null,
+   lastTradeAgeAtReceiptMs:Number(lastTradeAgeAtDepthReceiptMs.toFixed(1)),
+   orderBookTimestamp:bookTimestamp,orderBookTime:new Date(bookTimestamp).toISOString(),
+   depthRequestStartedAt:new Date(depthRequestStartedAt).toISOString(),
+   depthResponseReceivedAt:new Date(depthReceivedAt).toISOString(),
+   estimatedExchangeNowAtDepthReceipt:new Date(estimatedExchangeNowAtDepth).toISOString(),
+   ageAtReceiptMs:Number(bookAgeMs.toFixed(1)),depthAttempts:depthSamples,
+   orderBookChecked:true,orderBookSkippedReason:null,
+   source:"MEXC_BULK_TICKER_SNAPSHOT_PLUS_TIMESTAMPED_ORDER_BOOK"
+  };
+ }
  const lastClosed5=c5.at(-1);
  const lastClosedPrice=lastClosed5.close;
  const suggestedEntry=null;
