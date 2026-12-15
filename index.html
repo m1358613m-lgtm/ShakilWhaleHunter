@@ -297,8 +297,8 @@ async function api(url,timeout=REQUEST_TIMEOUT){
    });
    if(!response.ok){
     let detail="";
-    try{detail=String(await response.text()||"").replace(/\\s+/g," ").trim().slice(0,240)}catch(_){}
-    const quotaLimit=/error\\s*1027|1027/i.test(detail);
+    try{detail=String(await response.text()||"").replace(/\s+/g," ").trim().slice(0,240)}catch(_){}
+    const quotaLimit=/error\s*1027|1027/i.test(detail);
     if(quotaLimit){
      window.__WH_WORKER_QUOTA_BLOCKED=true;
      log("مدار محافظ فعال شد: خطای Cloudflare 1027 شناسایی شد؛ تمام درخواست‌های بعدی Worker در این صفحه متوقف می‌شوند.");
@@ -928,15 +928,6 @@ async function testConnection(){
  setConnection("در حال آزمایش Worker و بازار...",false);
  $("diagSummary").textContent="در حال بررسی Worker و دریافت ticker...";
  try{
-  const healthController=new AbortController();
-  const timer=setTimeout(()=>healthController.abort(),15000);
-  let h;
-  try{
-   const health=await fetch(WORKER_URL,{cache:"no-store",signal:healthController.signal});
-   if(!health.ok)throw new Error("Health HTTP "+health.status);
-   h=await health.json();
-  }finally{clearTimeout(timer)}
-  log("Worker health: "+JSON.stringify(h));
   const ticker=await api(API_BASE+"/ticker",REQUEST_TIMEOUT);
   const arr=parseArray(ticker);
   if(!arr.length)throw new Error("Worker فعال است اما ticker خالی است.");
