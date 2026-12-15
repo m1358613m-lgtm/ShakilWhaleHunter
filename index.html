@@ -2499,10 +2499,13 @@ async function loadRemoteScheduleStatus(){
   const stale=due&&overdueMs>8*60*1000;
   $("remoteNextScan").textContent=stale?"با تأخیر؛ منتظر گزارش اجرای بعدی":
    due?"موعد اجرا رسیده؛ منتظر شروع GitHub Actions":localDateTime(data.nextScheduledAt);
-  const ok=Number(data.successfulSymbols)||0;
+  const reportAgeMs=Date.now()-new Date(data.scannedAt||"").getTime();
+  const reportFresh=Number.isFinite(reportAgeMs)&&reportAgeMs>=0&&reportAgeMs<=15*60*1000;
+  const reportUsable=data.status==="success"&&reportFresh;
+  const ok=reportUsable?(Number(data.successfulSymbols)||0):0;
   const errors=Number(data.errorCount)||0;
-  const signals=Number(data.signalCount)||0;
-  $("remoteSummary").textContent=(data.status==="success"?"موفق":"دارای خطا")+" | "+ok+" تحلیل";
+  const signals=reportUsable?(Number(data.signalCount)||0):0;
+  $("remoteSummary").textContent=(reportUsable?"موفق":data.status==="success"?"گزارش کهنه":"دارای خطا")+" | "+ok+" تحلیل";
   const triggerText=triggerType==="schedule"?"زمان‌بندی‌شده":triggerType==="manual"?"دستی":
    triggerType==="push"?"پس از تغییر کد":"نامشخص";
   $("remoteErrorSummary").textContent=
@@ -2512,14 +2515,18 @@ async function loadRemoteScheduleStatus(){
    " | تحلیل موفق: "+ok+" | خطا: "+errors+" | سیگنال: "+signals+
    (due&&!stale?" | موعد نوبت رسیده؛ هنوز گزارش اجرای جدید منتشر نشده است.":
     stale?" | هشدار: بیش از ۸ دقیقه از موعد گذشته و گزارش اجرای جدید منتشر نشده است.":"")+
-   (data.errorDetails?.length?"\nخطاهای آخرین اجرا: "+data.errorDetails.slice(0,5).join(" ؛ "):"");
+   (data.errorDetails?.length?"\nخطاهای آخرین اجرا: "+data.errorDetails.slice(0,5).join(" ؛ "):"")+
+   (!reportFresh?"\nگزارش بیش از ۱۵ دقیقه عمر دارد؛ برای جلوگیری از نمایش فرصت‌های منسوخ، نتایج آن پنهان شدند.":"")+
+   (data.status!=="success"?"\nآخرین اجرا ناموفق بوده؛ داده‌های آن به‌عنوان تحلیل موفق یا فرصت جاری نمایش داده نمی‌شوند.":"");
   if(!hasLocalScan){
    $("statSymbols").textContent=ok;
    $("statSignals").textContent=signals;
    $("statErrors").textContent=errors;
    $("statFamilies").textContent="3";
-   if(Array.isArray(data.rows))renderRemoteResults(data.rows);
-   if(Array.isArray(data.nearCandidates))renderNearSignals(data.nearCandidates,"آخرین گزارش مستقل GitHub");
+   if(reportUsable&&Array.isArray(data.rows))renderRemoteResults(data.rows);
+   else renderRemoteResults([]);
+   if(reportUsable&&Array.isArray(data.nearCandidates))renderNearSignals(data.nearCandidates,"آخرین گزارش مستقل GitHub");
+   else renderNearSignals([],"گزارش نامعتبر یا قدیمی");
   }
   updateRemoteCountdown();
  }catch(e){
