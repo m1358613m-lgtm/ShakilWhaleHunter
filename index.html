@@ -2755,11 +2755,11 @@ function buildNearSignalCandidates(source=results){
   const triggerScore=triggerReady?25:0;
   const limitGapPct=confirm.limitGapPct!=null&&Number.isFinite(Number(confirm.limitGapPct))?Number(confirm.limitGapPct):null;
   const limitDistanceATR=confirm.limitDistanceATR!=null&&Number.isFinite(Number(confirm.limitDistanceATR))?Number(confirm.limitDistanceATR):null;
-  const lateLimit=Number.isFinite(limitGapPct)&&limitGapPct>LATE_ENTRY_LIMIT;
+  const lateLimit=confirm.trigger===true&&Number.isFinite(limitGapPct)&&limitGapPct>LATE_ENTRY_LIMIT;
   const passedLimit=confirm.trigger===true&&confirm.limitSideValid===false;
   const missedLimit=passedLimit||lateLimit;
-  const limitTooFar=confirm.limitSideValid===true&&confirm.limitReachable===false&&!lateLimit;
-  const limitReady=confirm.limitSideValid===true&&confirm.limitReachable===true&&Number.isFinite(limitGapPct)&&limitGapPct<=LATE_ENTRY_LIMIT;
+  const limitTooFar=confirm.trigger===true&&confirm.limitSideValid===true&&confirm.limitReachable===false&&!lateLimit;
+  const limitReady=triggerReady&&confirm.limitSideValid===true&&confirm.limitReachable===true&&Number.isFinite(limitGapPct)&&limitGapPct<=LATE_ENTRY_LIMIT;
   const limitScore=limitReady?15:0;
   const proximityScore=Math.min(100,familyScore+trendScore+strengthScore+triggerScore+limitScore);
   const limitReason=String((confirm.diagnosticReasons||[]).find(x=>/Limit|عبور/.test(x))||confirm.reason||r.reason||"");
@@ -2793,8 +2793,8 @@ function buildNearSignalCandidates(source=results){
    proximityScore,
    priority:proximityScore,
    missedLimit,
-   limitGapPct,
-   limitDistanceATR,
+   limitGapPct:confirm.trigger===true?limitGapPct:null,
+   limitDistanceATR:confirm.trigger===true?limitDistanceATR:null,
    distanceToBreakoutATR,
    distanceToEMA20ATR,
    distanceToSetupATR:distanceToBreakoutATR,
