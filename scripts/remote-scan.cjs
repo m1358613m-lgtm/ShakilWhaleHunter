@@ -92,6 +92,13 @@ function nextScheduledSlot(date = new Date()) {
       throw new Error("Pre-scan connection check failed: " + connectionText.slice(0, 1200));
     }
 
+    // The connection test runs on the diagnostics page. Return to the dashboard
+    // before interacting with scan controls, which are hidden on other pages.
+    await page.locator('button[data-page="dashboard"]').click();
+    await page.locator("#maxSymbols").waitFor({ state: "visible", timeout: 30000 });
+    await page.locator("#minFamilies").waitFor({ state: "visible", timeout: 30000 });
+    await page.locator("#scanInterval").waitFor({ state: "visible", timeout: 30000 });
+
     await page.locator("#maxSymbols").fill(String(SCAN_SYMBOLS));
     await page.locator("#minFamilies").selectOption("2");
     await page.locator("#scanInterval").fill("900");
