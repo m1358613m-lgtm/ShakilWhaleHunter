@@ -3528,31 +3528,37 @@ async function testConnection(){
  let endpointStartedAt=Date.now();
  let pingLatencyMs=null,tickerLatencyMs=null;
  try{
-  endpointStartedAt=Date.now();
-  const quoteClock=await measureExchangeClock(3);
-  window.__WH_QUOTE_CLOCK=quoteClock;
-  const offsetMs=quoteClock.offsetMs;
-  const uncertaintyMs=quoteClock.uncertaintyMs;
-  pingLatencyMs=quoteClock.rttMs;
-
+  const symbol="BTC_USDT";
   activeEndpoint="TICKER";
   endpointStartedAt=Date.now();
-  const tickerRaw=await api(API_BASE+"/ticker",20000);
+  // Request only BTC_USDT; downloading the entire ~1,190-contract ticker
+  // list can take tens of seconds and makes the quote comparison meaningless.
+  const tickerRaw=await api(API_BASE+"/ticker?symbol="+encodeURIComponent(symbol),20000);
   const tickerReceivedAt=Date.now();
   tickerLatencyMs=tickerReceivedAt-endpointStartedAt;
   const tickers=parseArray(tickerRaw);
-  if(!tickers.length)throw new Error("TICKER: پاسخ دریافت شد اما آرایه نمادها خالی است.");
-
-  const symbol="BTC_USDT";
-  const quote=tickers.find(x=>(x.symbol||x.contractCode)===symbol);
+  const quote=(tickerRaw?.data&&typeof tickerRaw.data==="object"&&!Array.isArray(tickerRaw.data)
+    ?tickerRaw.data
+    :tickerRaw&&typeof tickerRaw==="object"&&!Array.isArray(tickerRaw)?tickerRaw:null)
+    ||tickers.find(x=>(x.symbol||x.contractCode)===symbol);
   if(!quote||(quote.symbol||quote.contractCode)!==symbol){
-   throw new Error("TICKER SYMBOL: تیکر مستقل "+symbol+" با ساختار مورد انتظار دریافت نشد.");
+   throw new Error("TICKER SYMBOL: پاسخ اختصاصی "+symbol+" معتبر نیست: "+JSON.stringify(tickerRaw).slice(0,300));
   }
   const lastPrice=Number(quote.lastPrice??quote.last??quote.price);
   const tradeTime=toMs(quote.timestamp);
   if(!(lastPrice>0)||!Number.isFinite(tradeTime)){
    throw new Error("TICKER FIELDS: lastPrice یا timestamp معتبر نیست: "+JSON.stringify(quote).slice(0,240));
   }
+
+  // Calibrate exchange time immediately before the depth snapshot, not before
+  // a potentially slow full-market ticker download.
+  activeEndpoint="PING";
+  endpointStartedAt=Date.now();
+  const quoteClock=await measureExchangeClock(3);
+  window.__WH_QUOTE_CLOCK=quoteClock;
+  const offsetMs=quoteClock.offsetMs;
+  const uncertaintyMs=quoteClock.uncertaintyMs;
+  pingLatencyMs=quoteClock.rttMs;
 
   const depthSamples=[];
   let depthRaw=null,depth=null,depthStartedAt=0,depthReceivedAt=0;
@@ -3592,8 +3598,14 @@ async function testConnection(){
   const askDeltaBps=Number.isFinite(tickerAsk1)?(tickerAsk1-ask1)/ask1*10000:null;
   const bookMid=(bid1+ask1)/2;
   const lastVsBookMidPct=(lastPrice-bookMid)/bookMid*100;
+  const quoteDeltaBps=Math.max(
+   Number.isFinite(bidDeltaBps)?Math.abs(bidDeltaBps):Infinity,
+   Number.isFinite(askDeltaBps)?Math.abs(askDeltaBps):Infinity
+  );
+  const quoteConsistent=Number.isFinite(quoteDeltaBps)&&quoteDeltaBps<=10;
+  const tradeFresh=tradeAgeMs>=-1000&&tradeAgeMs<=5000;
   const report=
-   "Worker: OK | ticker symbols: "+tickers.length+
+   "Worker: OK | ticker response: "+(tickers.length||1)+" record(s) for "+symbol+
    "\nPING: OK | best RTT: "+Math.round(pingLatencyMs)+"ms | samples: "+quoteClock.sampleCount+
     " | clock offset: "+Math.round(offsetMs)+"ms | uncertainty: ±"+Math.round(uncertaintyMs)+"ms"+
    "\nPING samples: "+JSON.stringify(quoteClock.samples.map(x=>({rttMs:x.rttMs,offsetMs:Math.round(x.offsetMs)})))+
@@ -3612,18 +3624,23 @@ async function testConnection(){
   $("diagSummary").textContent=report;
   log("QUOTE DIAGNOSTIC BTC_USDT:\n"+report);
 
-  if(bookFresh){
-   setConnection("Worker سالم است | دفتر سفارش با لحاظ عدم‌قطعیت تازه تأیید شد ("+
-    Math.round(bookAgeUpperMs)+"ms حداکثر)",true);
+  if(bookFresh&&quoteConsistent&&tradeFresh){
+   setConnection("Worker سالم است | تازگی دفتر سفارش و هماهنگی قیمت‌ها تأیید شد",true);
    log("آزمایش endpointها موفق بود؛ هیچ اسکن بازاری اجرا نشد.");
   }else if(bookStale){
    setConnection("Worker سالم است اما دفتر سفارش قطعاً کهنه است ("+
     Math.round(bookAgeLowerMs)+"ms حداقل)",false);
    log("هشدار: حتی با لحاظ عدم‌قطعیت، سن دفتر سفارش از حد مجاز بیشتر است.");
-  }else{
-   setConnection("Worker سالم است اما تازگی دفتر سفارش به‌علت عدم‌قطعیت ساعت قابل تأیید نیست (±"+
+  }else if(!bookFresh){
+   setConnection("Worker پاسخ می‌دهد اما تازگی دفتر سفارش قابل تأیید نیست (±"+
     Math.round(uncertaintyMs)+"ms)",false);
    log("هشدار: بازه عدم‌قطعیت ساعت اجازه تأیید تازگی ۱۰۰۰ms را نمی‌دهد.");
+  }else if(!quoteConsistent){
+   setConnection("Worker و دفتر سفارش پاسخ می‌دهند اما اختلاف قیمت تیکر/دفتر سفارش بیش از ۱۰ bps است",false);
+   log("هشدار: تازگی دفتر سفارش به‌تنهایی کافی نیست؛ قیمت‌های تیکر و دفتر سفارش هم‌خوان نیستند.");
+  }else{
+   setConnection("Worker پاسخ می‌دهد اما آخرین معامله تازه نیست ("+Math.round(tradeAgeMs)+"ms)",false);
+   log("هشدار: زمان آخرین معامله خارج از بازه قابل قبول است.");
   }
  }catch(e){
   const elapsedMs=Math.max(0,Date.now()-endpointStartedAt);
