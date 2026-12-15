@@ -1,0 +1,30 @@
+name: Validate MEXC Spot metadata (no market scan)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mexc-spot-metadata-validation
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Checkout validation branch
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Validate MEXC Spot exchangeInfo through Worker
+        run: node scripts/validate-mexc-spot-metadata.cjs
+        env:
+          WORKER_URL: https://shakil.m1358613m.workers.dev
