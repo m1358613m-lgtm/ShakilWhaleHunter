@@ -60,7 +60,7 @@ footer{text-align:center;color:var(--muted);padding:18px;font-size:10px;line-hei
 <header>
 <h1>SHAKIL WHALE HUNTER</h1>
 <div class="sub">MEXC FUTURES · BALANCED MULTI ENGINE · SIGNAL ONLY</div>
-<div class="status" id="connection">در حال بررسی اتصال Worker...</div>
+<div class="status" id="connection">اتصال Worker هنوز آزمایش نشده است؛ برای بررسی، دکمه تست اتصال را بزن.</div>
 <div class="status" id="scanStatus">وضعیت اسکن: آماده</div>
 </header>
 
@@ -281,6 +281,9 @@ function toMs(t){
 
 /* NETWORK: timeout + one retry */
 async function api(url,timeout=REQUEST_TIMEOUT){
+ if(window.__WH_WORKER_QUOTA_BLOCKED){
+  throw new Error("درخواست متوقف شد: Cloudflare قبلاً خطای 1027 داده است؛ تا بازنشانی سهمیه درخواست تازه‌ای ارسال نمی‌شود.");
+ }
  let lastError=null;
  for(let attempt=0;attempt<=RETRIES;attempt++){
   const controller=new AbortController();
@@ -293,8 +296,15 @@ async function api(url,timeout=REQUEST_TIMEOUT){
     headers:{"Accept":"application/json"}
    });
    if(!response.ok){
-    const err=new Error("HTTP "+response.status);
-    err.retryable=response.status===429||response.status>=500;
+    let detail="";
+    try{detail=String(await response.text()||"").replace(/\s+/g," ").trim().slice(0,240)}catch(_){}
+    const quotaLimit=/error\s*1027|1027/i.test(detail);
+    if(quotaLimit){
+     window.__WH_WORKER_QUOTA_BLOCKED=true;
+     log("مدار محافظ فعال شد: خطای Cloudflare 1027 شناسایی شد؛ تمام درخواست‌های بعدی Worker در این صفحه متوقف می‌شوند.");
+    }
+    const err=new Error("HTTP "+response.status+(detail?" | "+detail:""));
+    err.retryable=!quotaLimit&&(response.status===429||response.status>=500);
     throw err;
    }
    const json=await response.json();
@@ -756,7 +766,7 @@ async function scanMarket(){
  }finally{
   scanning=false;
   $("scanBtn").disabled=false;
-  if(autoRunning)scheduleNextAuto();
+  // Automatic scanning is disabled; scans are user-triggered only.
  }
 }
 function renderResults(){
@@ -902,6 +912,13 @@ $("calcRisk").onclick=()=>{
 
 /* CONNECTION TEST: separate from scan */
 async function testConnection(){
+ if(window.__WH_WORKER_QUOTA_BLOCKED){
+  const msg="محافظ سهمیه فعال است؛ تا بازنشانی سهمیه Cloudflare هیچ درخواست تازه‌ای ارسال نمی‌شود.";
+  setConnection(msg,false);
+  $("diagSummary").textContent=msg;
+  log(msg);
+  return;
+ }
  if(connectionTesting||scanning){
   log("آزمایش اتصال اجرا نشد؛ درخواست دیگری در حال اجراست.");
   return;
@@ -911,15 +928,6 @@ async function testConnection(){
  setConnection("در حال آزمایش Worker و بازار...",false);
  $("diagSummary").textContent="در حال بررسی Worker و دریافت ticker...";
  try{
-  const healthController=new AbortController();
-  const timer=setTimeout(()=>healthController.abort(),15000);
-  let h;
-  try{
-   const health=await fetch(WORKER_URL,{cache:"no-store",signal:healthController.signal});
-   if(!health.ok)throw new Error("Health HTTP "+health.status);
-   h=await health.json();
-  }finally{clearTimeout(timer)}
-  log("Worker health: "+JSON.stringify(h));
   const ticker=await api(API_BASE+"/ticker",REQUEST_TIMEOUT);
   const arr=parseArray(ticker);
   if(!arr.length)throw new Error("Worker فعال است اما ticker خالی است.");
@@ -949,12 +957,11 @@ function scheduleNextAuto(){
  },seconds*1000);
 }
 function startAuto(){
- if(autoRunning)return;
- autoRunning=true;
- $("autoBtn").textContent="اسکن خودکار فعال است";
- log("اسکن خودکار فعال شد.");
- if(!scanning&&!connectionTesting)scanMarket();
- else scheduleNextAuto();
+ autoRunning=false;
+ clearTimeout(autoTimer);
+ autoTimer=null;
+ $("autoBtn").textContent="اسکن خودکار غیرفعال است";
+ log("اجرای خودکار غیرفعال است؛ برای اسکن فقط از دکمه اسکن دستی استفاده کن.");
 }
 function stopAuto(){
  autoRunning=false;
@@ -980,8 +987,10 @@ window.addEventListener("resize",()=>{
 });
 
 /* STARTUP */
-log("SHAKIL WHALE HUNTER BALANCED EDITION آماده است.");
-testConnection();
+$("autoBtn").disabled=true;
+$("autoBtn").textContent="اسکن خودکار غیرفعال است";
+log("SHAKIL WHALE HUNTER BALANCED EDITION آماده است؛ اسکن فقط دستی است.");
+// No Worker/network checks on page load: preserve Cloudflare quota.
 </script>
 </body>
 </html>
