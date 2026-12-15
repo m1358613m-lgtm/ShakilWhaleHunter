@@ -1882,21 +1882,142 @@ async function getMarket(){
   return selected;
  }
 
- filtered.sort((a,b)=>
+ const volume100Universe=tickers.filter(x=>{
+  const symbol=x.symbol||x.contractCode;
+  return symbol&&symbol.endsWith("_USDT");
+ });
+
+ // volume100: require verified Spot USDT presence, Futures USDT settlement,
+ // and explicitly exclude known tokenized equities/ETFs. This denylist is
+ // maintained from MEXC's official Stocks/xStocks listings; it is not a
+ // universal asset-class oracle, so unknown assets still require review.
+ if(!details.length){
+  throw new Error("برای تشخیص نوع دارایی، دریافت اطلاعات قراردادهای MEXC ناموفق بود؛ انتخاب volume100 متوقف شد.");
+ }
+
+ const spotInfo=await api("https://api.mexc.com/api/v3/exchangeInfo",60000);
+ const spotMarkets=Array.isArray(spotInfo?.symbols)?spotInfo.symbols:[];
+ const spotCryptoBases=new Set(spotMarkets.filter(s=>{
+  const active=String(s.status)==="1";
+  const quote=String(s.quoteAsset||"").toUpperCase()==="USDT";
+  const spotPermission=
+   (Array.isArray(s.permissions)&&s.permissions.includes("SPOT"))||
+   s.isSpotTradingAllowed===true;
+  return active&&quote&&spotPermission;
+ }).map(s=>String(s.baseAsset||"").toUpperCase()).filter(Boolean));
+
+ if(!spotCryptoBases.size){
+  throw new Error("فهرست بازار نقدی USDT در MEXC خالی یا نامعتبر است؛ انتخاب volume100 متوقف شد.");
+ }
+
+ // Official MEXC Stock Conversion Table (Dec 4, 2026) plus MEXC xStocks
+ // support/category examples. Keep exact symbols only: suffix heuristics can
+ // wrongly reject legitimate crypto assets. Update this set when MEXC lists
+ // or delists tokenized securities.
+ const TOKENIZED_SECURITY_BASES=new Set([
+  // Ondo / tokenized stocks and ETFs (MEXC Stock Conversion Table)
+  "NVDAON","SPCXON","MSTRON","MUON","CRCLON","SKHYON","QQQON",
+  "GOOGLON","GOOGOLN","SNDKON","IRENON","TSLAON","MRVLON","CRWVON",
+  "INTCON","AAOION","SPYON","AVGOON","NFLXON","ANTON","NBISON",
+  "ASTSON","DRAMON","CBRSON","TQQQON","RDDTON","ORCLON","SOXLON",
+  "TTWOON","PDDON","SOXXON","TSMON","RKLBON","HIMSON","COINON",
+  "BMNRON","MSFTON","NKEON","METAON","MARAON","QCOMON","GLDON",
+  "MPON","AMZNON","AMDON","NVOON","HOODON","OKLOON","NOWON",
+  "WDCON","VSTON","LLYON","AAPLON",
+  // MEXC xStocks and other tokenized-stock examples
+  "TSLAX","MCDX","AMZNX","CRCLX","COINX","NVDAX","AAPLX","HOODX",
+  "GOOGLX","METAX","DFDVX","MSTRX","SPYX","WTSLAX","NFLXX",
+  "SLVX","VTIX","GMEX","WCRCLX","SPCXX","INTCX","SNDKX",
+  "MSFTX"
+ ]);
+
+ const exclusionCounts={
+  missingContractDetail:0,
+  nonUsdtQuote:0,
+  nonUsdtSettlement:0,
+  stockOrIndexName:0,
+  knownTokenizedSecurity:0,
+  noActiveSpotUsdtMatch:0
+ };
+ const exclusionSamples={
+  missingContractDetail:[],
+  nonUsdtQuote:[],
+  nonUsdtSettlement:[],
+  stockOrIndexName:[],
+  knownTokenizedSecurity:[],
+  noActiveSpotUsdtMatch:[]
+ };
+ const cryptoVolume100=[];
+ const recordExclusion=(reason,symbol)=>{
+  exclusionCounts[reason]++;
+  if(exclusionSamples[reason].length<12)exclusionSamples[reason].push(symbol);
+ };
+
+ for(const x of volume100Universe){
+  const symbol=x.symbol||x.contractCode||"UNKNOWN";
+  const d=detailBySymbol.get(symbol);
+  if(!d){recordExclusion("missingContractDetail",symbol);continue;}
+  const base=String(d.baseCoin||"").toUpperCase();
+  if(String(d.quoteCoin||"").toUpperCase()!=="USDT"){
+   recordExclusion("nonUsdtQuote",symbol);continue;
+  }
+  if(String(d.settleCoin||"").toUpperCase()!=="USDT"){
+   recordExclusion("nonUsdtSettlement",symbol);continue;
+  }
+  if(/STOCK|INDEX/i.test(base)){
+   recordExclusion("stockOrIndexName",symbol);continue;
+  }
+  if(TOKENIZED_SECURITY_BASES.has(base)){
+   recordExclusion("knownTokenizedSecurity",symbol);continue;
+  }
+  if(!spotCryptoBases.has(base)){
+   recordExclusion("noActiveSpotUsdtMatch",symbol);continue;
+  }
+  cryptoVolume100.push(x);
+ }
+
+ if(!cryptoVolume100.length){
+  window.__WH_MOVER_META={
+   mode:"volume100",
+   marketUsdtCount:volume100Universe.length,
+   cryptoUsdtContractCount:0,
+   excludedNonCryptoContractCount:volume100Universe.length,
+   spotQualifiedBaseAssetCount:spotCryptoBases.size,
+   tokenizedSecurityDenylistCount:TOKENIZED_SECURITY_BASES.size,
+   exclusionCounts,
+   exclusionSamples,
+   selectedCount:0,
+   selectedSymbols:[]
+  };
+  throw new Error("پس از فیلتر محافظه‌کارانه هیچ قرارداد USDT واجد شرایط باقی نماند؛ برای جلوگیری از انتخاب دارایی نامطمئن، volume100 متوقف شد.");
+ }
+
+ cryptoVolume100.sort((a,b)=>
   Number(b.amount24??b.volume24??b.volume??0)-
   Number(a.amount24??a.volume24??a.volume??0)
  );
 
+ const selectedCount=Math.max(5,Math.min(100,Number($("maxSymbols").value)||100));
+ const selected=cryptoVolume100.slice(0,selectedCount);
+
  window.__WH_MOVER_META={
   mode:"volume100",
-  marketUsdtCount:filtered.length,
-  selectedCount:Math.min(filtered.length,Math.max(5,Math.min(100,Number($("maxSymbols").value)||100)))
+  marketUsdtCount:volume100Universe.length,
+  cryptoUsdtContractCount:cryptoVolume100.length,
+  excludedNonCryptoContractCount:volume100Universe.length-cryptoVolume100.length,
+  spotQualifiedBaseAssetCount:spotCryptoBases.size,
+  tokenizedSecurityDenylistCount:TOKENIZED_SECURITY_BASES.size,
+  exclusionCounts,
+  exclusionSamples,
+  selectedCount:selected.length,
+  selectedSymbols:selected.map(x=>x.symbol||x.contractCode)
  };
 
- return filtered.slice(
-  0,
-  Math.max(5,Math.min(100,Number($("maxSymbols").value)||100))
- );
+ const excludedTotal=Object.values(exclusionCounts).reduce((sum,n)=>sum+n,0);
+ log("فیلتر محافظه‌کارانه volume100: "+cryptoVolume100.length+
+  " قرارداد واجد شرایط؛ "+excludedTotal+" مورد حذف‌شده. تفکیک دلایل در گزارش تشخیصی ثبت شد. فهرست سهام توکنیزه‌شده دستی نگهداری می‌شود و تضمین طبقه‌بندی کامل نیست.");
+
+ return selected;
 }
 /* TRACKER */
 function loadEngineRecords(){
