@@ -671,6 +671,24 @@ async function api(url,timeout=REQUEST_TIMEOUT){
  throw lastError||new Error("خطای ناشناخته شبکه");
 }
 
+// Calibrate exchange time with sequential PING samples and use the lowest-RTT
+// sample. Freshness is accepted only when the full uncertainty interval fits.
+async function measureExchangeClock(sampleCount=3){
+ const samples=[];
+ for(let i=0;i<sampleCount;i++){
+  const startedAt=Date.now();
+  const raw=await api(API_BASE+"/ping",20000);
+  const receivedAt=Date.now();
+  const serverTime=toMs(raw?.data);
+  if(!Number.isFinite(serverTime)||serverTime<=0)throw new Error("PING: زمان سرور MEXC معتبر نیست.");
+  const rttMs=receivedAt-startedAt;
+  samples.push({sample:i+1,startedAt,receivedAt,serverTime,rttMs,
+   offsetMs:serverTime-((startedAt+receivedAt)/2),uncertaintyMs:rttMs/2});
+ }
+ const best=samples.reduce((a,b)=>b.rttMs<a.rttMs?b:a,samples[0]);
+ return {...best,samples,sampleCount:samples.length,checkedAt:new Date(best.receivedAt).toISOString()};
+}
+
 /* CANDLE DATA */
 function normalizeKlines(raw){
  let arr=parseArray(raw);
@@ -1441,6 +1459,7 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
  // trend gates pass. A candidate still cannot become a signal without fresh depth.
  if(consensusReady&&trendAligned&&strength>=requiredStrength){
   const maxQuoteAgeMs=1000;
+  const bookAgeUncertaintyMs=Number(quoteClock.uncertaintyMs)||0;
   const depthSamples=[];
   let depthRaw=null,depth=null,depthRequestStartedAt=0,depthReceivedAt=0;
   let bids=[],asks=[],bookBid=NaN,bookAsk=NaN,bookTimestamp=NaN,bookAgeMs=NaN;
@@ -1467,14 +1486,20 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
     snapshotTime:new Date(bookTimestamp).toISOString(),
     conservativeAgeMs:Number(bookAgeMs.toFixed(1))
    });
-   if(bookAgeMs>=-1000&&bookAgeMs<=maxQuoteAgeMs)break;
+   if(bookAgeMs-bookAgeUncertaintyMs>=-1000&&
+      bookAgeMs+bookAgeUncertaintyMs<=maxQuoteAgeMs)break;
    if(depthAttempt===0){
     log("دفتر سفارش "+symbol+" در تلاش اول خارج از بازه یک‌ثانیه بود ("+Math.round(bookAgeMs)+"ms)؛ یک بار دریافت مجدد.");
     await sleep(1050);
    }
   }
-  if(bookAgeMs < -1000 || bookAgeMs > maxQuoteAgeMs){
-   throw new Error("دفتر سفارش "+symbol+" پس از ۲ تلاش تازه نشد؛ سن snapshot برابر "+Math.round(bookAgeMs)+"ms (حد مجاز "+maxQuoteAgeMs+"ms).");
+  const bookAgeLowerMs=bookAgeMs-bookAgeUncertaintyMs;
+  const bookAgeUpperMs=bookAgeMs+bookAgeUncertaintyMs;
+  if(bookAgeLowerMs < -1000 || bookAgeUpperMs > maxQuoteAgeMs){
+   throw new Error("تازگی دفتر سفارش "+symbol+" قابل تأیید نیست؛ سن برآوردی "+
+    Math.round(bookAgeMs)+"ms با عدم‌قطعیت ±"+Math.round(bookAgeUncertaintyMs)+
+    "ms؛ بازه ممکن ["+Math.round(bookAgeLowerMs)+", "+Math.round(bookAgeUpperMs)+
+    "]ms و حد مجاز [-1000, "+maxQuoteAgeMs+"]ms.");
   }
   const estimatedExchangeNowAtDepth=depthReceivedAt+quoteClock.offsetMs;
   const lastTradeAgeAtDepthReceiptMs=estimatedExchangeNowAtDepth-exchangeTradeTimestamp;
@@ -1720,21 +1745,10 @@ async function fetchBulkTickerSnapshot(){
 }
 
 async function getMarket(){
- const pingStartedAt=Date.now();
- const pingRaw=await api(API_BASE+"/ping");
- const pingReceivedAt=Date.now();
- const exchangeServerTime=Number(pingRaw?.data);
- if(!Number.isFinite(exchangeServerTime)||exchangeServerTime<=0){
-  throw new Error("زمان سرور MEXC از ping معتبر دریافت نشد؛ اسکن متوقف شد.");
- }
- const localMidpoint=(pingStartedAt+pingReceivedAt)/2;
- window.__WH_QUOTE_CLOCK={
-  exchangeServerTime,
-  pingStartedAt,
-  pingReceivedAt,
-  offsetMs:exchangeServerTime-localMidpoint,
-  checkedAt:new Date(pingReceivedAt).toISOString()
- };
+ const quoteClock=await measureExchangeClock(3);
+ window.__WH_QUOTE_CLOCK=quoteClock;
+ log("کالیبراسیون ساعت MEXC: "+quoteClock.sampleCount+" نمونه؛ بهترین RTT "+
+  Math.round(quoteClock.rttMs)+"ms؛ عدم‌قطعیت ±"+Math.round(quoteClock.uncertaintyMs)+"ms.");
  const initialTickerSnapshot=await fetchBulkTickerSnapshot();
  window.__WH_INITIAL_TICKER_SNAPSHOT=initialTickerSnapshot;
  window.__WH_TICKER_SNAPSHOT_RECEIVED_AT=initialTickerSnapshot.meta.responseReceivedAt;
@@ -3471,25 +3485,18 @@ async function testConnection(){
  let endpointStartedAt=Date.now();
  let pingLatencyMs=null,tickerLatencyMs=null;
  try{
-  const pingStartedAt=Date.now();
-  endpointStartedAt=pingStartedAt;
-  const pingRaw=await api(API_BASE+"/ping",20000);
-  const pingReceivedAt=Date.now();
-  pingLatencyMs=pingReceivedAt-pingStartedAt;
-  const serverTime=Number(pingRaw?.data);
-  if(!Number.isFinite(serverTime)||serverTime<=0){
-   throw new Error("PING: پاسخ Worker/MEXC فاقد data عددی معتبر است: "+JSON.stringify(pingRaw).slice(0,240));
-  }
-  const offsetMs=serverTime-((pingStartedAt+pingReceivedAt)/2);
-  window.__WH_QUOTE_CLOCK={
-   exchangeServerTime:serverTime,pingStartedAt,pingReceivedAt,offsetMs,
-   checkedAt:new Date(pingReceivedAt).toISOString()
-  };
+  endpointStartedAt=Date.now();
+  const quoteClock=await measureExchangeClock(3);
+  window.__WH_QUOTE_CLOCK=quoteClock;
+  const offsetMs=quoteClock.offsetMs;
+  const uncertaintyMs=quoteClock.uncertaintyMs;
+  pingLatencyMs=quoteClock.rttMs;
 
   activeEndpoint="TICKER";
   endpointStartedAt=Date.now();
   const tickerRaw=await api(API_BASE+"/ticker",20000);
-  tickerLatencyMs=Date.now()-endpointStartedAt;
+  const tickerReceivedAt=Date.now();
+  tickerLatencyMs=tickerReceivedAt-endpointStartedAt;
   const tickers=parseArray(tickerRaw);
   if(!tickers.length)throw new Error("TICKER: پاسخ دریافت شد اما آرایه نمادها خالی است.");
 
@@ -3524,11 +3531,16 @@ async function testConnection(){
    const exchangeNowAtDepth=depthReceivedAt+offsetMs;
    bookAgeMs=exchangeNowAtDepth-bookTime;
    depthSamples.push({attempt:depthAttempt+1,latencyMs:depthReceivedAt-depthStartedAt,ageMs:Math.round(bookAgeMs)});
-   if(bookAgeMs>=-1000&&bookAgeMs<=1000)break;
+   if(bookAgeMs-uncertaintyMs>=-1000&&
+      bookAgeMs+uncertaintyMs<=1000)break;
    if(depthAttempt===0)await sleep(1050);
   }
-  const tradeAgeMs=(pingReceivedAt+offsetMs)-tradeTime;
-  const bookFresh=bookAgeMs>=-1000&&bookAgeMs<=1000;
+  const tradeAgeMs=(tickerReceivedAt+offsetMs)-tradeTime;
+  const bookAgeLowerMs=bookAgeMs-uncertaintyMs;
+  const bookAgeUpperMs=bookAgeMs+uncertaintyMs;
+  const bookFresh=bookAgeLowerMs>=-1000&&bookAgeUpperMs<=1000;
+  const bookStale=bookAgeLowerMs>1000||bookAgeUpperMs < -1000;
+  const bookStatus=bookFresh?"FRESH":bookStale?"STALE":"UNCERTAIN";
   const tickerBid1=Number(quote.bid1??quote.bidPrice??quote.bid);
   const tickerAsk1=Number(quote.ask1??quote.askPrice??quote.ask);
   const bidMatch=Number.isFinite(tickerBid1)&&tickerBid1===bid1;
@@ -3539,11 +3551,15 @@ async function testConnection(){
   const lastVsBookMidPct=(lastPrice-bookMid)/bookMid*100;
   const report=
    "Worker: OK | ticker symbols: "+tickers.length+
-   "\nPING: OK | latency: "+pingLatencyMs+"ms | exchange clock offset: "+Math.round(offsetMs)+"ms"+
+   "\nPING: OK | best RTT: "+Math.round(pingLatencyMs)+"ms | samples: "+quoteClock.sampleCount+
+    " | clock offset: "+Math.round(offsetMs)+"ms | uncertainty: ±"+Math.round(uncertaintyMs)+"ms"+
+   "\nPING samples: "+JSON.stringify(quoteClock.samples.map(x=>({rttMs:x.rttMs,offsetMs:Math.round(x.offsetMs)})))+
    "\nTICKER: OK | latency: "+tickerLatencyMs+"ms"+
    "\nBTC lastPrice: "+lastPrice+" | last-trade age: "+Math.round(tradeAgeMs)+"ms"+
    "\nDEPTH: OK | bid1: "+bid1+" | ask1: "+ask1+
-   "\nBook snapshot age: "+Math.round(bookAgeMs)+"ms | attempts: "+depthSamples.length+" | limit: 1000ms | "+(bookFresh?"FRESH":"STALE")+
+   "\nBook snapshot age estimate: "+Math.round(bookAgeMs)+"ms ±"+Math.round(uncertaintyMs)+
+    "ms | interval ["+Math.round(bookAgeLowerMs)+", "+Math.round(bookAgeUpperMs)+"]ms"+
+    " | attempts: "+depthSamples.length+" | limit: 1000ms | "+bookStatus+
    "\nDepth attempt details: "+JSON.stringify(depthSamples)+
    "\nTicker bid1/ask1: "+(Number.isFinite(tickerBid1)?tickerBid1:"—")+" / "+(Number.isFinite(tickerAsk1)?tickerAsk1:"—")+
    "\nTicker/depth delta: bid "+(bidDeltaBps===null?"—":bidDeltaBps.toFixed(2)+" bps")+" | ask "+(askDeltaBps===null?"—":askDeltaBps.toFixed(2)+" bps")+
@@ -3554,11 +3570,17 @@ async function testConnection(){
   log("QUOTE DIAGNOSTIC BTC_USDT:\n"+report);
 
   if(bookFresh){
-   setConnection("Worker و مسیرهای MEXC متصل و سالم | دفتر سفارش تازه ("+Math.round(bookAgeMs)+"ms)",true);
+   setConnection("Worker سالم است | دفتر سفارش با لحاظ عدم‌قطعیت تازه تأیید شد ("+
+    Math.round(bookAgeUpperMs)+"ms حداکثر)",true);
    log("آزمایش endpointها موفق بود؛ هیچ اسکن بازاری اجرا نشد.");
+  }else if(bookStale){
+   setConnection("Worker سالم است اما دفتر سفارش قطعاً کهنه است ("+
+    Math.round(bookAgeLowerMs)+"ms حداقل)",false);
+   log("هشدار: حتی با لحاظ عدم‌قطعیت، سن دفتر سفارش از حد مجاز بیشتر است.");
   }else{
-   setConnection("اتصال برقرار است اما snapshot دفتر سفارش تازه نیست ("+Math.round(bookAgeMs)+"ms)",false);
-   log("هشدار: اتصال سالم است ولی شرط تازگی ۱۰۰۰ms برقرار نیست.");
+   setConnection("Worker سالم است اما تازگی دفتر سفارش به‌علت عدم‌قطعیت ساعت قابل تأیید نیست (±"+
+    Math.round(uncertaintyMs)+"ms)",false);
+   log("هشدار: بازه عدم‌قطعیت ساعت اجازه تأیید تازگی ۱۰۰۰ms را نمی‌دهد.");
   }
  }catch(e){
   const elapsedMs=Math.max(0,Date.now()-endpointStartedAt);
