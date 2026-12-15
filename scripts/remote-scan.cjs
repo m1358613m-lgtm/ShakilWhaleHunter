@@ -70,6 +70,8 @@ function nextScheduledSlot(date = new Date()) {
 
     await page.goto(PAGE_URL, { waitUntil: "domcontentloaded", timeout: 90000 });
     await page.locator("#connection").waitFor({ state: "visible", timeout: 90000 });
+    await page.locator('button[data-page="diagnostics"]').click();
+    await page.locator("#testConnection").waitFor({ state: "visible", timeout: 30000 });
     await page.locator("#testConnection").click();
     await page.waitForFunction(() => {
       const button = document.querySelector("#testConnection");
