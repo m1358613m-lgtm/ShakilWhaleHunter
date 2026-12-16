@@ -36,6 +36,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "24"
+      - name: Syntax check research script
+        run: node --check scripts/family-entry-gates-backtest.cjs
       - name: Replay deployed entry gates
         run: node scripts/family-entry-gates-backtest.cjs
         env:
