@@ -3799,7 +3799,7 @@ async function testConnection(){
    "\nTicker bid1/ask1: "+(Number.isFinite(tickerBid1)?tickerBid1:"—")+" / "+(Number.isFinite(tickerAsk1)?tickerAsk1:"—")+
    "\nTicker/depth delta: bid "+(bidDeltaBps===null?"—":bidDeltaBps.toFixed(2)+" bps")+" | ask "+(askDeltaBps===null?"—":askDeltaBps.toFixed(2)+" bps")+
    "\nExact tick equality (not required): bid "+bidMatch+" | ask "+askMatch+
-   "\nTicker-to-depth sampling gap: "+tickerDepthSampleGapMs+"ms | ticker request started: "+new Date(tickerRequestStartedAt).toISOString(),
+   "\nElapsed from ticker response to depth request start (clock calibration occurs between): "+tickerDepthSampleGapMs+"ms | ticker request started: "+new Date(tickerRequestStartedAt).toISOString()+"; ticker response received: "+new Date(tickerReceivedAt).toISOString()+" | depth request started: "+new Date(depthStartedAt).toISOString()+"+
    "\nLast trade vs book midpoint: "+lastVsBookMidPct.toFixed(4)+"%"+
    "\nDepth response received: "+new Date(depthReceivedAt).toISOString();
   $("diagSummary").textContent=report;
