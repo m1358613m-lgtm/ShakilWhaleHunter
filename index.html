@@ -4089,6 +4089,8 @@ function renderHistory(){
   const side=String(x.direction||"").toUpperCase();
   const sideCls=side==="LONG"?"long":side==="SHORT"?"short":"wait";
   const current=String(x.status||"OPEN").toUpperCase();
+  const tracked=historyTracker(x);
+  const displayStatus=String(tracked.status||current).toUpperCase();
   const options=statuses.map(v=>'<option value="'+v+'" '+(v===current?"selected":"")+'>'+v+'</option>').join("");
   return '<tr>'+
    '<td>'+escapeHTML(historyDate(x.signalTime??x.createdAt))+'</td>'+
