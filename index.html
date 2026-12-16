@@ -3707,6 +3707,7 @@ async function testConnection(){
   const symbol="BTC_USDT";
   activeEndpoint="TICKER";
   endpointStartedAt=Date.now();
+  const tickerRequestStartedAt=endpointStartedAt;
   // Request only BTC_USDT; downloading the entire ~1,190-contract ticker
   // list can take tens of seconds and makes the quote comparison meaningless.
   const tickerRaw=await api(API_BASE+"/ticker?symbol="+encodeURIComponent(symbol),20000,"TICKER");
@@ -3762,6 +3763,7 @@ async function testConnection(){
       bookAgeMs+uncertaintyMs<=1000)break;
    // Retry immediately: do not add an artificial 1.05s delay to quote validation.
   }
+  const tickerDepthSampleGapMs=depthStartedAt-tickerReceivedAt;
   const tradeAgeMs=(tickerReceivedAt+offsetMs)-tradeTime;
   const bookAgeLowerMs=bookAgeMs-uncertaintyMs;
   const bookAgeUpperMs=bookAgeMs+uncertaintyMs;
@@ -3796,15 +3798,15 @@ async function testConnection(){
    "\nDepth attempt details: "+JSON.stringify(depthSamples)+
    "\nTicker bid1/ask1: "+(Number.isFinite(tickerBid1)?tickerBid1:"—")+" / "+(Number.isFinite(tickerAsk1)?tickerAsk1:"—")+
    "\nTicker/depth delta: bid "+(bidDeltaBps===null?"—":bidDeltaBps.toFixed(2)+" bps")+" | ask "+(askDeltaBps===null?"—":askDeltaBps.toFixed(2)+" bps")+
-   "\nExact match flags: bid "+bidMatch+" | ask "+askMatch+
+   "\nExact tick equality (not required): bid "+bidMatch+" | ask "+askMatch+
+   "\nTicker-to-depth sampling gap: "+tickerDepthSampleGapMs+"ms | ticker request started: "+new Date(tickerRequestStartedAt).toISOString(),
    "\nLast trade vs book midpoint: "+lastVsBookMidPct.toFixed(4)+"%"+
    "\nDepth response received: "+new Date(depthReceivedAt).toISOString();
   $("diagSummary").textContent=report;
   log("QUOTE DIAGNOSTIC BTC_USDT:\n"+report);
 
   if(bookFresh&&quoteConsistent&&tradeFresh){
-   const exactMatchLabel=bidMatch&&askMatch?"تطبیق دقیق قیمت‌ها برقرار است":"تطبیق دقیق قیمت‌ها برقرار نیست";
-   setConnection("Worker سالم است | دفتر سفارش تازه | اختلاف Ticker/Depth در محدوده مجاز ("+quoteDeltaBps.toFixed(2)+" bps) | "+exactMatchLabel,true);
+   setConnection("Worker سالم است | دفتر سفارش تازه | اختلاف Ticker/Depth در محدوده مجاز ("+quoteDeltaBps.toFixed(2)+" bps) | نمونه‌ها با فاصله زمانی "+tickerDepthSampleGapMs+"ms دریافت شده‌اند",true);
    log("آزمایش endpointها موفق بود؛ هیچ اسکن بازاری اجرا نشد.");
   }else if(bookStale){
    setConnection("Worker سالم است اما دفتر سفارش قطعاً کهنه است ("+
