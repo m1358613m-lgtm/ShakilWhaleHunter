@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "experiment": "entry-body-0.20ATR_breakout-6-candles",
+  "sourceBranch": "research-entry-filters-020-6",
+  "sourceCommit": "e429954fb9dcc3ded5fda3702021eac3e29da1e7",
+  "runId": "49741307970",
+  "runNumber": "34",
+  "startedAt": "2026-12-16T07:11:00.378Z",
+  "finishedAt": "2026-12-16T07:11:14.215Z",
+  "scanSymbolsRequested": 40,
+  "scanStatus": "وضعیت اسکن: خطا: Failed to fetch",
+  "status": "error",
+  "configuration": {
+    "entryMode": "MARKET",
+    "bodyThresholdATR": 0.2,
+    "breakoutPriorClosedCandles": 6,
+    "minIndependentFamilies": 2,
+    "minTrendStrength": 60,
+    "maxMarketGapATR": 0.5,
+    "feePerSidePct": 0.06,
+    "horizonsMinutes": [
+      15,
+      30,
+      60
+    ]
+  },
+  "summary": {
+    "requested": 40,
+    "analyzed": 0,
+    "dataErrors": 1,
+    "confirmedSignals": 0,
+    "waitingOrRejected": 0,
+    "nearCandidates": 0,
+    "signalRatePct": 0
+  },
+  "scanRows": [],
+  "nearCandidates": [],
+  "rejectionAnalysis": {},
+  "marketSnapshots": [],
+  "hypotheticalSignalPerformance": [],
+  "limitations": [
+    "این آزمایش فقط تحلیل و ردیابی کاغذی است و سفارش واقعی ثبت نمی‌کند.",
+    "ورود در این آزمایش با قیمت بازار ثبت می‌شود؛ هیچ سفارش واقعی اجرا نمی‌شود.",
+    "بازده خالص فرضی فقط کارمزد رفت‌وبرگشت 0.12% را کم می‌کند؛ اسلیپیج و فاندینگ لحاظ نشده‌اند.",
+    "ورود بازار فقط وقتی مجاز است که قیمت بیش از 0.50 ATR از بسته‌شدن کندل شکست فاصله نگرفته باشد و سطح شکست حفظ شده باشد.",
+    "نمونه‌های 15/30/60 دقیقه‌ای قیمت لحظه‌ای تمام نمادهای انتخاب‌شده‌اند، نه اثبات ترتیب برخورد SL/TP درون کندل.",
+    "فهرست Movers40 فقط وقتی معتبر است که universe=movers40 فعال باشد و metadata انتخاب 20 برنده/20 بازنده در گزارش ثبت شود."
+  ],
+  "error": "Error: اسکن پیش از شروع تحلیل متوقف شد؛ ردیف‌های قدیمی UI عمداً نادیده گرفته شدند. {\"scanStatus\":\"وضعیت اسکن: خطا: Failed to fetch\",\"scanProgress\":\"خطا در اسکن: Failed to fetch\",\"scanErrors\":\"هنوز اسکن انجام نشده است.\",\"connection\":\"خطای آزمایش اتصال: Failed to fetch\",\"marketDiagnostics\":null,\"universeMeta\":null}\n    at /home/runner/work/ShakilWhaleHunter/ShakilWhaleHunter/research/scripts/research-scan.cjs:221:13",
+  "browserDiagnostics": [
+    {
+      "type": "console",
+      "message": "Access to fetch at 'https://shakil.m1358613m.workers.dev/' from origin 'http://127.0.0.1:4173' has been blocked by CORS policy: The 'Access-Control-Allow-Origin' header has a value 'null' that is not equal to the supplied origin. Have the server send the header with a valid value."
+    },
+    {
+      "type": "requestfailed",
+      "url": "https://shakil.m1358613m.workers.dev/",
+      "error": "net::ERR_FAILED"
+    },
+    {
+      "type": "console",
+      "message": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "type": "console",
+      "message": "Access to fetch at 'https://shakil.m1358613m.workers.dev/?url=https%3A%2F%2Fapi.mexc.com%2Fapi%2Fv1%2Fcontract%2Fping' from origin 'http://127.0.0.1:4173' has been blocked by CORS policy: The 'Access-Control-Allow-Origin' header has a value 'null' that is not equal to the supplied origin. Have the server send the header with a valid value."
+    },
+    {
+      "type": "requestfailed",
+      "url": "https://shakil.m1358613m.workers.dev/?url=https%3A%2F%2Fapi.mexc.com%2Fapi%2Fv1%2Fcontract%2Fping",
+      "error": "net::ERR_FAILED"
+    },
+    {
+      "type": "console",
+      "message": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "type": "console",
+      "message": "Access to fetch at 'https://shakil.m1358613m.workers.dev/?url=https%3A%2F%2Fapi.mexc.com%2Fapi%2Fv1%2Fcontract%2Fping' from origin 'http://127.0.0.1:4173' has been blocked by CORS policy: The 'Access-Control-Allow-Origin' header has a value 'null' that is not equal to the supplied origin. Have the server send the header with a valid value."
+    },
+    {
+      "type": "requestfailed",
+      "url": "https://shakil.m1358613m.workers.dev/?url=https%3A%2F%2Fapi.mexc.com%2Fapi%2Fv1%2Fcontract%2Fping",
+      "error": "net::ERR_FAILED"
+    },
+    {
+      "type": "console",
+      "message": "Failed to load resource: net::ERR_FAILED"
+    }
+  ],
+  "readinessDiagnostics": {
+    "initial": {
+      "connection": "خطای آزمایش اتصال: Failed to fetch",
+      "testButtonExists": true,
+      "testButtonDisabled": false,
+      "scanButtonExists": true,
+      "testFunctionExists": true,
+      "scanFunctionExists": true,
+      "readyState": "complete"
+    },
+    "final": {
+      "connection": "خطای آزمایش اتصال: Failed to fetch",
+      "testButtonDisabled": false,
+      "scanButtonDisabled": false,
+      "readyState": "complete"
+    }
+  },
+  "rejectionRows": [],
+  "signalRows": [],
+  "errorDetails": [
+    "هنوز اسکن انجام نشده است."
+  ],
+  "marketDiagnostics": null,
+  "universeMeta": null,
+  "failureDiagnostics": {
+    "scanStatus": "وضعیت اسکن: خطا: Failed to fetch",
+    "scanProgress": "خطا در اسکن: Failed to fetch",
+    "scanErrors": "هنوز اسکن انجام نشده است.",
+    "connection": "خطای آزمایش اتصال: Failed to fetch",
+    "marketDiagnostics": null,
+    "universeMeta": null
+  },
+  "scanCompletedAt": "2026-12-16T07:11:14.214Z"
+}
