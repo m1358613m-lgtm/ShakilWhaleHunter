@@ -408,8 +408,17 @@ function runFamilyConsensus(symbol,c5,c15,c1,c4,engineResults){
       const sl=direction==="LONG"?entry-stopDistance:entry+stopDistance;
       const tp1=direction==="LONG"?entry+stopDistance:entry-stopDistance;
       const tp2=direction==="LONG"?entry+2*stopDistance:entry-2*stopDistance;
-      const result=simulateIndependent({entry,sl,tp1,tp2},c5,entryIndex,direction);
+      const trade={entry,sl,tp1,tp2};
+      const result=simulateIndependent(trade,c5,entryIndex,direction);
+      const features=lossDiagnosticFeatures(direction,c5.slice(0,i+1),s15,
+        c1.slice(0,j1),c4.slice(0,j4));
+      const be=simulateExitVariant(trade,c5,entryIndex,direction,"BE_AFTER_TP1");
+      const tp1Full=simulateExitVariant(trade,c5,entryIndex,direction,"TP1_FULL_EXIT");
       state.trades.push({...signal,entryTime:new Date(c5[entryIndex].time).toISOString(),entry,sl,tp1,tp2,
+        features,exitVariants:{
+          BE_AFTER_TP1:{pnl:be.pnl,outcome:be.outcome,holdBars:be.holdBars},
+          TP1_FULL_EXIT:{pnl:tp1Full.pnl,outcome:tp1Full.outcome,holdBars:tp1Full.holdBars}
+        },
         pnl:result.pnl,outcome:result.outcome,tp1Hit:result.tp1Hit,tp2Hit:result.tp2Hit,slHit:result.slHit,holdBars:result.holdBars});
       state.lastExit=result.exitIndex;
     }
@@ -455,6 +464,79 @@ function liveTrendStrength(direction,c4,c1,c15){
   if(direction==="LONG"&&z.rsi>50&&z.rsi<75)score+=10;
   if(direction==="SHORT"&&z.rsi<50&&z.rsi>25)score+=10;
   return {direction:trendDirection,score:Math.max(0,Math.min(100,Math.round(score))),states};
+}
+
+
+function atrWithPeriod(c,period=14){
+  if(c.length<period+1)return 0;
+  const tr=[];
+  for(let i=1;i<c.length;i++)tr.push(Math.max(c[i].high-c[i].low,Math.abs(c[i].high-c[i-1].close),Math.abs(c[i].low-c[i-1].close)));
+  return average(tr.slice(-period));
+}
+function lossDiagnosticFeatures(direction,c5,c15,c1,c4){
+  const z15=appInd(c15),z1=appInd(c1),z4=appInd(c4);
+  const trend=liveTrendStrength(direction,c4,c1,c15);
+  const states=[z4,z1,z15].map(z=>z.close>z.ema20&&z.ema20>z.ema50?"UP":
+    z.close<z.ema20&&z.ema20<z.ema50?"DOWN":"MIXED");
+  const ups=states.filter(x=>x==="UP").length,downs=states.filter(x=>x==="DOWN").length;
+  const regime=ups>=2&&downs===0?"TREND_UP":downs>=2&&ups===0?"TREND_DOWN":"MIXED_RANGE";
+  const a14=atrWithPeriod(c15,14),a50=atrWithPeriod(c15,50);
+  const volRatio=a50>0?a14/a50:null;
+  const volatility=volRatio===null?"UNKNOWN":volRatio>=1.25?"HIGH":volRatio<=.80?"LOW":"NORMAL";
+  const close=z15.close||c15.at(-1)?.close||0;
+  return {
+    marketRegime:regime,volatilityRegime:volatility,atr15Pct:close>0?a14/close*100:null,
+    atr14To50Ratio:volRatio,trendScore:trend.score,trendDirection:trend.direction,
+    alignedTimeframes:states.filter(x=>x===(direction==="LONG"?"UP":"DOWN")).length,
+    emaSeparationATR:z15.atr>0?Math.abs(z15.ema20-z15.ema50)/z15.atr:null,
+    rsi15:z15.rsi,ema1hDirection:states[1],ema4hDirection:states[0],
+    signalDirection:direction
+  };
+}
+function simulateExitVariant(trade,candles,startIndex,d,mode){
+  const end=Math.min(candles.length-1,startIndex+MAX_HOLD_BARS);
+  let tp1Hit=false,exitPrice=null,outcome="",exitIndex=end,weightedExit=0,gross=0;
+  const sign=d==="LONG"?1:-1;
+  for(let i=startIndex;i<=end;i++){
+    const c=candles[i],slHit=d==="LONG"?c.low<=trade.sl:c.high>=trade.sl;
+    const oneHit=d==="LONG"?c.high>=trade.tp1:c.low<=trade.tp1;
+    const twoHit=d==="LONG"?c.high>=trade.tp2:c.low<=trade.tp2;
+    if(mode==="TP1_FULL_EXIT"){
+      if(slHit){exitPrice=trade.sl;outcome="SL";exitIndex=i;break;}
+      if(oneHit){exitPrice=trade.tp1;outcome="TP1_FULL";exitIndex=i;break;}
+      continue;
+    }
+    if(!tp1Hit){
+      if(slHit){exitPrice=trade.sl;outcome="SL";exitIndex=i;break;}
+      if(oneHit){tp1Hit=true;continue;}
+    }else{
+      const beHit=d==="LONG"?c.low<=trade.entry:c.high>=trade.entry;
+      if(beHit){exitPrice=trade.entry;outcome="TP1_THEN_BE";exitIndex=i;break;}
+      if(twoHit){exitPrice=trade.tp2;outcome="TP2";exitIndex=i;break;}
+    }
+  }
+  if(mode==="TP1_FULL_EXIT"&&exitPrice!==null){
+    gross=(exitPrice-trade.entry)*sign/trade.entry;weightedExit=exitPrice;
+  }else if(exitPrice===null&&tp1Hit){
+    exitPrice=candles[end].close;outcome="TP1_ONLY_TIME";exitIndex=end;
+    gross=.5*(trade.tp1-trade.entry)*sign/trade.entry+.5*(exitPrice-trade.entry)*sign/trade.entry;
+    weightedExit=.5*trade.tp1+.5*exitPrice;
+  }else if(exitPrice===null){
+    exitPrice=candles[end].close;outcome="TIME";exitIndex=end;
+    gross=(exitPrice-trade.entry)*sign/trade.entry;weightedExit=exitPrice;
+  }else if(outcome==="TP2"){
+    gross=.5*(trade.tp1-trade.entry)*sign/trade.entry+.5*(trade.tp2-trade.entry)*sign/trade.entry;
+    weightedExit=.5*trade.tp1+.5*trade.tp2;
+  }else if(outcome==="TP1_THEN_BE"){
+    gross=.5*(trade.tp1-trade.entry)*sign/trade.entry;
+    weightedExit=.5*trade.tp1+.5*trade.entry;
+  }else{
+    gross=(exitPrice-trade.entry)*sign/trade.entry;weightedExit=exitPrice;
+  }
+  const cost=(FEE+SLIPPAGE)*(1+weightedExit/trade.entry);
+  return {pnl:gross-cost,outcome,exitIndex,holdBars:exitIndex-startIndex,
+    tp1Hit:mode==="TP1_FULL_EXIT"?outcome==="TP1_FULL":tp1Hit||outcome==="TP2",
+    tp2Hit:outcome==="TP2",slHit:outcome==="SL"};
 }
 
 function liveEntryMetrics(direction,c5,c15,marketPrice){
@@ -618,8 +700,9 @@ function splitStats(trades, midpoint){
 }
 
 async function main(){
-  const report={experiment:"FAMILY_ENTRY_GATES_60D_NATIVE_TF_REPLAY",version:2,createdAt:new Date().toISOString(),
+  const report={experiment:"FAMILY_ENTRY_GATES_LOSS_DIAGNOSTICS_60D_NATIVE_TF_REPLAY",version:3,createdAt:new Date().toISOString(),
     liveSourceBlobSha:"c01d48a43bd2d5a9fb8480b517e40079a0ae6fb5",
+    researchBaseCommit:"9ed4c18b02c91bbd06e72db99ecaf934b224eab9",
     periodDays:DAYS,start:new Date(START*1000).toISOString(),end:new Date(END*1000).toISOString(),symbols:SYMBOLS,
     universeSelection:{method:"fixed_predeclared_symbol_list",symbols:SYMBOLS},
     assumptions:{
@@ -634,14 +717,14 @@ async function main(){
       sameCandle:"If SL and a target are both touched in one candle, SL is assumed first. If TP1 was already reached, the remaining half is stopped.",
       pnl:"Unlevered percentage return after estimated entry and weighted exit fee/slippage; no leverage applied."
     },
-    results:[],aggregate:{families:{},entryGates:{}},completedSymbols:0,failedSymbols:0,status:"running",
+    results:[],aggregate:{families:{},entryGates:{},lossDiagnostics:{}},completedSymbols:0,failedSymbols:0,status:"running",
     limitations:[
       "This is a research replay, not the live scanner. Indicator and decision functions are ported from the pinned deployed source; the scanner is not executed byte-for-byte and live API/ticker/depth freshness checks cannot be reproduced historically.",
       "Native MEXC contract candles are fetched independently for Min5, Min15, Min60 and Hour4; no higher-timeframe aggregation from 5m is used.",
       "Trend strength, family votes, trigger geometry, limit-zone checks, and TP/SL formulas are ported from the pinned deployed browser source. The historical market-price input remains a 5m-close proxy, not the live ticker ask/bid or timestamped order-book executable quote.",
       "Limit fills are simplified candle-touch fills within six 5m bars. Queue priority, partial fills, historical spread, timestamped bid/ask, and actual order-book liquidity are not available from this candle-only replay; a touch is not proof of an exchange fill.",
       "Fixed 40-symbol universe has survivorship/universe-selection bias and is not point-in-time all-contract replay.",
-      "Each variant is isolated one-trade-at-a-time per symbol. Aggregate results are diagnostic, not portfolio returns; no leverage, funding, liquidation, capital allocation or correlated exposure."
+      "Each variant is isolated one-trade-at-a-time per symbol. Exit variants reuse the baseline FAMILY_2OF3 entry cohort to isolate exit effects; because changed exits can alter subsequent trade eligibility, this is not a full portfolio re-simulation. Regime groups are descriptive and thresholds are diagnostic, not production recommendations. Aggregate results are not portfolio returns; no leverage, funding, liquidation, capital allocation or correlated exposure."
     ]};
   for(const symbol of SYMBOLS){
     try{
@@ -685,6 +768,27 @@ async function main(){
       symbolsWithTrades:valid.filter(x=>x.entryGates[id].trades.length>0).length,
       symbolsWithPFAbove1:valid.filter(x=>x.entryGates[id].profitFactor>1).length};
   }
+
+  const baseTrades=valid.flatMap(x=>x.families?.FAMILY_2OF3?.trades||[]);
+  const groupStats=(trades,keyFn)=>{
+    const groups={};
+    for(const t of trades){const k=keyFn(t);(groups[k]??=[]).push(t);}
+    return Object.fromEntries(Object.entries(groups).map(([k,arr])=>[k,{
+      ...engineStats(arr),
+      beAfterTp1:engineStats(arr.map(t=>({pnl:t.exitVariants.BE_AFTER_TP1.pnl,outcome:t.exitVariants.BE_AFTER_TP1.outcome,holdBars:t.exitVariants.BE_AFTER_TP1.holdBars,tp1Hit:t.outcome==="TP2"||t.outcome==="TP1_THEN_SL"||t.outcome==="TP1_ONLY_TIME",tp2Hit:t.outcome==="TP2",slHit:t.outcome==="SL"||t.outcome==="TP1_THEN_SL"}))),
+      tp1Full:engineStats(arr.map(t=>({pnl:t.exitVariants.TP1_FULL_EXIT.pnl,outcome:t.exitVariants.TP1_FULL_EXIT.outcome,holdBars:t.exitVariants.TP1_FULL_EXIT.holdBars,tp1Hit:t.exitVariants.TP1_FULL_EXIT.outcome==="TP1_FULL",tp2Hit:false,slHit:t.exitVariants.TP1_FULL_EXIT.outcome==="SL"})))
+    }]));
+  };
+  report.aggregate.lossDiagnostics={
+    note:"Same FAMILY_2OF3 signal/entry cohort is held fixed across exit variants and diagnostic groups. This isolates exit/selection effects; it is not a fully re-compounded portfolio replay because changed exits would alter later trade eligibility.",
+    byDirection:groupStats(baseTrades,t=>t.direction),
+    byMarketRegime:groupStats(baseTrades,t=>t.features?.marketRegime||"UNKNOWN"),
+    byVolatilityRegime:groupStats(baseTrades,t=>t.features?.volatilityRegime||"UNKNOWN"),
+    byTrendScore:groupStats(baseTrades,t=>{const x=t.features?.trendScore??0;return x<60?"<60":x<75?"60-74":"75+";}),
+    byDirectionAndRegime:groupStats(baseTrades,t=>(t.direction||"UNKNOWN")+"_"+(t.features?.marketRegime||"UNKNOWN")),
+    featureCoverage:{trades:baseTrades.length,withFeatures:baseTrades.filter(t=>t.features?.marketRegime&&t.features?.trendScore!==undefined).length}
+  };
+
   report.completedSymbols=valid.length;
   report.failedSymbols=report.results.length-valid.length;
   report.status=valid.length?"completed":"failed";
