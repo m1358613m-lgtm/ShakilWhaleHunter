@@ -356,7 +356,9 @@ DATA = داده ناکافی یا کهنه است.<br>
 قدرت روند کمتر از ۶۰ از ۱۰۰ پذیرفته نمی‌شود.<br>
 SCALP رأی مستقل نیست؛ فقط زمان ورود را تأیید می‌کند.<br>
 کندل بسته‌شده ۵ دقیقه، تازگی داده و فاصله قیمت بازار تا ورود پیشنهادی بررسی می‌شوند.<br>
-نسبت سود به زیان هدف دوم پس از هزینه رفت‌وبرگشت باید حداقل ۱٫۵ باشد و سود خالص هدف اول نیز باید مثبت باشد.
+حد ضرر با ساختار ۱۰ کندل بسته‌شده ۱۵ دقیقه + حاشیه ۰٫۱۵ ATR ساخته می‌شود؛ فاصله کمتر از ۱٫۲۰ ATR یا بیشتر از ۲٫۵۰ ATR پذیرفته نمی‌شود.<br>
+هدف‌ها بر پایه R محاسبه می‌شوند: TP1=1R، TP2=2R، TP3=3R؛ Net RR هدف دوم پس از کارمزد حداقل ۱٫۵ و سود خالص TP1 باید مثبت باشد.<br>
+ریسک پیش‌فرض حداکثر ۱٪ سرمایه، اهرم محاسباتی حداکثر ۵x و سقف مارجین ۲۰٪ است؛ محاسبه‌گر ضریب قرارداد و Funding/لغزش را مدل نمی‌کند.
 </p>
 </div>
 </section>
@@ -447,17 +449,17 @@ MFE بیشترین حرکت مساعد و MAE بیشترین حرکت نامسا
 <h2>مدیریت ریسک معامله</h2>
 <div class="grid">
 <div><label>سرمایه حساب (دلار)</label><input id="capital" type="number" value="100" min="1"></div>
-<div><label>ریسک دلاری هر معامله</label><input id="riskUsd" type="number" value="1" min="0.1" step="0.1"></div>
-<div><label>حداکثر ریسک نسبت به سرمایه (%)</label><input id="maxRisk" type="number" value="30" min="1" max="30"></div>
-<div><label>اهرم</label><input id="leverage" type="number" value="20" min="1" max="125"></div>
-<div><label>سقف مارجین نسبت به سرمایه (%)</label><input id="marginCap" type="number" value="80" min="1" max="100"></div>
+<div><label>ریسک دلاری هر معامله</label><input id="riskUsd" type="number" value="0.5" min="0.1" step="0.1"></div>
+<div><label>حداکثر ریسک نسبت به سرمایه (%)</label><input id="maxRisk" type="number" value="1" min="0.25" max="1" step="0.25"></div>
+<div><label>اهرم محاسباتی</label><input id="leverage" type="number" value="3" min="1" max="5"></div>
+<div><label>سقف مارجین نسبت به سرمایه (%)</label><input id="marginCap" type="number" value="20" min="5" max="20"></div>
 <div><label>قیمت ورود</label><input id="entryPrice" type="number" step="any"></div>
 <div><label>قیمت حد ضرر</label><input id="stopPrice" type="number" step="any"></div>
 <div><label>کارمزد هر سمت (%)</label><input id="fee" type="number" value="0.06" step="0.01"></div>
 <div><label>جهت معامله</label><select id="riskSide"><option value="LONG">LONG</option><option value="SHORT">SHORT</option></select></div>
 </div>
 <div class="actions"><button class="btn primary" id="calcRisk">محاسبه ریسک</button></div>
-<div id="riskOutput" class="small">قیمت ورود و حد ضرر را وارد کن.</div>
+<div id="riskOutput" class="small">قیمت ورود و حد ضرر را وارد کن. پیش‌فرض: ریسک حداکثر ۱٪، اهرم حداکثر ۵x و مارجین حداکثر ۲۰٪.</div><p class="small">این تخمین، ضریب قرارداد، حداقل حجم/گام سفارش، لغزش قیمت، Funding و مارجین نگهداری/قیمت لیکوییدیشن را مدل نمی‌کند. پیش از هر تصمیم دستی باید مشخصات قرارداد MEXC جداگانه بررسی شوند.</p>
 </div>
 </section>
 
@@ -1376,6 +1378,8 @@ function configuredFeeRate(){
 
 function calculateNetRewardRisk(direction,entry,sl,tp1,tp2){
  const feeRate=configuredFeeRate();
+ const directionValid=direction==="LONG"?sl<entry&&tp1>entry&&tp2>tp1:
+  direction==="SHORT"?sl>entry&&tp1<entry&&tp2<tp1:false;
 
  const riskDistance=Math.abs(entry-sl);
  const riskFees=feeRate*(entry+sl);
@@ -1400,8 +1404,51 @@ function calculateNetRewardRisk(direction,entry,sl,tp1,tp2){
   netRRTP2:rr2,
   minimumNetRRTP2:MIN_NET_RR_TP2,
   tp1NetPositive:netReward1>0,
-  accepted:netReward1>0&&rr2>=MIN_NET_RR_TP2
+  directionValid,
+  accepted:directionValid&&netReward1>0&&rr2>=MIN_NET_RR_TP2
  };
+}
+
+/* VOLATILITY-ADJUSTED STRUCTURE STOP AND R-MULTIPLE TARGETS */
+const STOP_STRUCTURE_LOOKBACK=10;
+const STOP_BUFFER_ATR=.15;
+const MIN_STOP_ATR=1.20;
+const MAX_STOP_ATR=2.50;
+
+function buildTradeLevels(direction,entry,c15,atr15){
+ if(!["LONG","SHORT"].includes(direction)||!Number.isFinite(entry)||entry<=0)
+  return {ok:false,reason:"جهت یا قیمت ورود برای محاسبه سطوح معتبر نیست."};
+ if(!Array.isArray(c15)||c15.length<STOP_STRUCTURE_LOOKBACK+1||
+    !Number.isFinite(atr15)||atr15<=0)
+  return {ok:false,reason:"برای حد ضرر ساختاری، تاریخچه کافی یا ATR معتبر ۱۵ دقیقه وجود ندارد."};
+ const prior=c15.slice(-(STOP_STRUCTURE_LOOKBACK+1),-1);
+ if(prior.length!==STOP_STRUCTURE_LOOKBACK||
+    !prior.every(x=>Number.isFinite(Number(x.high))&&Number.isFinite(Number(x.low))&&Number(x.high)>=Number(x.low)))
+  return {ok:false,reason:"کندل‌های ساختاری ۱۵ دقیقه ناقص یا نامعتبرند."};
+ const swingLow=Math.min(...prior.map(x=>Number(x.low)));
+ const swingHigh=Math.max(...prior.map(x=>Number(x.high)));
+ const structureStop=direction==="LONG"?swingLow-atr15*STOP_BUFFER_ATR:swingHigh+atr15*STOP_BUFFER_ATR;
+ const structureDistance=direction==="LONG"?entry-structureStop:structureStop-entry;
+ if(!Number.isFinite(structureDistance)||structureDistance<=0)
+  return {ok:false,reason:"ساختار اخیر در سمت معتبر حد ضرر قرار ندارد؛ ستاپ رد شد."};
+ const minimumDistance=Math.max(atr15*MIN_STOP_ATR,entry*.002);
+ const stopDistance=Math.max(structureDistance,minimumDistance);
+ const maximumDistance=Math.max(atr15*MAX_STOP_ATR,entry*.005);
+ if(stopDistance>maximumDistance)
+  return {ok:false,reason:"حد ضرر ساختاری بیش از ۲٫۵ ATR (با کف ۰٫۵٪ قیمت) فاصله دارد؛ نسبت ریسک به بازده مناسب نیست.",
+   metrics:{swingLow,swingHigh,structureStop,structureDistance,stopDistanceATR:stopDistance/atr15,maximumDistanceATR:maximumDistance/atr15}};
+ const sl=direction==="LONG"?entry-stopDistance:entry+stopDistance;
+ const r=Math.abs(entry-sl),sign=direction==="LONG"?1:-1;
+ const levels={entry,sl,tp1:entry+sign*r,tp2:entry+sign*2*r,tp3:entry+sign*3*r,
+  structureStop,swingLow,swingHigh,stopDistance,stopDistanceATR:stopDistance/atr15,
+  target1R:1,target2R:2,target3R:3,stopModel:"15M_STRUCTURE_PLUS_ATR_BUFFER"};
+ const ordered=direction==="LONG"
+  ?sl<entry&&levels.tp1>entry&&levels.tp2>levels.tp1&&levels.tp3>levels.tp2
+  :sl>entry&&levels.tp1<entry&&levels.tp2<levels.tp1&&levels.tp3<levels.tp2;
+ if(!ordered)return {ok:false,reason:"ترتیب قیمت‌های ورود، حد ضرر و اهداف با جهت معامله سازگار نیست."};
+ return {ok:true,levels,metrics:{swingLow,swingHigh,structureStop,structureDistance,
+  stopDistanceATR:stopDistance/atr15,minimumStopATR:MIN_STOP_ATR,maximumStopATR:MAX_STOP_ATR,
+  stopBufferATR:STOP_BUFFER_ATR,lookbackCandles:STOP_STRUCTURE_LOOKBACK}};
 }
 
 /* ANALYZE ONE SYMBOL */
@@ -1732,24 +1779,21 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   reason="DATA: قیمت بازار یا Limit پیشنهادی معتبر نیست.";
  }else{
    const entry=confirm.limitEntry;
-   const stopDistance=Math.max(i15.atr*1.5,entry*.002);
+   const levelBuild=buildTradeLevels(direction,entry,c15,i15.atr);
+   if(!levelBuild.ok){
+    confirm.ok=false;
+    confirm.reason=levelBuild.reason;
+    reason="NO SETUP: "+levelBuild.reason;
+   }else{
+    levels=levelBuild.levels;
+    levels.modelMetrics=levelBuild.metrics;
+    const {sl,tp1,tp2}=levels;
+    rewardRisk=calculateNetRewardRisk(direction,entry,sl,tp1,tp2);
+   }
 
-   const sl=direction==="LONG"?
-    entry-stopDistance:entry+stopDistance;
-
-   const r=Math.abs(entry-sl);
-
-   const tp1=direction==="LONG"?entry+r:entry-r;
-   const tp2=direction==="LONG"?entry+2*r:entry-2*r;
-   const tp3=direction==="LONG"?entry+3*r:entry-3*r;
-
-   levels={entry,sl,tp1,tp2,tp3};
-
-   rewardRisk=calculateNetRewardRisk(
-    direction,entry,sl,tp1,tp2
-   );
-
-   if(!rewardRisk.tp1NetPositive){
+   if(!confirm.ok){
+    // A structural stop outside the permitted volatility envelope invalidates the setup.
+   }else if(!rewardRisk.tp1NetPositive){
     confirm.ok=false;
     confirm.reason="سود خالص هدف اول پس از کسر کارمزد مثبت نیست.";
     reason="NO SETUP: نسبت هزینه به فاصله حد سود مناسب نیست.";
@@ -3389,6 +3433,12 @@ function showDetails(r,targetId="detailOutput"){
 
  html+=`<div class="cardrow"><b>تصمیم نهایی</b><span>${escapeHTML(r.reason)}</span></div>`;
 
+ if(r.levels?.modelMetrics){
+  const m=r.levels.modelMetrics;
+  html+=`<div class="cardrow"><b>مدل حد ضرر</b><span>ساختار ۱۵ دقیقه، ${m.lookbackCandles} کندل + حاشیه ${fmt(m.stopBufferATR,2)} ATR</span></div>`;
+  html+=`<div class="cardrow"><b>فاصله حد ضرر</b><span>${fmt(r.levels.stopDistanceATR,2)} ATR | محدوده مجاز ${fmt(m.minimumStopATR,2)} تا ${fmt(m.maximumStopATR,2)} ATR</span></div>`;
+  html+=`<div class="cardrow"><b>اهداف</b><span>TP1 = 1R | TP2 = 2R | TP3 = 3R</span></div>`;
+ }
  html+="<h3>نسبت سود به زیان پس از کارمزد</h3>";
 
  if(r.rewardRisk){
@@ -3680,9 +3730,9 @@ async function loadChart(symbol,tf,analysis=null,targetId="chart"){
 $("calcRisk").onclick=()=>{
  const capital=Number($("capital").value);
  const riskInput=Number($("riskUsd").value);
- const maxPct=Math.min(30,Math.max(0,Number($("maxRisk").value)||30));
- const leverage=Number($("leverage").value);
- const marginCapPct=Math.min(100,Math.max(1,Number($("marginCap").value)||80));
+ const maxPct=Math.min(1,Math.max(.25,Number($("maxRisk").value)||1));
+ const leverage=Math.min(5,Math.max(1,Number($("leverage").value)||3));
+ const marginCapPct=Math.min(20,Math.max(5,Number($("marginCap").value)||20));
  const entry=Number($("entryPrice").value);
  const sl=Number($("stopPrice").value);
  const fee=configuredFeeRate();
@@ -3721,7 +3771,7 @@ $("calcRisk").onclick=()=>{
  const estimatedLoss=qty*lossPerUnit;
 
  $("riskOutput").textContent=
- `ریسک مجاز اولیه: $${fmt(allowed,2)}
+ `ریسک مجاز اولیه: ${fmt(allowed,2)} (سقف ${fmt(maxPct,2)}٪ سرمایه)
 حجم تقریبی: ${fmt(qty,6)} واحد
 ارزش اسمی معامله: $${fmt(notional,2)}
 مارجین تخمینی با اهرم ${leverage}x: $${fmt(margin,2)}
@@ -3729,7 +3779,8 @@ $("calcRisk").onclick=()=>{
 زیان تخمینی تا حد ضرر با احتساب کارمزد رفت‌وبرگشت: $${fmt(estimatedLoss,2)}
 درصد ریسک از سرمایه: ${fmt(estimatedLoss/capital*100,2)}%
 کارمزد فرضی رفت‌وبرگشت: ${fmt(fee*qty*(entry+sl),4)} دلار
-محدودکننده حجم: ${riskQty<=marginQty?"ریسک دلاری":"سقف مارجین"}`;
+محدودکننده حجم: ${riskQty<=marginQty?"ریسک دلاری":"سقف مارجین"}
+توجه: لغزش، Funding، ضریب/گام قرارداد و مارجین نگهداری در این تخمین منظور نشده‌اند؛ این عدد دستور سفارش یا تضمین حداکثر زیان نیست.`;
 };
 
 /* CONNECTION TEST */
