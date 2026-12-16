@@ -482,7 +482,7 @@ MFE بیشترین حرکت مساعد و MAE بیشترین حرکت نامسا
     <tbody id="historyRows"><tr><td colspan="11" class="muted">برای مشاهده وارد شو.</td></tr></tbody>
    </table>
   </div>
-  <p class="small">پایش خودکار هر ۶۰ ثانیه فقط تا زمانی انجام می‌شود که این صفحه باز و نشست تاریخچه فعال باشد؛ با بسته‌شدن صفحه پایش متوقف می‌شود. برخورد سطح با کندل بسته‌شده ۱ دقیقه‌ای ثبت می‌شود، نه اجرای واقعی سفارش یا سود قطعی. اگر یک کندل هم TP و هم SL را لمس کند، نتیجه مبهم ثبت می‌شود.</p>
+  <p class="small">پایش خودکار هر ۶۰ ثانیه فقط تا زمانی انجام می‌شود که این صفحه باز و نشست تاریخچه فعال باشد؛ با بسته‌شدن صفحه پایش متوقف می‌شود. اگر فاصله بررسی از پنجره ۳۰ کندلی عبور کند، شکاف داده ثبت می‌شود و نتیجه حدس زده نمی‌شود. برخورد سطح با کندل بسته‌شده ۱ دقیقه‌ای ثبت می‌شود، نه اجرای واقعی سفارش یا سود قطعی. اگر یک کندل هم TP و هم SL را لمس کند، نتیجه مبهم ثبت می‌شود.</p>
  </div>
 </section>
 
@@ -3970,6 +3970,7 @@ function setHistorySession(active){
  $("historyLogout").disabled=!active;
  $("historyRefresh").disabled=!active;
  $("historyPassword").disabled=active;
+ $("historyMonitorNow").disabled=!active;
 }
 function clearHistorySession(message){
  if(historyMonitorTimer){clearInterval(historyMonitorTimer);historyMonitorTimer=null;}
@@ -4096,7 +4097,7 @@ function renderHistory(){
    '<td>'+historyNumber(x.entry)+'</td><td>'+historyNumber(x.sl)+'</td>'+
    '<td>'+historyNumber(x.tp1)+'</td><td>'+historyNumber(x.tp2)+'</td><td>'+historyNumber(x.tp3)+'</td>'+
    '<td>'+historyNumber(x.score,0)+'</td>'+
-   '<td class="history-status">'+escapeHTML(displayStatus)+'<div class="small">قیمت آخر: '+historyNumber(tracked?.lastPrice)+' | '+escapeHTML(tracked?.lastCheckedAt?historyDate(tracked.lastCheckedAt):"بدون بررسی")+'</div></td>'+
+   '<td class="history-status">'+escapeHTML(displayStatus)+'<div class="small">قیمت آخر: '+historyNumber(tracked?.lastPrice,10)+' | '+escapeHTML(tracked?.lastCheckedAt?historyDate(tracked.lastCheckedAt):"بدون بررسی")+'</div></td>'+
    '<td><select data-history-index="'+i+'">'+options+'</select> <button class="btn history-save" data-history-index="'+i+'">ثبت</button></td>'+
   '</tr>';
  }).join("");
@@ -4203,7 +4204,7 @@ async function monitorOpenSignals({manual=false}={}){
    groups.get(symbol).push(item);
   }
   const results=await mapLimit([...groups.entries()],2,async([symbol,items])=>{
-   const candles=await getKlines(symbol,"Min1",500);
+   const candles=await getKlines(symbol,"Min1",30);
    const closed=candles.filter(c=>c.time+60000<=Date.now());
    let groupUpdated=0;
    for(const item of items){
@@ -4216,15 +4217,15 @@ async function monitorOpenSignals({manual=false}={}){
     const oldest=closed[0]?.time||0;
     const lastChecked=Number(state.lastCheckedCandle)||0;
     const from=lastChecked?lastChecked+60000:expectedStart;
-    if(!lastChecked&&oldest&&oldest>expectedStart){
+    if(oldest&&((!lastChecked&&oldest>expectedStart)||(lastChecked&&oldest>lastChecked+60000))){
      state.status="DATA_GAP";
-     state.reason="بخشی از تاریخچه کندل‌های یک‌دقیقه‌ای پس از زمان سیگنال در دسترس نیست؛ نتیجه گذشته قابل تأیید نیست.";
-     state.gapFrom=new Date(expectedStart).toISOString();
+     state.reason=lastChecked?"فاصله پایش از پنجره ۳۰ کندلی بیشتر شده است؛ برخوردهای احتمالی بین دو بررسی قابل تأیید نیست.":"بخشی از تاریخچه کندل‌های یک‌دقیقه‌ای پس از زمان سیگنال در دسترس نیست؛ نتیجه گذشته قابل تأیید نیست.";
+     state.gapFrom=new Date(lastChecked?lastChecked+60000:expectedStart).toISOString();
      state.gapTo=new Date(oldest).toISOString();
      state.lastCheckedCandle=closed.at(-1)?.time||null;
      state.lastCheckedAt=new Date().toISOString();
      state.lastPrice=closed.at(-1)?.close??null;
-     const oldResult=item.result&&typeof item.result==="object"?item.result:{};
+     const oldResult=item.result&&typeof item.result==="object"?item.result:(item.result?{legacyResult:String(item.result).slice(0,120)}:{});
      await historyRequest("/api/history?id="+encodeURIComponent(item.id),{
       method:"PATCH",body:{status:previousStatus,result:{...oldResult,tracker:state}}
      });
