@@ -1537,8 +1537,7 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
    if(bookAgeMs-bookAgeUncertaintyMs>=-1000&&
       bookAgeMs+bookAgeUncertaintyMs<=maxQuoteAgeMs)break;
    if(depthAttempt===0){
-    log("دفتر سفارش "+symbol+" در تلاش اول خارج از بازه یک‌ثانیه بود ("+Math.round(bookAgeMs)+"ms)؛ یک بار دریافت مجدد.");
-    await sleep(1050);
+    log("دفتر سفارش "+symbol+" در تلاش اول خارج از بازه یک‌ثانیه بود ("+Math.round(bookAgeMs)+"ms)؛ دریافت مجدد فوری، بدون مکث مصنوعی.");
    }
   }
   const bookAgeLowerMs=bookAgeMs-bookAgeUncertaintyMs;
@@ -3761,7 +3760,7 @@ async function testConnection(){
    depthSamples.push({attempt:depthAttempt+1,latencyMs:depthReceivedAt-depthStartedAt,ageMs:Math.round(bookAgeMs)});
    if(bookAgeMs-uncertaintyMs>=-1000&&
       bookAgeMs+uncertaintyMs<=1000)break;
-   if(depthAttempt===0)await sleep(1050);
+   // Retry immediately: do not add an artificial 1.05s delay to quote validation.
   }
   const tradeAgeMs=(tickerReceivedAt+offsetMs)-tradeTime;
   const bookAgeLowerMs=bookAgeMs-uncertaintyMs;
