@@ -789,6 +789,8 @@ async function scanMarket(){
   setScanStatus("پایان موفق | "+results.length+" تحلیل | "+errors+" خطا",true);
   log("پایان اسکن؛ تحلیل موفق "+results.length+"، خطا "+errors+"، سیگنال "+results.filter(x=>x.status!=="WAIT").length);
   updateSymbolSelect();
+  // Save only confirmed signals from this completed scan; failed scans never reuse stale results.
+  if(historySessionToken)await saveConfirmedSignals(results);
  }catch(e){
   $("scanProgress").textContent="خطا در اسکن: "+e.message;
   setScanStatus("خطا: "+e.message,false);
@@ -1038,6 +1040,7 @@ async function historyLogin(){
   $("historyPassword").value="";
   setHistorySession(true);
   historyStatus("ورود موفق است؛ نشست موقت فعال شد.",true);
+  historyBusy=false;
   await loadHistory();
   log("ورود به دفتر تاریخچه موفق بود.");
  }catch(e){
