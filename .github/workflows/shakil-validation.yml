@@ -17,19 +17,19 @@ jobs:
   syntax:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 24
       - name: Parse inline JavaScript in index.html
         run: |
           node <<'NODE'
           const fs = require('fs');
           const html = fs.readFileSync('index.html', 'utf8');
-          const scripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script\\s*>/gi)];
+          const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
           const inline = scripts.filter(([, attrs, body]) =>
-            !/\\bsrc\\s*=/i.test(attrs) &&
-            (!/\\btype\\s*=/i.test(attrs) || /\\btype\\s*=\\s*["']?(?:text|application)\\/javascript["']?/i.test(attrs)) &&
+            !/\bsrc\s*=/i.test(attrs) &&
+            (!/\btype\s*=/i.test(attrs) || /\btype\s*=\s*["']?(?:text|application)\/javascript["']?/i.test(attrs)) &&
             body.trim()
           );
           if (!inline.length) throw new Error('No inline JavaScript blocks found');
