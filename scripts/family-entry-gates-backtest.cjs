@@ -663,8 +663,8 @@ async function main(){
       const families=runFamilyConsensus(symbol,c5,c15,c1,c4,engines);
       const entryGates=runEntryGateVariants(symbol,c5,c15,c1,c4,families);
       for(const [id,r] of Object.entries(entryGates))console.log("Finished",symbol,id,"trades",r.trades,"winRate",r.winRatePct,"PF",r.profitFactor);
-      report.results.push({symbol,candles5m:c5.length,firstCandle:new Date(c5[0].time).toISOString(),
-        lastCandle:new Date(c5.at(-1).time).toISOString(),families,entryGates});
+      report.results.push({symbol,candles5m:c5.length,nativeCandles:{Min5:c5.length,Min15:c15.length,Min60:c1.length,Hour4:c4.length},
+        firstCandle:new Date(c5[0].time).toISOString(),lastCandle:new Date(c5.at(-1).time).toISOString(),families,entryGates});
     }catch(e){report.results.push({symbol,error:String(e?.message||e)});console.error("Failed",symbol,e.message);}
   }
   const valid=report.results.filter(x=>!x.error);
