@@ -8,7 +8,7 @@
 const fs = require("node:fs");
 
 const WORKER = (process.env.WORKER_URL || "https://shakil.m1358613m.workers.dev").replace(/\/$/, "");
-const API = "https://api.mexc.com/api/v1/contract";
+const API = "https://contract.mexc.com/api/v1/contract";
 const SYMBOL_INPUT = (process.env.SYMBOLS || "BTC_USDT,ETH_USDT,SOL_USDT,XRP_USDT,BNB_USDT,DOGE_USDT,ADA_USDT,AVAX_USDT,LINK_USDT,LTC_USDT,BCH_USDT,DOT_USDT,UNI_USDT,APT_USDT,SUI_USDT,NEAR_USDT,ARB_USDT,OP_USDT,INJ_USDT,FIL_USDT,ETC_USDT,ATOM_USDT,TRX_USDT,TON_USDT,SEI_USDT,TIA_USDT,WIF_USDT,PEPE_USDT,SHIB_USDT,HBAR_USDT,XLM_USDT,ICP_USDT,RUNE_USDT,AAVE_USDT,MKR_USDT,CRV_USDT,FET_USDT,GALA_USDT,SAND_USDT,MANA_USDT").trim();
 const AUTO_MOVERS = /^AUTO_MOVERS_40$/i.test(SYMBOL_INPUT);
 let SYMBOLS = AUTO_MOVERS ? [] : SYMBOL_INPUT.split(",").map(x => x.trim().toUpperCase()).filter(Boolean);
@@ -19,6 +19,8 @@ const SLIPPAGE = 0.0002;  // conservative 0.02% per side execution allowance
 const MAX_HOLD_BARS = 576; // 48 hours on 5m
 const CHUNK_BARS = 450;
 const FIVE_MIN = 300;
+const TF_SECONDS = { Min5:300, Min15:900, Min60:3600, Hour4:14400 };
+const TF_ORDER = ["Min5","Min15","Min60","Hour4"];
 const START = Math.floor(Date.now() / 1000) - DAYS * 86400;
 const END = Math.floor(Date.now() / 1000);
 
@@ -65,9 +67,9 @@ async function waitForRequestSlot() {
 function isRateLimitError(message) {
   return /too frequent|rate.?limit|429|too many requests|frequency|请求过于频繁/i.test(String(message || ""));
 }
-async function getChunk(symbol, from, to) {
+async function getChunk(symbol, interval, from, to) {
   const url = API + "/kline/" + encodeURIComponent(symbol) +
-    "?interval=Min5&start=" + from + "&end=" + to;
+    "?interval=" + encodeURIComponent(interval) + "&start=" + from + "&end=" + to;
   let lastError;
   for (let attempt = 0; attempt <= RATE_LIMIT_RETRIES; attempt++) {
     await waitForRequestSlot();
@@ -151,17 +153,25 @@ async function loadTickerUniverse() {
   };
   return unique.map(x => x.symbol);
 }
-async function loadHistory(symbol) {
+async function loadHistory(symbol, interval) {
+  const seconds = TF_SECONDS[interval];
+  if (!seconds) throw new Error("Unsupported native MEXC interval: " + interval);
   const all = new Map();
-  const chunkSeconds = CHUNK_BARS * FIVE_MIN;
-  for (let from = START; from < END; from += chunkSeconds) {
-    const part = await getChunk(symbol, from, Math.min(END, from + chunkSeconds));
-    for (const c of part) if (c.time / 1000 >= START && c.time / 1000 < END) all.set(c.time, c);
-    // Global request pacing in getChunk() controls API load across all symbols and chunks.
+  // Keep 140 native bars before the measured window so EMA/ATR warm-up matches
+  // the live scanner's 140-candle request at every historical decision point.
+  const fromStart = START - seconds * 140;
+  const chunkSeconds = CHUNK_BARS * seconds;
+  for (let from = fromStart; from < END; from += chunkSeconds) {
+    const part = await getChunk(symbol, interval, from, Math.min(END, from + chunkSeconds));
+    for (const c of part) {
+      const openSeconds = c.time / 1000;
+      if (openSeconds >= fromStart && openSeconds < END) all.set(c.time, c);
+    }
   }
-  const now = Date.now();
-  const currentBucket = Math.floor(now / 300000) * 300000;
-  return [...all.values()].filter(c => c.time < currentBucket).sort((a,b) => a.time-b.time);
+  const endMs = END * 1000;
+  return [...all.values()]
+    .filter(c => c.time + seconds * 1000 <= endMs)
+    .sort((a,b) => a.time-b.time);
 }
 function aggregate(candles, seconds) {
   const ms = seconds * 1000, groups = new Map();
@@ -451,29 +461,40 @@ function liveEntryMetrics(direction,c5,c15,marketPrice){
   if(c5.length<30)return {bodyPass:false,breakout:false,limitValid:false,rrAccepted:false,reason:"insufficient_5m"};
   const last=c5.at(-1),a=atr(c5);
   if(!(a>0))return {bodyPass:false,breakout:false,limitValid:false,rrAccepted:false,reason:"invalid_5m_atr"};
+  // Exact live body/ATR and first passing 4/5/6 closed-candle breakout checks.
   const ratio=Math.abs(last.close-last.open)/a;
-  const closeValues=c5.map(x=>x.close),e20=ema(closeValues,20).at(-1);
+  const e20=ema(c5.map(x=>x.close),20).at(-1);
   const checks=[4,5,6].map(bars=>{
     const window=c5.slice(-(bars+1),-1);
     const high=Math.max(...window.map(x=>x.high)),low=Math.min(...window.map(x=>x.low));
     const level=direction==="LONG"?high:low;
-    const passed=direction==="LONG"?last.close>high&&last.close>e20:last.close<low&&last.close<e20;
+    const passed=direction==="LONG"?last.close>high&&last.close>e20:
+      direction==="SHORT"?last.close<low&&last.close<e20:false;
     return {bars,high,low,level,passed};
   });
   const selected=checks.find(x=>x.passed)||null;
-  if(!selected)return {bodyRatio:ratio,bodyPass:ratio>=.20,breakout:false,limitValid:false,rrAccepted:false,checks,reason:"no_4_5_6_breakout"};
+  if(!selected)return {bodyRatio:ratio,bodyPass:ratio>=.20,breakout:false,limitValid:false,
+    rrAccepted:false,checks,reason:"no_4_5_6_breakout"};
   const level=selected.level;
   const limitEntry=direction==="LONG"?level+a*.05:level-a*.05;
+  const entryZone={low:level-a*.15,high:level+a*.15};
   const px=Number(marketPrice);
-  const sideValid=direction==="LONG"?px>limitEntry:px<limitEntry;
-  const gapPct=px>0?Math.abs(px-limitEntry)/px*100:Infinity;
-  const distanceATR=Math.abs(px-limitEntry)/a;
-  const limitValid=sideValid&&distanceATR<=1.5&&gapPct<=.30;
-  const z15=atr(c15);
-  const stopDistance=Math.max(z15*1.5,limitEntry*.002);
+  const marketValid=Number.isFinite(px)&&px>0;
+  const sideValid=marketValid&&(direction==="LONG"?px>limitEntry:direction==="SHORT"?px<limitEntry:false);
+  const inside=marketValid&&(direction==="LONG"?px<=entryZone.high:direction==="SHORT"?px>=entryZone.low:false);
+  const gapPct=marketValid?Math.abs(px-limitEntry)/px*100:Infinity;
+  const distanceATR=marketValid?Math.abs(px-limitEntry)/a:Infinity;
+  const limitReachable=sideValid&&inside&&distanceATR<=1.5;
+  const limitValid=limitReachable&&gapPct<=.30;
+  const a15=atr(c15);
+  if(!(a15>0))return {bodyRatio:ratio,bodyPass:ratio>=.20,breakout:true,
+    breakoutBars:selected.bars,limitEntry,marketPrice:px,limitValid:false,rrAccepted:false,
+    checks,reason:"invalid_15m_atr"};
+  const stopDistance=Math.max(a15*1.5,limitEntry*.002);
   const sl=direction==="LONG"?limitEntry-stopDistance:limitEntry+stopDistance;
   const tp1=direction==="LONG"?limitEntry+stopDistance:limitEntry-stopDistance;
   const tp2=direction==="LONG"?limitEntry+2*stopDistance:limitEntry-2*stopDistance;
+  // Mirrors calculateNetRewardRisk() at the live default fee input (0.06% per side).
   const fee=.0006;
   const riskAfterFees=stopDistance+fee*(limitEntry+sl);
   const netReward1=stopDistance-fee*(limitEntry+tp1);
@@ -481,11 +502,12 @@ function liveEntryMetrics(direction,c5,c15,marketPrice){
   const netRR=netReward2/Math.max(riskAfterFees,1e-12);
   const rrAccepted=netReward1>0&&netRR>=1.5;
   return {bodyRatio:ratio,bodyPass:ratio>=.20,breakout:true,breakoutBars:selected.bars,
-    breakoutLevel:level,atr5:a,atr15:z15,limitEntry,marketPrice:px,limitSideValid:sideValid,
-    limitGapPct:gapPct,limitDistanceATR:distanceATR,limitValid,stopDistance,sl,tp1,tp2,
-    netRRTP2:netRR,netReward1,rrAccepted,checks};
+    breakoutLevel:level,atr5:a,atr15:a15,limitEntry,entryZone,marketPrice:px,
+    limitSideValid:sideValid,priceInsideEntryZone:inside,limitGapPct:gapPct,
+    limitDistanceATR:distanceATR,limitReachable,limitValid,stopDistance,sl,tp1,tp2,
+    netRRTP2:netRR,netReward1,rrAccepted,checks,
+    marketPriceProxy:"last_closed_5m_close_not_historical_bid_ask"};
 }
-
 function runEntryGateVariants(symbol,c5,c15,c1,c4,familyResult){
   const candidates=new Map((familyResult?.FAMILY_2OF3?.signals||[]).map(x=>[x.signalTime,x]));
   const ids=["TREND_60_NEXT_OPEN","TRIGGER_NEXT_OPEN","LIMIT_FILL_6","NET_RR_1_5","SCALP_OPTIONAL"];
@@ -596,14 +618,15 @@ function splitStats(trades, midpoint){
 }
 
 async function main(){
-  const report={experiment:"FAMILY_ENTRY_GATES_60D_REPLAY",version:1,createdAt:new Date().toISOString(),
+  const report={experiment:"FAMILY_ENTRY_GATES_60D_NATIVE_TF_REPLAY",version:2,createdAt:new Date().toISOString(),
+    liveSourceBlobSha:"c01d48a43bd2d5a9fb8480b517e40079a0ae6fb5",
     periodDays:DAYS,start:new Date(START*1000).toISOString(),end:new Date(END*1000).toISOString(),symbols:SYMBOLS,
     universeSelection:{method:"fixed_predeclared_symbol_list",symbols:SYMBOLS},
     assumptions:{
       familyRules:"VOLUME=WHALE/FLOW, STRUCTURE=LIQ/SMC, TREND=TREND; family votes follow the reconstructed deployed family logic. Conflicts block; minimum consensus is 2 of 3.",
       trendStrength:"Reconstructs deployed trendStrengthScore: +50 direction match, +10 per aligned higher timeframe capped at 20, EMA20/EMA50 separation contribution capped at 15, EMA20 slope +5, RSI band +10. Gate >=60.",
       trigger:"Uses the deployed 5m closed-candle entryConfirmation logic: body/ATR >=0.20; close beyond the first passing 4/5/6 candle high/low and beyond EMA20.",
-      limit:"Uses deployed limit formula: breakout level +/-0.05 ATR; market must remain on valid side; distance <=1.5 ATR; gap <=0.30%. Market price approximated by signal candle close.",
+      limit:"Uses deployed entryConfirmation formula: breakout level +/-0.05 ATR; direction-side check; price must also remain inside the +/-0.15 ATR entry zone; distance <=1.5 ATR; gap <=0.30%. Historical market price is proxied by the last closed 5m close because historical bid/ask snapshots are unavailable.",
       fill:"For limit variants, a limit touch in the next 6 closed 5m candles is treated as filled at the limit price; no touch means expired. This is a conservative simplified touch-fill model, not an exchange queue simulation.",
       risk:"Stop distance=max(1.5 x closed 15m ATR, 0.20% of entry); TP1=1R, TP2=2R; 50% at TP1 and 50% at TP2/final exit; max hold 48h.",
       feePerSidePct:.06,slippagePerSidePct:.02,netRewardRisk:"Live net TP2 RR gate uses 0.06% fee per side and minimum 1.5; simulated trade PnL also includes 0.02% per-side slippage.",
@@ -613,19 +636,24 @@ async function main(){
     },
     results:[],aggregate:{families:{},entryGates:{}},completedSymbols:0,failedSymbols:0,status:"running",
     limitations:[
-      "This is a research replay, not the live scanner. Engine votes are reconstructed from the deployed source; they are not executed byte-for-byte.",
-      "Higher-timeframe candles are aggregated from 5m data and may differ from native MEXC candles.",
-      "Trend strength, trigger and Limit conditions are reconstructed from the current deployed browser source. Market price at decision time is approximated by the last closed 5m close.",
-      "Limit fills are simplified candle-touch fills within six 5m bars. Queue priority, partial fills, spread and actual order-book liquidity are not available historically.",
+      "This is a research replay, not the live scanner. Indicator and decision functions are ported from the pinned deployed source; the scanner is not executed byte-for-byte and live API/ticker/depth freshness checks cannot be reproduced historically.",
+      "Native MEXC contract candles are fetched independently for Min5, Min15, Min60 and Hour4; no higher-timeframe aggregation from 5m is used.",
+      "Trend strength, family votes, trigger geometry, limit-zone checks, and TP/SL formulas are ported from the pinned deployed browser source. The historical market-price input remains a 5m-close proxy, not the live ticker ask/bid or timestamped order-book executable quote.",
+      "Limit fills are simplified candle-touch fills within six 5m bars. Queue priority, partial fills, historical spread, timestamped bid/ask, and actual order-book liquidity are not available from this candle-only replay; a touch is not proof of an exchange fill.",
       "Fixed 40-symbol universe has survivorship/universe-selection bias and is not point-in-time all-contract replay.",
       "Each variant is isolated one-trade-at-a-time per symbol. Aggregate results are diagnostic, not portfolio returns; no leverage, funding, liquidation, capital allocation or correlated exposure."
     ]};
   for(const symbol of SYMBOLS){
     try{
       console.log("Downloading",symbol);
-      const c5=await loadHistory(symbol);
-      if(c5.length<300)throw new Error("Insufficient 5m history: "+c5.length+" candles");
-      const c15=aggregate(c5,900),c1=aggregate(c5,3600),c4=aggregate(c5,14400);
+      const history={};
+      // Fetch native MEXC contract klines for every timeframe used by the live scanner.
+      for (const tf of TF_ORDER) {
+        history[tf]=await loadHistory(symbol,tf);
+        const minimum=tf==="Hour4"?150:300;
+        if(history[tf].length<minimum)throw new Error("Insufficient native "+tf+" history: "+history[tf].length+" candles");
+      }
+      const c5=history.Min5,c15=history.Min15,c1=history.Min60,c4=history.Hour4;
       const engines={};
       for(const id of ENGINE_IDS){
         const r=runOneEngine(symbol,c5,c15,c1,c4,id);
