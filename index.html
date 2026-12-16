@@ -713,9 +713,18 @@ async function api(url,timeout=REQUEST_TIMEOUT,diagnostic=null){
  throw lastError||new Error("خطای ناشناخته شبکه");
 }
 
+// Serialize clock calibrations so concurrent symbol analyses do not run
+// competing PING sequences and inflate each other's round-trip measurements.
+let exchangeClockCalibrationQueue=Promise.resolve();
+function measureExchangeClock(sampleCount=3){
+ const run=exchangeClockCalibrationQueue.then(()=>measureExchangeClockNow(sampleCount));
+ exchangeClockCalibrationQueue=run.then(()=>undefined,()=>undefined);
+ return run;
+}
+
 // Calibrate exchange time with sequential PING samples and use the lowest-RTT
 // sample. Freshness is accepted only when the full uncertainty interval fits.
-async function measureExchangeClock(sampleCount=3){
+async function measureExchangeClockNow(sampleCount=3){
  const samples=[];
  for(let i=0;i<sampleCount;i++){
   const startedAt=Date.now();
