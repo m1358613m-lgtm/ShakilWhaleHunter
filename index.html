@@ -4028,14 +4028,44 @@ async function loadHistory(){
  if(!historySessionToken||historyBusy)return;
  historyBusy=true;
  $("historyRefresh").disabled=true;
- $("historySummary").textContent="در حال دریافت تاریخچه...";
+ $("historySummary").textContent="در حال دریافت همه صفحات تاریخچه...";
  try{
-  const data=await historyRequest("/api/history?limit=200");
-  historyItems=Array.isArray(data.items)?data.items:[];
+  const collected=[],seenIds=new Set(),seenFallback=new Set(),seenCursors=new Set();
+  let cursor=null,complete=false,pages=0,stoppedByGuard=false;
+  const maxPages=50;
+  do{
+   const params=new URLSearchParams({limit:"200"});
+   if(cursor)params.set("cursor",cursor);
+   const data=await historyRequest("/api/history?"+params.toString());
+   const pageItems=Array.isArray(data.items)?data.items:[];
+   for(const item of pageItems){
+    const id=item&&item.id!=null?String(item.id):"";
+    const fallback=[item?.symbol,item?.direction,item?.signalTime,item?.createdAt,item?.entry].map(v=>String(v??"")).join("|");
+    if(id){
+     if(seenIds.has(id))continue;
+     seenIds.add(id);
+    }else{
+     if(seenFallback.has(fallback))continue;
+     seenFallback.add(fallback);
+    }
+    collected.push(item);
+   }
+   pages++;
+   complete=data.complete===true;
+   const next=typeof data.cursor==="string"&&data.cursor.trim()?data.cursor:null;
+   if(complete){cursor=null;break}
+   if(!next){cursor=null;stoppedByGuard=true;break}
+   if(seenCursors.has(next)){cursor=null;stoppedByGuard=true;break}
+   seenCursors.add(next);
+   cursor=next;
+  }while(pages<maxPages);
+  historyItems=collected.sort((a,b)=>(Number(b.createdAt)||Number(b.signalTime)||0)-(Number(a.createdAt)||Number(a.signalTime)||0));
   renderHistory();
-  const suffix=data.complete===false?" | فهرست ممکن است ادامه داشته باشد.":"";
-  $("historySummary").textContent="تعداد رکوردهای دریافت‌شده: "+historyItems.length+suffix;
-  historyStatus("نشست فعال است؛ تاریخچه با موفقیت دریافت شد.",true);
+  const more=complete?"":" | هنوز صفحه بعدی از سرور اعلام شده یا پاسخ صفحه‌بندی ناقص است.";
+  const guard=pages>=maxPages&&cursor?" | برای جلوگیری از حلقه، دریافت پس از "+maxPages+" صفحه متوقف شد.":"";
+  const warning=stoppedByGuard?" | سرور ادامه فهرست را اعلام کرد اما cursor معتبر برنگرداند.":"";
+  $("historySummary").textContent="تعداد رکوردهای دریافت‌شده: "+historyItems.length+" | صفحات: "+pages+more+guard+warning;
+  historyStatus(complete?"نشست فعال است؛ همه صفحات تاریخچه دریافت شد.":"نشست فعال است؛ بخشی از تاریخچه دریافت شد.",true);
  }catch(e){
   $("historySummary").textContent="دریافت تاریخچه ناموفق بود: "+e.message;
   if(e.message!=="Unauthorized")historyStatus("خطای تاریخچه: "+e.message,false);
