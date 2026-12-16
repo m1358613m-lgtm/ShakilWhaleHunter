@@ -474,7 +474,7 @@ async function main(){
       rawDirectionalVotes:valid.reduce((a,x)=>a+x.engines[id].diagnostics.longVotes+x.engines[id].diagnostics.shortVotes,0),
       blockedWhileTradeOpen:valid.reduce((a,x)=>a+x.engines[id].diagnostics.blockedWhileTradeOpen,0)};
   }
-  for(const id of Object.keys(valid[0]?.families||{})){
+  for(const id of Object.keys(valid.find(x=>x.families)?.families||{})){
     const trades=valid.flatMap(x=>x.families[id].trades).sort((a,b)=>a.entryTime.localeCompare(b.entryTime));
     report.aggregate.families[id]={...engineStats(trades),rawConsensusSignals:valid.reduce((a,x)=>a+x.families[id].rawConsensusSignals,0),
       eligible:valid.reduce((a,x)=>a+x.families[id].diagnostics.eligible,0),
