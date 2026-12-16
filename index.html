@@ -3806,7 +3806,7 @@ async function testConnection(){
   log("QUOTE DIAGNOSTIC BTC_USDT:\n"+report);
 
   if(bookFresh&&quoteConsistent&&tradeFresh){
-   setConnection("Worker سالم است | دفتر سفارش تازه | اختلاف Ticker/Depth در محدوده مجاز ("+quoteDeltaBps.toFixed(2)+" bps) | نمونه‌ها با فاصله زمانی "+tickerDepthSampleGapMs+"ms دریافت شده‌اند",true);
+   setConnection("Worker سالم است | دفتر سفارش تازه | اختلاف Ticker/Depth در محدوده مجاز ("+quoteDeltaBps.toFixed(2)+" bps) | فاصله پاسخ Ticker تا شروع درخواست Depth (با احتساب کالیبراسیون ساعت): "+tickerDepthSampleGapMs+"ms دریافت شده‌اند",true);
    log("آزمایش endpointها موفق بود؛ هیچ اسکن بازاری اجرا نشد.");
   }else if(bookStale){
    setConnection("Worker سالم است اما دفتر سفارش قطعاً کهنه است ("+
