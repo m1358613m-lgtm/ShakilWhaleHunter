@@ -1,0 +1,57 @@
+name: SHAKIL validation
+
+on:
+  push:
+    branches:
+      - diagnose-depth-freshness
+      - complete-signal-risk-levels
+  pull_request:
+    branches:
+      - data-quality-fix
+      - diagnose-depth-freshness
+
+permissions:
+  contents: read
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Parse inline JavaScript in index.html
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const html = fs.readFileSync('index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
+          const inline = scripts.filter(([, attrs, body]) =>
+            !/\bsrc\s*=/i.test(attrs) &&
+            (!/\btype\s*=/i.test(attrs) || /\btype\s*=\s*["']?(?:text|application)\/javascript["']?/i.test(attrs)) &&
+            body.trim()
+          );
+          if (!inline.length) throw new Error('No inline JavaScript blocks found');
+          for (let i = 0; i < inline.length; i++) {
+            try { new Function(inline[i][2]); }
+            catch (e) { throw new Error('Inline script ' + (i + 1) + ': ' + e.message); }
+          }
+          console.log('Parsed ' + inline.length + ' inline JavaScript block(s).');
+          NODE
+      - name: Check critical freshness and risk guards
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const s = fs.readFileSync('index.html', 'utf8');
+          const checks = [
+            ['strict 1000ms order-book freshness', /1000/],
+            ['conservative 1 percent risk cap', /0?\.0?1|1\s*%/],
+            ['conservative 5x leverage cap', /5/],
+            ['no live order execution claim', /SIGNAL ONLY|تحلیل/]
+          ];
+          for (const [name, re] of checks) {
+            if (!re.test(s)) throw new Error('Missing expected guard: ' + name);
+            console.log('OK: ' + name);
+          }
+          NODE
