@@ -600,7 +600,7 @@ async function main(){
     periodDays:DAYS,start:new Date(START*1000).toISOString(),end:new Date(END*1000).toISOString(),symbols:SYMBOLS,
     universeSelection:{method:"fixed_predeclared_symbol_list",symbols:SYMBOLS},
     assumptions:{
-      familyRules:"VOLUME=WHale/FLOW, STRUCTURE=LIQ/SMC, TREND=TREND; family votes follow the reconstructed deployed family logic. Conflicts block; minimum consensus is 2 of 3.",
+      familyRules:"VOLUME=WHALE/FLOW, STRUCTURE=LIQ/SMC, TREND=TREND; family votes follow the reconstructed deployed family logic. Conflicts block; minimum consensus is 2 of 3.",
       trendStrength:"Reconstructs deployed trendStrengthScore: +50 direction match, +10 per aligned higher timeframe capped at 20, EMA20/EMA50 separation contribution capped at 15, EMA20 slope +5, RSI band +10. Gate >=60.",
       trigger:"Uses the deployed 5m closed-candle entryConfirmation logic: body/ATR >=0.20; close beyond the first passing 4/5/6 candle high/low and beyond EMA20.",
       limit:"Uses deployed limit formula: breakout level +/-0.05 ATR; market must remain on valid side; distance <=1.5 ATR; gap <=0.30%. Market price approximated by signal candle close.",
