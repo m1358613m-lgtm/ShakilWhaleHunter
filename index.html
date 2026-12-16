@@ -740,6 +740,20 @@ async function measureExchangeClockNow(sampleCount=3){
  return {...best,samples,sampleCount:samples.length,checkedAt:new Date(best.receivedAt).toISOString()};
 }
 
+// Classify why a timestamped depth snapshot cannot meet the strict freshness window.
+// Diagnostic only: this never relaxes or overrides the 1000ms acceptance gate.
+function classifyDepthFreshnessSample(sample,maxAgeMs=1000){
+ const uncertainty=Math.max(0,Number(sample.clockUncertaintyMs)||0);
+ const startAge=Number(sample.snapshotAgeAtRequestStartMs);
+ const responseAge=Number(sample.snapshotAgeAtResponseMs);
+ const latency=Math.max(0,Number(sample.latencyMs)||0);
+ if(Number.isFinite(startAge)&&startAge-uncertainty>maxAgeMs)return "SNAPSHOT_STALE_BEFORE_REQUEST";
+ if(Number.isFinite(responseAge)&&responseAge+uncertainty < -maxAgeMs)return "FUTURE_TIMESTAMP_OUTSIDE_CLOCK_UNCERTAINTY";
+ if(latency>maxAgeMs)return "DEPTH_RESPONSE_LATENCY_OVER_1000MS";
+ if(Number.isFinite(responseAge)&&responseAge+uncertainty>maxAgeMs)return "FRESHNESS_UNCERTAINTY_EXCEEDS_LIMIT";
+ return "WITHIN_FRESHNESS_WINDOW";
+}
+
 // Keep calibration and both depth attempts in one queue slot. Other PING
 // calibrations wait until this symbol's depth validation has completed.
 function withFreshDepthClock(task,sampleCount=3){
@@ -1565,6 +1579,13 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
     snapshotAgeAtRequestStartMs:Number((requestStartExchangeTime-bookTimestamp).toFixed(1)),
     snapshotAgeAtResponseMs:Number(bookAgeMs.toFixed(1))
    });
+   const sampleReason=classifyDepthFreshnessSample(depthSamples[depthSamples.length-1],maxQuoteAgeMs);
+   depthSamples[depthSamples.length-1].freshnessReason=sampleReason;
+   log("تشخیص Depth "+symbol+" تلاش "+(depthAttempt+1)+": "+sampleReason+
+    " | latency "+Math.round(depthReceivedAt-depthRequestStartedAt)+"ms"+
+    " | سن در شروع "+Math.round(requestStartExchangeTime-bookTimestamp)+"ms"+
+    " | سن هنگام دریافت "+Math.round(bookAgeMs)+"ms"+
+    " | عدم‌قطعیت ±"+Math.round(bookAgeUncertaintyMs)+"ms.");
    if(bookAgeMs-bookAgeUncertaintyMs>=-1000&&
       bookAgeMs+bookAgeUncertaintyMs<=maxQuoteAgeMs)break;
    if(depthAttempt===0){
