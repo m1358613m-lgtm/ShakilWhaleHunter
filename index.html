@@ -473,16 +473,16 @@ MFE بیشترین حرکت مساعد و MAE بیشترین حرکت نامسا
  </div>
  <div class="panel">
   <div class="actions" style="justify-content:space-between;align-items:center;margin-top:0">
-   <h2 style="margin:0">دفتر ثبت سیگنال‌ها</h2><button class="btn" id="historyRefresh" disabled>به‌روزرسانی</button>
+   <h2 style="margin:0">دفتر ثبت سیگنال‌ها</h2><div class="actions" style="margin:0"><button class="btn" id="historyRefresh" disabled>به‌روزرسانی</button><button class="btn primary" id="historyMonitorNow" disabled>بررسی قیمت TP/SL</button></div>
   </div>
-  <div id="historySummary" class="small" style="margin:9px 0">تاریخچه هنوز بارگذاری نشده است.</div>
+  <div id="historySummary" class="small" style="margin:9px 0">تاریخچه هنوز بارگذاری نشده است.</div><div id="historyMonitorStatus" class="small" style="margin:6px 0">پایش قیمت پس از ورود به تاریخچه فعال می‌شود.</div>
   <div class="tablewrap">
    <table style="min-width:1050px">
     <thead><tr><th>زمان</th><th>نماد</th><th>جهت</th><th>ورود</th><th>حد ضرر</th><th>TP1</th><th>TP2</th><th>TP3</th><th>قدرت</th><th>وضعیت</th><th>ثبت نتیجه دستی</th></tr></thead>
     <tbody id="historyRows"><tr><td colspan="11" class="muted">برای مشاهده وارد شو.</td></tr></tbody>
    </table>
   </div>
-  <p class="small">وضعیت TP و SL فقط با انتخاب دستی ثبت می‌شود؛ برنامه هنوز قیمت را برای تعیین خودکار نتیجه معامله پایش نمی‌کند. سیگنال‌های WAIT و کاندیداها ذخیره نمی‌شوند.</p>
+  <p class="small">پایش خودکار هر ۶۰ ثانیه فقط تا زمانی انجام می‌شود که این صفحه باز و نشست تاریخچه فعال باشد؛ با بسته‌شدن صفحه پایش متوقف می‌شود. اگر فاصله بررسی از پنجره ۳۰ کندلی عبور کند، شکاف داده ثبت می‌شود و نتیجه حدس زده نمی‌شود. برخورد سطح با کندل بسته‌شده ۱ دقیقه‌ای ثبت می‌شود، نه اجرای واقعی سفارش یا سود قطعی. اگر یک کندل هم TP و هم SL را لمس کند، نتیجه مبهم ثبت می‌شود.</p>
  </div>
 </section>
 
@@ -526,6 +526,7 @@ const MIN_TREND_STRENGTH=60;
 const MIN_NET_RR_TP2=1.5;
 
 const TF={
+ Min1:{ms:60000,label:"1m"},
  Min5:{ms:300000,label:"5m"},
  Min15:{ms:900000,label:"15m"},
  Min60:{ms:3600000,label:"1h"},
@@ -3946,6 +3947,9 @@ async function openMoversReport(file){
 let historySessionToken=null;
 let historyItems=[];
 let historyBusy=false;
+let historyMonitorBusy=false;
+let historyMonitorTimer=null;
+const HISTORY_MONITOR_INTERVAL_MS=60000;
 function historyStatus(message,ok=false){
  const el=$("historyAuthStatus");
  if(el){el.textContent=message;el.className="small "+(ok?"good":"warn")}
@@ -3966,8 +3970,10 @@ function setHistorySession(active){
  $("historyLogout").disabled=!active;
  $("historyRefresh").disabled=!active;
  $("historyPassword").disabled=active;
+ $("historyMonitorNow").disabled=!active;
 }
 function clearHistorySession(message){
+ if(historyMonitorTimer){clearInterval(historyMonitorTimer);historyMonitorTimer=null;}
  historySessionToken=null;
  historyItems=[];
  setHistorySession(false);
@@ -4005,6 +4011,7 @@ async function historyLogin(){
   historyStatus("ورود موفق است؛ نشست موقت فعال شد.",true);
   historyBusy=false;
   await loadHistory();
+  startHistoryMonitor();
   log("ورود به دفتر تاریخچه موفق بود.");
  }catch(e){
   $("historyPassword").value="";
@@ -4090,7 +4097,7 @@ function renderHistory(){
    '<td>'+historyNumber(x.entry)+'</td><td>'+historyNumber(x.sl)+'</td>'+
    '<td>'+historyNumber(x.tp1)+'</td><td>'+historyNumber(x.tp2)+'</td><td>'+historyNumber(x.tp3)+'</td>'+
    '<td>'+historyNumber(x.score,0)+'</td>'+
-   '<td class="history-status">'+escapeHTML(current)+'</td>'+
+   '<td class="history-status">'+escapeHTML(displayStatus)+'<div class="small">قیمت آخر: '+historyNumber(tracked?.lastPrice,10)+' | '+escapeHTML(tracked?.lastCheckedAt?historyDate(tracked.lastCheckedAt):"بدون بررسی")+'</div></td>'+
    '<td><select data-history-index="'+i+'">'+options+'</select> <button class="btn history-save" data-history-index="'+i+'">ثبت</button></td>'+
   '</tr>';
  }).join("");
@@ -4143,6 +4150,157 @@ async function saveConfirmedSignals(scanResults){
 }
 
 
+/* AUTOMATED TP/SL LEVEL MONITOR — closed 1m candles, no order execution */
+function historyTracker(item){
+ const result=item&&item.result&&typeof item.result==="object"?item.result:{};
+ const existing=result.tracker&&typeof result.tracker==="object"?result.tracker:null;
+ if(existing)return {...existing,hits:Array.isArray(existing.hits)?existing.hits:[]};
+ return {
+  version:1,status:String(item.status||"OPEN").toUpperCase(),
+  source:"MEXC_CLOSED_1M_OHLC",hits:[],lastCheckedCandle:null,
+  lastCheckedAt:null,lastPrice:null,reason:"",
+  entryAssumption:"Signal level monitoring only; no entry fill is confirmed."
+ };
+}
+function historyMonitorStatus(message,ok=false){
+ const el=$("historyMonitorStatus");
+ if(el){el.textContent=message;el.className="small "+(ok?"good":"warn");}
+}
+function startHistoryMonitor(){
+ if(historyMonitorTimer)clearInterval(historyMonitorTimer);
+ if(!historySessionToken)return;
+ $("historyMonitorNow").disabled=false;
+ historyMonitorStatus("پایش خودکار هنگام بازبودن صفحه فعال است؛ فاصله بررسی ۶۰ ثانیه.",true);
+ monitorOpenSignals({manual:false});
+ historyMonitorTimer=setInterval(()=>{
+  if(historySessionToken&&!document.hidden)monitorOpenSignals({manual:false});
+ },HISTORY_MONITOR_INTERVAL_MS);
+}
+function stopHistoryMonitor(){
+ if(historyMonitorTimer){clearInterval(historyMonitorTimer);historyMonitorTimer=null;}
+ $("historyMonitorNow").disabled=true;
+}
+async function monitorOpenSignals({manual=false}={}){
+ if(!historySessionToken){historyMonitorStatus("برای پایش، ابتدا وارد دفتر تاریخچه شو.");return;}
+ if(historyMonitorBusy)return;
+ const open=historyItems.filter(item=>{
+  const status=String(item.status||"OPEN").toUpperCase();
+  const t=historyTracker(item);
+  return ["OPEN","TP1","TP2"].includes(status)&&!["AMBIGUOUS","DATA_GAP","TP3","SL"].includes(t.status);
+ });
+ if(!open.length){
+  historyMonitorStatus("سیگنال فعالِ قابل پایش وجود ندارد.",true);
+  return;
+ }
+ historyMonitorBusy=true;
+ $("historyMonitorNow").disabled=true;
+ historyMonitorStatus("در حال بررسی کندل‌های بسته‌شده ۱ دقیقه‌ای برای "+open.length+" سیگنال...");
+ let checked=0,updated=0,errors=0;
+ try{
+  const groups=new Map();
+  for(const item of open){
+   const symbol=String(item.symbol||"").toUpperCase();
+   if(!groups.has(symbol))groups.set(symbol,[]);
+   groups.get(symbol).push(item);
+  }
+  const results=await mapLimit([...groups.entries()],2,async([symbol,items])=>{
+   const candles=await getKlines(symbol,"Min1",30);
+   const closed=candles.filter(c=>c.time+60000<=Date.now());
+   let groupUpdated=0;
+   for(const item of items){
+    const state=historyTracker(item);
+    const previousStatus=String(item.status||"OPEN").toUpperCase();
+    if(["AMBIGUOUS","DATA_GAP","TP3","SL"].includes(state.status))continue;
+    const signalValue=Number(item.signalTime??item.createdAt);
+    const signalMs=Number.isFinite(signalValue)?(signalValue<1e12?signalValue*1000:signalValue):Number(item.createdAt)||Date.now();
+    const expectedStart=Math.ceil(signalMs/60000)*60000;
+    const oldest=closed[0]?.time||0;
+    const lastChecked=Number(state.lastCheckedCandle)||0;
+    const from=lastChecked?lastChecked+60000:expectedStart;
+    if(oldest&&((!lastChecked&&oldest>expectedStart)||(lastChecked&&oldest>lastChecked+60000))){
+     state.status="DATA_GAP";
+     state.reason=lastChecked?"فاصله پایش از پنجره ۳۰ کندلی بیشتر شده است؛ برخوردهای احتمالی بین دو بررسی قابل تأیید نیست.":"بخشی از تاریخچه کندل‌های یک‌دقیقه‌ای پس از زمان سیگنال در دسترس نیست؛ نتیجه گذشته قابل تأیید نیست.";
+     state.gapFrom=new Date(lastChecked?lastChecked+60000:expectedStart).toISOString();
+     state.gapTo=new Date(oldest).toISOString();
+     state.lastCheckedCandle=closed.at(-1)?.time||null;
+     state.lastCheckedAt=new Date().toISOString();
+     state.lastPrice=closed.at(-1)?.close??null;
+     const oldResult=item.result&&typeof item.result==="object"?item.result:(item.result?{legacyResult:String(item.result).slice(0,120)}:{});
+     await historyRequest("/api/history?id="+encodeURIComponent(item.id),{
+      method:"PATCH",body:{status:previousStatus,result:{...oldResult,tracker:state}}
+     });
+     groupUpdated++;
+     continue;
+    }
+    const fresh=closed.filter(c=>c.time>=from);
+    if(!fresh.length)continue;
+    let status=previousStatus;
+    let rank=status==="TP1"?1:status==="TP2"?2:0;
+    const isLong=String(item.direction).toUpperCase()==="LONG";
+    const sl=Number(item.sl);
+    const targets=[Number(item.tp1),Number(item.tp2),Number(item.tp3)];
+    if(!(sl>0&&targets.every(v=>Number.isFinite(v)&&v>0)))throw new Error("سطوح SL/TP نامعتبر برای "+item.id);
+    let touched=false;
+    for(const candle of fresh){
+     const stopHit=isLong?candle.low<=sl:candle.high>=sl;
+     const hitRanks=[];
+     for(let r=rank;r<3;r++){
+      const hit=isLong?candle.high>=targets[r]:candle.low<=targets[r];
+      if(hit)hitRanks.push(r+1);else break;
+     }
+     const targetHit=hitRanks.length>0;
+     state.lastCheckedCandle=candle.time;
+     state.lastCheckedAt=new Date().toISOString();
+     state.lastPrice=candle.close;
+     if(stopHit&&targetHit){
+      state.status="AMBIGUOUS";
+      state.reason="در یک کندل ۱ دقیقه‌ای هم حدضرر و هم حداقل یک هدف لمس شده‌اند؛ ترتیب برخورد از OHLC قابل تشخیص نیست.";
+      state.hits.push({level:"AMBIGUOUS",candleTime:candle.time,open:candle.open,high:candle.high,low:candle.low,close:candle.close,observedAt:Date.now()});
+      touched=true;
+      break;
+     }
+     if(stopHit){
+      state.status="SL";
+      state.hits.push({level:"SL",price:sl,candleTime:candle.time,open:candle.open,high:candle.high,low:candle.low,close:candle.close,observedAt:Date.now()});
+      status="SL";touched=true;break;
+     }
+     if(targetHit){
+      for(const hitRank of hitRanks){
+       const level=targets[hitRank-1];
+       state.hits.push({level:"TP"+hitRank,price:level,candleTime:candle.time,open:candle.open,high:candle.high,low:candle.low,close:candle.close,observedAt:Date.now()});
+       rank=hitRank;
+      }
+      status="TP"+rank;
+      state.status=status;
+      touched=true;
+      if(rank===3)break;
+     }
+    }
+    const oldResult=item.result&&typeof item.result==="object"?item.result:{};
+    await historyRequest("/api/history?id="+encodeURIComponent(item.id),{
+     method:"PATCH",body:{status,result:{...oldResult,tracker:state}}
+    });
+    groupUpdated++;
+   }
+   return groupUpdated;
+  });
+  for(const result of results){
+   if(result&&result.error)errors++;
+   else{checked++;updated+=Number(result)||0;}
+  }
+  if(updated>0)await loadHistory();
+  const message="گروه نمادهای بررسی‌شده: "+checked+" | رکوردهای به‌روزشده: "+updated+" | خطا: "+errors;
+  historyMonitorStatus((manual?"بررسی دستی انجام شد. ":"")+message,errors===0);
+  if(updated)log("پایش TP/SL: "+updated+" رکورد به‌روزرسانی شد؛ خطا: "+errors+".");
+ }catch(e){
+  historyMonitorStatus("خطا در پایش TP/SL: "+e.message,false);
+  log("خطای پایش TP/SL: "+e.message);
+ }finally{
+  historyMonitorBusy=false;
+  $("historyMonitorNow").disabled=!historySessionToken;
+ }
+}
+
 /* EVENTS */
 document.querySelectorAll("nav button").forEach(btn=>{
  btn.onclick=()=>showPage(btn.dataset.page);
@@ -4151,7 +4309,8 @@ document.querySelectorAll("nav button").forEach(btn=>{
 $("scanBtn").onclick=scanMarket;
 $("historyLogin").onclick=historyLogin;
 $("historyLogout").onclick=historyLogout;
-$("historyRefresh").onclick=loadHistory;
+$("historyRefresh").onclick=async()=>{await loadHistory();await monitorOpenSignals({manual:true});};
+$("historyMonitorNow").onclick=()=>monitorOpenSignals({manual:true});
 $("historyPassword").addEventListener("keydown",e=>{if(e.key==="Enter")historyLogin()});
 $("customScanBtn").onclick=scanCustomSymbol;
 $("customSymbol").addEventListener("keydown",e=>{if(e.key==="Enter")scanCustomSymbol();});
