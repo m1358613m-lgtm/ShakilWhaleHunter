@@ -740,6 +740,17 @@ async function measureExchangeClockNow(sampleCount=3){
  return {...best,samples,sampleCount:samples.length,checkedAt:new Date(best.receivedAt).toISOString()};
 }
 
+// Keep calibration and both depth attempts in one queue slot. Other PING
+// calibrations wait until this symbol's depth validation has completed.
+function withFreshDepthClock(task,sampleCount=3){
+ const run=exchangeClockCalibrationQueue.then(async()=>{
+  const clock=await measureExchangeClockNow(sampleCount);
+  return task(clock);
+ });
+ exchangeClockCalibrationQueue=run.then(()=>undefined,()=>undefined);
+ return run;
+}
+
 /* CANDLE DATA */
 function normalizeKlines(raw){
  let arr=parseArray(raw);
@@ -1516,18 +1527,16 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
  // trend gates pass. A candidate still cannot become a signal without fresh depth.
  if(consensusReady&&trendAligned&&strength>=requiredStrength){
   const maxQuoteAgeMs=1000;
-  // Recalibrate immediately before the live order-book request. The scan-wide
-  // clock sample may be stale after four candle requests and batch scheduling.
-  const depthClock=await measureExchangeClock(3);
-  const depthClockMeasuredAt=Date.now();
-  const bookAgeUncertaintyMs=Number(depthClock.uncertaintyMs)||0;
-  log("کالیبراسیون تازه پیش از Depth برای "+symbol+": RTT "+
-   Math.round(depthClock.rttMs)+"ms؛ اختلاف ساعت "+
-   Math.round(depthClock.offsetMs)+"ms؛ عدم‌قطعیت ±"+
-   Math.round(bookAgeUncertaintyMs)+"ms.");
-  const depthSamples=[];
-  let depthRaw=null,depth=null,depthRequestStartedAt=0,depthReceivedAt=0;
-  let bids=[],asks=[],bookBid=NaN,bookAsk=NaN,bookTimestamp=NaN,bookAgeMs=NaN;
+  const depthResult=await withFreshDepthClock(async depthClock=>{
+   const depthClockMeasuredAt=Date.now();
+   const bookAgeUncertaintyMs=Number(depthClock.uncertaintyMs)||0;
+   log("کالیبراسیون تازه پیش از Depth برای "+symbol+": RTT "+
+    Math.round(depthClock.rttMs)+"ms؛ اختلاف ساعت "+
+    Math.round(depthClock.offsetMs)+"ms؛ عدم‌قطعیت ±"+
+    Math.round(bookAgeUncertaintyMs)+"ms.");
+   const depthSamples=[];
+   let depthRaw=null,depth=null,depthRequestStartedAt=0,depthReceivedAt=0;
+   let bids=[],asks=[],bookBid=NaN,bookAsk=NaN,bookTimestamp=NaN,bookAgeMs=NaN;
   for(let depthAttempt=0;depthAttempt<2;depthAttempt++){
    depthRequestStartedAt=Date.now();
    depthRaw=await api(API_BASE+"/depth/"+encodeURIComponent(symbol));
@@ -1562,6 +1571,13 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
     log("دفتر سفارش "+symbol+" در تلاش اول خارج از بازه یک‌ثانیه بود ("+Math.round(bookAgeMs)+"ms)؛ دریافت مجدد فوری، بدون مکث مصنوعی.");
    }
   }
+   return {depthClock,depthClockMeasuredAt,bookAgeUncertaintyMs,depthSamples,
+    depthRaw,depth,depthRequestStartedAt,depthReceivedAt,bids,asks,
+    bookBid,bookAsk,bookTimestamp,bookAgeMs};
+  });
+  const {depthClock,depthClockMeasuredAt,bookAgeUncertaintyMs,depthSamples,
+   depthRaw,depth,depthRequestStartedAt,depthReceivedAt,bids,asks,
+   bookBid,bookAsk,bookTimestamp,bookAgeMs}=depthResult;
   const bookAgeLowerMs=bookAgeMs-bookAgeUncertaintyMs;
   const bookAgeUpperMs=bookAgeMs+bookAgeUncertaintyMs;
   if(bookAgeLowerMs < -1000 || bookAgeUpperMs > maxQuoteAgeMs){
