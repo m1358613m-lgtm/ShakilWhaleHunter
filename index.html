@@ -54,6 +54,10 @@ tr:hover{background:#172131}
 details{border:1px solid var(--line);border-radius:8px;padding:10px;margin:8px 0;background:#0d131d}
 summary{cursor:pointer;color:var(--gold)}
 footer{text-align:center;color:var(--muted);padding:18px;font-size:10px;line-height:2}
+
+#historyPassword{direction:ltr;text-align:left}
+#historyRows select{min-width:110px}
+.history-status{font-weight:bold;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -69,6 +73,7 @@ footer{text-align:center;color:var(--muted);padding:18px;font-size:10px;line-hei
 <button data-page="scanner">اسکنر و موتورها</button>
 <button data-page="details">جزئیات تحلیل</button>
 <button data-page="risk">مدیریت ریسک</button>
+<button data-page="history">تاریخچه سیگنال‌ها</button>
 <button data-page="diagnostics">عیب‌یابی</button>
 </nav>
 
@@ -175,6 +180,32 @@ DATA = داده ناکافی یا کهنه است.<br>
 <div class="actions"><button class="btn primary" id="calcRisk">محاسبه ریسک</button></div>
 <div id="riskOutput" class="small">قیمت ورود و حد ضرر را وارد کن.</div>
 </div>
+</section>
+
+
+<section class="page" id="history">
+ <div class="panel">
+  <h2>ورود امن و تاریخچه سیگنال‌ها</h2>
+  <div class="small">رمز فقط برای ورود به Worker ارسال می‌شود. نشست در حافظه همین صفحه نگهداری می‌شود و با بستن یا تازه‌سازی صفحه باید دوباره وارد شوی. هیچ سفارش واقعی ثبت نمی‌شود.</div>
+  <div class="grid" style="margin-top:10px">
+   <div><label for="historyPassword">رمز ورود</label><input id="historyPassword" type="password" autocomplete="current-password" placeholder="رمز ورود Worker"></div>
+   <div style="display:flex;align-items:end;gap:8px"><button class="btn primary" id="historyLogin">ورود</button><button class="btn" id="historyLogout" disabled>خروج</button></div>
+  </div>
+  <div id="historyAuthStatus" class="small" style="margin-top:9px">برای مشاهده و ذخیره تاریخچه وارد شو.</div>
+ </div>
+ <div class="panel">
+  <div class="actions" style="justify-content:space-between;align-items:center;margin-top:0">
+   <h2 style="margin:0">دفتر ثبت سیگنال‌ها</h2><button class="btn" id="historyRefresh" disabled>به‌روزرسانی</button>
+  </div>
+  <div id="historySummary" class="small" style="margin:9px 0">تاریخچه هنوز بارگذاری نشده است.</div>
+  <div class="tablewrap">
+   <table style="min-width:1050px">
+    <thead><tr><th>زمان</th><th>نماد</th><th>جهت</th><th>ورود</th><th>حد ضرر</th><th>TP1</th><th>TP2</th><th>TP3</th><th>قدرت</th><th>وضعیت</th><th>ثبت نتیجه دستی</th></tr></thead>
+    <tbody id="historyRows"><tr><td colspan="11" class="muted">برای مشاهده وارد شو.</td></tr></tbody>
+   </table>
+  </div>
+  <p class="small">وضعیت TP و SL فقط با انتخاب دستی ثبت می‌شود؛ برنامه هنوز قیمت را برای تعیین خودکار نتیجه معامله پایش نمی‌کند. سیگنال‌های WAIT و کاندیداها ذخیره نمی‌شوند.</p>
+ </div>
 </section>
 
 <section class="page" id="diagnostics">
@@ -945,6 +976,176 @@ async function testConnection(){
  }
 }
 
+
+/* SECURE SIGNAL HISTORY: session token stays in memory only */
+let historySessionToken=null;
+let historyItems=[];
+let historyBusy=false;
+function historyStatus(message,ok=false){
+ const el=$("historyAuthStatus");
+ if(el){el.textContent=message;el.className="small "+(ok?"good":"warn")}
+}
+function historyNumber(v,d=6){
+ if(v===null||v===undefined||v==="")return "—";
+ const n=Number(v);
+ return Number.isFinite(n)?n.toLocaleString("en-US",{maximumFractionDigits:d}):"—";
+}
+function historyDate(v){
+ if(v===null||v===undefined||v==="")return "—";
+ let n=typeof v==="number"?v:Number(v);
+ if(Number.isFinite(n)){if(n<1e12)n*=1000;const d=new Date(n);return Number.isNaN(d.getTime())?"—":d.toLocaleString("fa-IR")}
+ const d=new Date(v);return Number.isNaN(d.getTime())?"—":d.toLocaleString("fa-IR");
+}
+function setHistorySession(active){
+ $("historyLogin").disabled=active;
+ $("historyLogout").disabled=!active;
+ $("historyRefresh").disabled=!active;
+ $("historyPassword").disabled=active;
+}
+function clearHistorySession(message){
+ historySessionToken=null;
+ historyItems=[];
+ setHistorySession(false);
+ $("historyRows").innerHTML='<tr><td colspan="11" class="muted">برای مشاهده وارد شو.</td></tr>';
+ $("historySummary").textContent="تاریخچه در دسترس نیست.";
+ if(message)historyStatus(message,false);
+}
+async function historyRequest(path,options={}){
+ if(!historySessionToken)throw new Error("ابتدا وارد حساب تاریخچه شو.");
+ const headers={Accept:"application/json","Content-Type":"application/json","Authorization":"Bearer "+historySessionToken,...(options.headers||{})};
+ const response=await fetch(WORKER_URL+path,{method:options.method||"GET",headers,body:options.body?JSON.stringify(options.body):undefined,cache:"no-store"});
+ let data={};try{data=await response.json()}catch(_){throw new Error("پاسخ Worker JSON معتبر نیست.")}
+ if(response.status===401||response.status===403){
+  clearHistorySession("نشست معتبر نیست یا منقضی شده؛ دوباره وارد شو.");
+  throw new Error("Unauthorized");
+ }
+ if(!response.ok||data.success===false)throw new Error(data.error||data.message||("HTTP "+response.status));
+ return data;
+}
+async function historyLogin(){
+ if(historyBusy)return;
+ const password=$("historyPassword").value;
+ if(!password){historyStatus("رمز ورود را وارد کن.",false);return}
+ historyBusy=true;$("historyLogin").disabled=true;
+ historyStatus("در حال بررسی رمز ورود...",false);
+ try{
+  const response=await fetch(WORKER_URL+"/api/login",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({password}),cache:"no-store"});
+  let data={};try{data=await response.json()}catch(_){throw new Error("پاسخ ورود معتبر نیست.")}
+  if(!response.ok||data.success===false)throw new Error(data.error||data.message||("HTTP "+response.status));
+  const token=data.token||data.sessionToken||data.session?.token;
+  if(typeof token!=="string"||token.length<20)throw new Error("ورود پاسخ موفق داد اما توکن نشست در پاسخ وجود ندارد.");
+  historySessionToken=token;
+  $("historyPassword").value="";
+  setHistorySession(true);
+  historyStatus("ورود موفق است؛ نشست موقت فعال شد.",true);
+  await loadHistory();
+  log("ورود به دفتر تاریخچه موفق بود.");
+ }catch(e){
+  $("historyPassword").value="";
+  historyStatus("ورود ناموفق: "+e.message,false);
+  log("خطای ورود تاریخچه: "+e.message);
+ }finally{
+  historyBusy=false;
+  $("historyLogin").disabled=!!historySessionToken;
+ }
+}
+async function historyLogout(){
+ if(!historySessionToken){clearHistorySession("نشستی فعال نیست.");return}
+ const token=historySessionToken;
+ try{
+  await fetch(WORKER_URL+"/api/logout",{method:"POST",headers:{Authorization:"Bearer "+token,Accept:"application/json"},cache:"no-store"});
+ }catch(_){}
+ clearHistorySession("از دفتر تاریخچه خارج شدی.");
+ log("نشست تاریخچه بسته شد.");
+}
+async function loadHistory(){
+ if(!historySessionToken||historyBusy)return;
+ historyBusy=true;
+ $("historyRefresh").disabled=true;
+ $("historySummary").textContent="در حال دریافت تاریخچه...";
+ try{
+  const data=await historyRequest("/api/history?limit=200");
+  historyItems=Array.isArray(data.items)?data.items:[];
+  renderHistory();
+  const suffix=data.complete===false?" | فهرست ممکن است ادامه داشته باشد.":"";
+  $("historySummary").textContent="تعداد رکوردهای دریافت‌شده: "+historyItems.length+suffix;
+  historyStatus("نشست فعال است؛ تاریخچه با موفقیت دریافت شد.",true);
+ }catch(e){
+  $("historySummary").textContent="دریافت تاریخچه ناموفق بود: "+e.message;
+  if(e.message!=="Unauthorized")historyStatus("خطای تاریخچه: "+e.message,false);
+ }finally{
+  historyBusy=false;
+  $("historyRefresh").disabled=!historySessionToken;
+ }
+}
+function renderHistory(){
+ const body=$("historyRows");
+ if(!historyItems.length){body.innerHTML='<tr><td colspan="11" class="muted">هنوز سیگنالی در تاریخچه ثبت نشده است.</td></tr>';return}
+ const statuses=["OPEN","TP1","TP2","TP3","SL","CANCELLED"];
+ body.innerHTML=historyItems.map((x,i)=>{
+  const side=String(x.direction||"").toUpperCase();
+  const sideCls=side==="LONG"?"long":side==="SHORT"?"short":"wait";
+  const current=String(x.status||"OPEN").toUpperCase();
+  const options=statuses.map(v=>'<option value="'+v+'" '+(v===current?"selected":"")+'>'+v+'</option>').join("");
+  return '<tr>'+
+   '<td>'+escapeHTML(historyDate(x.signalTime??x.createdAt))+'</td>'+
+   '<td>'+escapeHTML(x.symbol||"—")+'</td>'+
+   '<td class="'+sideCls+'">'+escapeHTML(side||"—")+'</td>'+
+   '<td>'+historyNumber(x.entry)+'</td><td>'+historyNumber(x.sl)+'</td>'+
+   '<td>'+historyNumber(x.tp1)+'</td><td>'+historyNumber(x.tp2)+'</td><td>'+historyNumber(x.tp3)+'</td>'+
+   '<td>'+historyNumber(x.score,0)+'</td>'+
+   '<td class="history-status">'+escapeHTML(current)+'</td>'+
+   '<td><select data-history-index="'+i+'">'+options+'</select> <button class="btn history-save" data-history-index="'+i+'">ثبت</button></td>'+
+  '</tr>';
+ }).join("");
+ body.querySelectorAll(".history-save").forEach(btn=>{
+  btn.onclick=async()=>{
+   const i=Number(btn.dataset.historyIndex),item=historyItems[i];
+   const select=body.querySelector('select[data-history-index="'+i+'"]');
+   if(!item||!select)return;
+   btn.disabled=true;
+   try{
+    const data=await historyRequest("/api/history?id="+encodeURIComponent(item.id),{method:"PATCH",body:{status:select.value}});
+    if(data.item)historyItems[i]=data.item;else historyItems[i]={...item,status:select.value};
+    renderHistory();
+    $("historySummary").textContent="وضعیت "+item.symbol+" به "+select.value+" تغییر کرد.";
+    log("وضعیت دستی "+item.symbol+": "+select.value);
+   }catch(e){$("historySummary").textContent="ثبت وضعیت ناموفق: "+e.message;btn.disabled=false}
+  };
+ });
+}
+async function saveConfirmedSignals(scanResults){
+ if(!historySessionToken||!Array.isArray(scanResults))return;
+ const signals=scanResults.filter(x=>(x.status==="LONG"||x.status==="SHORT")&&x.confirm?.ok&&x.levels&&[x.levels.entry,x.levels.sl,x.levels.tp1,x.levels.tp2,x.levels.tp3].every(v=>Number.isFinite(Number(v))&&Number(v)>0));
+ let saved=0,duplicates=0,failed=0;
+ for(const r of signals){
+  const candles=r.candles?.Min5||[];
+  const lastClosed=candles.at(-1);
+  if(!lastClosed||!Number.isFinite(Number(lastClosed.time))){failed++;continue}
+  const bucket=Math.floor(Number(lastClosed.time)/300000);
+  const id="SW_"+r.symbol+"_"+r.status+"_"+bucket;
+  const payload={
+   id,symbol:r.symbol,direction:r.status,
+   entry:Number(r.levels.entry),sl:Number(r.levels.sl),
+   tp1:Number(r.levels.tp1),tp2:Number(r.levels.tp2),tp3:Number(r.levels.tp3),
+   score:Number(r.strength)||0,
+   pattern:Object.entries(r.families||{}).filter(([,v])=>v.direction===r.status).map(([k])=>k).join("+"),
+   signalTime:Number(lastScanAt)||Date.now()
+  };
+  try{
+   await historyRequest("/api/history",{method:"POST",body:payload});saved++;
+  }catch(e){
+   if(/409|duplicate|already exists/i.test(e.message))duplicates++;
+   else{failed++;log("ذخیره سیگنال "+r.symbol+" ناموفق: "+e.message)}
+  }
+ }
+ if(saved||duplicates||failed){
+  $("historySummary").textContent="ذخیره خودکار اسکن اخیر: "+saved+" جدید | "+duplicates+" تکراری | "+failed+" ناموفق.";
+  if(historySessionToken)await loadHistory();
+  log("ثبت تاریخچه اسکن: "+saved+" جدید، "+duplicates+" تکراری، "+failed+" خطا.");
+ }
+}
+
 /* AUTO SCAN: schedule next run after current scan finishes */
 function scheduleNextAuto(){
  clearTimeout(autoTimer);
@@ -976,6 +1177,10 @@ document.querySelectorAll("nav button").forEach(btn=>{
  btn.onclick=()=>showPage(btn.dataset.page);
 });
 $("scanBtn").onclick=scanMarket;
+$("historyLogin").onclick=historyLogin;
+$("historyLogout").onclick=historyLogout;
+$("historyRefresh").onclick=loadHistory;
+$("historyPassword").addEventListener("keydown",e=>{if(e.key==="Enter")historyLogin()});
 $("autoBtn").onclick=startAuto;
 $("stopBtn").onclick=stopAuto;
 $("testConnection").onclick=testConnection;
