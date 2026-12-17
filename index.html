@@ -3843,7 +3843,7 @@ async function testConnection(){
   for(let depthAttempt=0;depthAttempt<2;depthAttempt++){
    depthStartedAt=Date.now();
    endpointStartedAt=depthStartedAt;
-   depthRaw=await api(API_BASE+"/depth/"+symbol,20000);
+   depthRaw=await api(API_BASE+"/depth/"+symbol,20000,"DEPTH "+symbol+" quote-test attempt "+(depthAttempt+1));
    depthReceivedAt=Date.now();
    depth=depthRaw?.data??depthRaw;
    bids=Array.isArray(depth?.bids)?depth.bids:[];
@@ -3855,7 +3855,7 @@ async function testConnection(){
    }
    const exchangeNowAtDepth=depthReceivedAt+offsetMs;
    bookAgeMs=exchangeNowAtDepth-bookTime;
-   depthSamples.push({attempt:depthAttempt+1,latencyMs:depthReceivedAt-depthStartedAt,ageMs:Math.round(bookAgeMs)});
+   depthSamples.push({attempt:depthAttempt+1,latencyMs:depthReceivedAt-depthStartedAt,ageAtRequestStartMs:Math.round((depthStartedAt+offsetMs)-bookTime),ageAtResponseMs:Math.round(bookAgeMs)});
    if(bookAgeMs-uncertaintyMs>=-1000&&
       bookAgeMs+uncertaintyMs<=1000)break;
    // Retry immediately: do not add an artificial 1.05s delay to quote validation.
