@@ -649,7 +649,7 @@ async function api(url,timeout=REQUEST_TIMEOUT,diagnostic=null){
    });
 
    requestPhase="BODY_READ";
-   const workerTiming=diagnostic&&/^DEPTH\\b/.test(diagnostic)?{
+   const workerTiming=diagnostic&&/^DEPTH\b/.test(diagnostic)?{
     upstreamMs:response.headers.get("X-Shakil-Upstream-Ms"),
     bodyMs:response.headers.get("X-Shakil-Body-Ms"),
     totalMs:response.headers.get("X-Shakil-Total-Ms"),
