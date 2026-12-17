@@ -1463,6 +1463,7 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
  data.Min60=c1;
  data.Hour4=c4;
  dataCheckedAt.Min60=Date.now();
+ dataCheckedAt.Hour4=Date.now();
 
  const votes={
   WHALE:enabled.includes("WHALE")?engineWhale(c15):vote("OFF","غیرفعال"),
