@@ -1469,6 +1469,11 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
  dataCheckedAt.Min60=slow60.checkedAt;
  dataCheckedAt.Hour4=slow4h.checkedAt;
 
+ const c5=data.Min5;
+ const c15=data.Min15;
+ const c1=data.Min60;
+ const c4=data.Hour4;
+
  const votes={
   WHALE:enabled.includes("WHALE")?engineWhale(c15):vote("OFF","غیرفعال"),
   FLOW:enabled.includes("FLOW")?engineFlow(c5):vote("OFF","غیرفعال"),
