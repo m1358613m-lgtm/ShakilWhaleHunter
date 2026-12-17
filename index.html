@@ -1444,15 +1444,25 @@ function calculateNetRewardRisk(direction,entry,sl,tp1,tp2){
 async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
  const data={},dataCheckedAt={};
 
- for(const tf of ["Min5","Min15","Min60","Hour4"]){
-  data[tf]=await getKlines(symbol,tf,140);
-  dataCheckedAt[tf]=Date.now();
- }
+ // Fetch the two evidence timeframes together, then the two trend timeframes.
+ // This keeps the existing two-symbol scan limit while shortening the serial
+ // wait before a qualified candidate requests its fresh order-book snapshot.
+ const [c5,c15]=await Promise.all([
+  getKlines(symbol,"Min5",140),
+  getKlines(symbol,"Min15",140)
+ ]);
+ data.Min5=c5;
+ data.Min15=c15;
+ dataCheckedAt.Min5=Date.now();
+ dataCheckedAt.Min15=Date.now();
 
- const c5=data.Min5;
- const c15=data.Min15;
- const c1=data.Min60;
- const c4=data.Hour4;
+ const [c1,c4]=await Promise.all([
+  getKlines(symbol,"Min60",140),
+  getKlines(symbol,"Hour4",140)
+ ]);
+ data.Min60=c1;
+ data.Hour4=c4;
+ dataCheckedAt.Min60=Date.now();
 
  const votes={
   WHALE:enabled.includes("WHALE")?engineWhale(c15):vote("OFF","غیرفعال"),
