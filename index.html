@@ -649,11 +649,33 @@ async function api(url,timeout=REQUEST_TIMEOUT,diagnostic=null){
    });
 
    requestPhase="BODY_READ";
+   const workerTiming=diagnostic&&/^DEPTH\\b/.test(diagnostic)?{
+    upstreamMs:response.headers.get("X-Shakil-Upstream-Ms"),
+    bodyMs:response.headers.get("X-Shakil-Body-Ms"),
+    totalMs:response.headers.get("X-Shakil-Total-Ms"),
+    upstreamDate:response.headers.get("X-Shakil-Upstream-Date"),
+    upstreamAge:response.headers.get("X-Shakil-Upstream-Age"),
+    upstreamCache:response.headers.get("X-Shakil-Upstream-Cache"),
+    errorStage:response.headers.get("X-Shakil-Error-Stage")
+   }:null;
    if(diagnostic){
     log(diagnostic+": پاسخ HTTP دریافت شد (status "+response.status+") پس از "+(Date.now()-attemptStartedAt)+"ms؛ اکنون بدنه پاسخ خوانده می‌شود.");
    }
 
    const rawBody=await response.text();
+   if(workerTiming){
+    const timingParts=[
+     "browser="+(Date.now()-attemptStartedAt)+"ms",
+     "worker-upstream="+(workerTiming.upstreamMs??"unavailable")+"ms",
+     "worker-body="+(workerTiming.bodyMs??"unavailable")+"ms",
+     "worker-total="+(workerTiming.totalMs??"unavailable")+"ms",
+     "upstream-age="+(workerTiming.upstreamAge??"unavailable"),
+     "upstream-cache="+(workerTiming.upstreamCache??"unavailable"),
+     "upstream-date="+(workerTiming.upstreamDate??"unavailable"),
+     "error-stage="+(workerTiming.errorStage??"none")
+    ];
+    log(diagnostic+": تفکیک زمان Worker: "+timingParts.join(" | "));
+   }
 
    if(!response.ok){
     const detail=String(rawBody||"").replace(/\s+/g," ").trim().slice(0,240);
