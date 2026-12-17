@@ -649,7 +649,7 @@ async function api(url,timeout=REQUEST_TIMEOUT,diagnostic=null){
    });
 
    requestPhase="BODY_READ";
-   const workerTiming=diagnostic&&/^DEPTH\b/.test(diagnostic)?{
+   const workerTiming=diagnostic&&/^(DEPTH|PING CLOCK)\b/.test(diagnostic)?{
     upstreamMs:response.headers.get("X-Shakil-Upstream-Ms"),
     bodyMs:response.headers.get("X-Shakil-Body-Ms"),
     totalMs:response.headers.get("X-Shakil-Total-Ms"),
@@ -750,7 +750,7 @@ async function measureExchangeClockNow(sampleCount=3){
  const samples=[];
  for(let i=0;i<sampleCount;i++){
   const startedAt=Date.now();
-  const raw=await api(API_BASE+"/ping",20000);
+  const raw=await api(API_BASE+"/ping",20000,"PING CLOCK sample "+(i+1));
   const receivedAt=Date.now();
   const serverTime=toMs(raw?.data);
   if(!Number.isFinite(serverTime)||serverTime<=0)throw new Error("PING: زمان سرور MEXC معتبر نیست.");
