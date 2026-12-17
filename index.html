@@ -1444,10 +1444,30 @@ function calculateNetRewardRisk(direction,entry,sl,tp1,tp2){
 async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
  const data={},dataCheckedAt={};
 
- for(const tf of ["Min5","Min15","Min60","Hour4"]){
-  data[tf]=await getKlines(symbol,tf,140);
-  dataCheckedAt[tf]=Date.now();
- }
+ // Fetch the two evidence timeframes together, then the two trend timeframes.
+ // Keep the existing two-symbol scan limit and record each response time
+ // individually so the data-age diagnostics do not overstate freshness.
+ const fetchChecked=async tf=>{
+  const candles=await getKlines(symbol,tf,140);
+  return {candles,checkedAt:Date.now()};
+ };
+ const [fast5,fast15]=await Promise.all([
+  fetchChecked("Min5"),
+  fetchChecked("Min15")
+ ]);
+ data.Min5=fast5.candles;
+ data.Min15=fast15.candles;
+ dataCheckedAt.Min5=fast5.checkedAt;
+ dataCheckedAt.Min15=fast15.checkedAt;
+
+ const [slow60,slow4h]=await Promise.all([
+  fetchChecked("Min60"),
+  fetchChecked("Hour4")
+ ]);
+ data.Min60=slow60.candles;
+ data.Hour4=slow4h.candles;
+ dataCheckedAt.Min60=slow60.checkedAt;
+ dataCheckedAt.Hour4=slow4h.checkedAt;
 
  const c5=data.Min5;
  const c15=data.Min15;
