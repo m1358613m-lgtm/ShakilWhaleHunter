@@ -3884,11 +3884,64 @@ async function testConnection(){
  let pingLatencyMs=null,tickerLatencyMs=null;
  try{
   const symbol="BTC_USDT";
+
+  // Calibrate the exchange clock first, then request depth immediately.
+  // The former order waited for ticker plus three PINGs before requesting
+  // depth, needlessly aging the snapshot before its freshness check.
+  activeEndpoint="PING";
+  endpointStartedAt=Date.now();
+  const quoteClock=await measureExchangeClock(1);
+  window.__WH_QUOTE_CLOCK=quoteClock;
+  const offsetMs=quoteClock.offsetMs;
+  const uncertaintyMs=quoteClock.uncertaintyMs;
+  pingLatencyMs=quoteClock.rttMs;
+
+  const depthSamples=[];
+  let depthRaw=null,depth=null,depthStartedAt=0,depthReceivedAt=0;
+  let bids=[],asks=[],bid1=NaN,ask1=NaN,bookTime=NaN,bookAgeMs=NaN;
+  let previousDepthVersion=NaN;
+  activeEndpoint="DEPTH";
+  for(let depthAttempt=0;depthAttempt<2;depthAttempt++){
+   depthStartedAt=Date.now();
+   endpointStartedAt=depthStartedAt;
+   depthRaw=await api(API_BASE+"/depth/"+symbol,20000,"DEPTH "+symbol+" quote-test attempt "+(depthAttempt+1));
+   depthReceivedAt=Date.now();
+   depth=depthRaw?.data??depthRaw;
+   bids=Array.isArray(depth?.bids)?depth.bids:[];
+   asks=Array.isArray(depth?.asks)?depth.asks:[];
+   bid1=Number(bids[0]?.[0]);ask1=Number(asks[0]?.[0]);
+   bookTime=toMs(depth?.timestamp);
+   const depthVersion=Number(depth?.version);
+   if(!(bid1>0&&ask1>=bid1&&Number.isFinite(bookTime))){
+    throw new Error("DEPTH FIELDS: پاسخ دفتر سفارش فاقد bids/asks/timestamp معتبر است: "+JSON.stringify(depthRaw).slice(0,300));
+   }
+   const exchangeNowAtDepth=depthReceivedAt+offsetMs;
+   bookAgeMs=exchangeNowAtDepth-bookTime;
+   const versionAdvanced=!Number.isFinite(previousDepthVersion)||
+      (Number.isFinite(depthVersion)&&depthVersion>previousDepthVersion);
+   depthSamples.push({
+    attempt:depthAttempt+1,
+    latencyMs:depthReceivedAt-depthStartedAt,
+    ageAtRequestStartMs:Math.round((depthStartedAt+offsetMs)-bookTime),
+    ageAtResponseMs:Math.round(bookAgeMs),
+    version:Number.isFinite(depthVersion)?depthVersion:null,
+    versionAdvanced
+   });
+   if(bookAgeMs-uncertaintyMs>=-1000&&
+      bookAgeMs+uncertaintyMs<=1000)break;
+   if(!versionAdvanced){
+    log("Retry دفتر سفارش متوقف شد؛ نسخه Snapshot پیشرفت نکرده است.");
+    break;
+   }
+   previousDepthVersion=depthVersion;
+   // Retry immediately; never relax the 1000ms freshness limit.
+  }
+
+  // Fetch ticker after the depth check so a slow ticker cannot age the book
+  // before its timestamp is evaluated. This remains a read-only diagnostic.
   activeEndpoint="TICKER";
   endpointStartedAt=Date.now();
   const tickerRequestStartedAt=endpointStartedAt;
-  // Request only BTC_USDT; downloading the entire ~1,190-contract ticker
-  // list can take tens of seconds and makes the quote comparison meaningless.
   const tickerRaw=await api(API_BASE+"/ticker?symbol="+encodeURIComponent(symbol),20000,"TICKER");
   const tickerReceivedAt=Date.now();
   tickerLatencyMs=tickerReceivedAt-endpointStartedAt;
@@ -3907,43 +3960,9 @@ async function testConnection(){
   if(!(lastPrice>0)||!Number.isFinite(tradeTime)){
    throw new Error("TICKER FIELDS: lastPrice یا timestamp معتبر نیست: "+JSON.stringify(quote).slice(0,240));
   }
-
-  // Calibrate exchange time immediately before the depth snapshot, not before
-  // a potentially slow full-market ticker download.
-  activeEndpoint="PING";
-  endpointStartedAt=Date.now();
-  const quoteClock=await measureExchangeClock(3);
-  window.__WH_QUOTE_CLOCK=quoteClock;
-  const offsetMs=quoteClock.offsetMs;
-  const uncertaintyMs=quoteClock.uncertaintyMs;
-  pingLatencyMs=quoteClock.rttMs;
-
-  const depthSamples=[];
-  let depthRaw=null,depth=null,depthStartedAt=0,depthReceivedAt=0;
-  let bids=[],asks=[],bid1=NaN,ask1=NaN,bookTime=NaN,bookAgeMs=NaN;
-  activeEndpoint="DEPTH";
-  for(let depthAttempt=0;depthAttempt<2;depthAttempt++){
-   depthStartedAt=Date.now();
-   endpointStartedAt=depthStartedAt;
-   depthRaw=await api(API_BASE+"/depth/"+symbol,20000,"DEPTH "+symbol+" quote-test attempt "+(depthAttempt+1));
-   depthReceivedAt=Date.now();
-   depth=depthRaw?.data??depthRaw;
-   bids=Array.isArray(depth?.bids)?depth.bids:[];
-   asks=Array.isArray(depth?.asks)?depth.asks:[];
-   bid1=Number(bids[0]?.[0]);ask1=Number(asks[0]?.[0]);
-   bookTime=toMs(depth?.timestamp);
-   if(!(bid1>0&&ask1>=bid1&&Number.isFinite(bookTime))){
-    throw new Error("DEPTH FIELDS: پاسخ دفتر سفارش فاقد bids/asks/timestamp معتبر است: "+JSON.stringify(depthRaw).slice(0,300));
-   }
-   const exchangeNowAtDepth=depthReceivedAt+offsetMs;
-   bookAgeMs=exchangeNowAtDepth-bookTime;
-   depthSamples.push({attempt:depthAttempt+1,latencyMs:depthReceivedAt-depthStartedAt,ageAtRequestStartMs:Math.round((depthStartedAt+offsetMs)-bookTime),ageAtResponseMs:Math.round(bookAgeMs)});
-   if(bookAgeMs-uncertaintyMs>=-1000&&
-      bookAgeMs+uncertaintyMs<=1000)break;
-   // Retry immediately: do not add an artificial 1.05s delay to quote validation.
-  }
-  const tickerDepthSampleGapMs=depthStartedAt-tickerReceivedAt;
   const tradeAgeMs=(tickerReceivedAt+offsetMs)-tradeTime;
+  const depthTickerGapMs=tickerRequestStartedAt-depthReceivedAt;
+  
   const bookAgeLowerMs=bookAgeMs-uncertaintyMs;
   const bookAgeUpperMs=bookAgeMs+uncertaintyMs;
   const bookFresh=bookAgeLowerMs>=-1000&&bookAgeUpperMs<=1000;
@@ -3973,12 +3992,12 @@ async function testConnection(){
    "\nDEPTH: OK | bid1: "+bid1+" | ask1: "+ask1+
    "\nBook snapshot age estimate: "+Math.round(bookAgeMs)+"ms ±"+Math.round(uncertaintyMs)+
     "ms | interval ["+Math.round(bookAgeLowerMs)+", "+Math.round(bookAgeUpperMs)+"]ms"+
-    " | attempts: "+depthSamples.length+" | limit: 1000ms | "+bookStatus+
+    " | attempts: "+depthSamples.length+" | versions: "+depthSamples.map(x=>x.version??"—").join(" → ")+" | limit: 1000ms | "+bookStatus+
    "\nDepth attempt details: "+JSON.stringify(depthSamples)+
    "\nTicker bid1/ask1: "+(Number.isFinite(tickerBid1)?tickerBid1:"—")+" / "+(Number.isFinite(tickerAsk1)?tickerAsk1:"—")+
    "\nTicker/depth delta: bid "+(bidDeltaBps===null?"—":bidDeltaBps.toFixed(2)+" bps")+" | ask "+(askDeltaBps===null?"—":askDeltaBps.toFixed(2)+" bps")+
    "\nExact tick equality (not required): bid "+bidMatch+" | ask "+askMatch+
-   "\nElapsed from ticker response to depth request start (clock calibration occurs between): "+tickerDepthSampleGapMs+"ms | ticker request started: "+new Date(tickerRequestStartedAt).toISOString()+"; ticker response received: "+new Date(tickerReceivedAt).toISOString()+" | depth request started: "+new Date(depthStartedAt).toISOString()+
+   "\nElapsed from depth response to ticker request start: "+depthTickerGapMs+"ms | depth request started: "+new Date(depthStartedAt).toISOString()+"; depth response received: "+new Date(depthReceivedAt).toISOString()+" | ticker request started: "+new Date(tickerRequestStartedAt).toISOString()+"; ticker response received: "+new Date(tickerReceivedAt).toISOString()+
    "\nLast trade vs book midpoint: "+lastVsBookMidPct.toFixed(4)+"%"+
    "\nDepth response received: "+new Date(depthReceivedAt).toISOString();
   $("diagSummary").textContent=report;
