@@ -227,14 +227,14 @@ main,.page,.panel{min-width:0;max-width:100%}
 </div>
 
 <div class="panel">
-<h2>وضعیت اجرای مستقل</h2>
+<h2>وضعیت گزارش آرشیوی GitHub</h2>
 <div class="grid">
-<div class="stat"><strong id="remoteLastScan" style="font-size:15px">در انتظار اولین اجرا</strong><span id="remoteLastScanLabel">آخرین اسکن مستقل GitHub</span></div>
-<div class="stat"><strong id="remoteNextScan" style="font-size:15px">فقط دستی</strong><span>روش اجرا</span></div>
+<div class="stat"><strong id="remoteLastScan" style="font-size:15px">در انتظار اولین اجرا</strong><span id="remoteLastScanLabel">تاریخ آخرین گزارش ذخیره‌شده</span></div>
+<div class="stat"><strong id="remoteNextScan" style="font-size:15px">فعال نیست</strong><span>اجرای مستقل GitHub</span></div>
 <div class="stat"><strong id="remoteCountdown" style="font-size:15px">غیرفعال</strong><span>زمان‌بندی خودکار</span></div>
-<div class="stat"><strong id="remoteSummary" style="font-size:15px">هنوز گزارشی نیست</strong><span id="remoteTriggerLabel">نتیجه آخرین اجرای مستقل</span></div>
+<div class="stat"><strong id="remoteSummary" style="font-size:15px">هنوز گزارشی نیست</strong><span id="remoteTriggerLabel">خلاصه گزارش آرشیوی</span></div>
 </div>
-<div class="small" id="remoteErrorSummary" style="margin-top:8px">اسکن مستقل فقط با اجرای دستی GitHub Actions انجام می‌شود؛ زمان‌بندی خودکار غیرفعال است.</div>
+<div class="small" id="remoteErrorSummary" style="margin-top:8px">این بخش فقط آخرین فایل گزارش ذخیره‌شده را نمایش می‌دهد؛ اجرای مستقل GitHub Actions در نسخه فعلی پیکربندی نشده است.</div>
 </div>
 
 <div class="panel" id="moversReportsPanel">
@@ -2775,12 +2775,12 @@ async function loadRemoteScheduleStatus(){
   remoteScheduleData=data;
   $("remoteLastScan").textContent=localDateTime(data.scannedAt);
   const manualRun=data.triggerType==="manual"||data.eventName==="workflow_dispatch";
-  const triggerLabel=manualRun?"آخرین اسکن دستی GitHub":"آخرین گزارش مستقل GitHub";
+  const triggerLabel="آخرین گزارش ثبت‌شده GitHub (آرشیوی)";
   const lastScanLabel=$("remoteLastScanLabel");
   if(lastScanLabel)lastScanLabel.textContent=triggerLabel;
   const triggerEl=$("remoteTriggerLabel");
   if(triggerEl)triggerEl.textContent=triggerLabel;
-  $("remoteNextScan").textContent="فقط اجرای دستی از GitHub Actions";
+  $("remoteNextScan").textContent="Workflow مستقل فعال نیست";
   $("remoteCountdown").textContent="غیرفعال";
   const reportAgeMs=Date.now()-new Date(data.scannedAt||"").getTime();
   const reportFresh=Number.isFinite(reportAgeMs)&&reportAgeMs>=0&&reportAgeMs<=15*60*1000;
@@ -2796,11 +2796,11 @@ async function loadRemoteScheduleStatus(){
   $("remoteSummary").textContent=reportLabel+" | "+ok+" تحلیل";
   const triggerText=manualRun?"دستی":"نامشخص";
   $("remoteErrorSummary").textContent=
-   "منبع آمار: آخرین اجرای مستقل GitHub | نوع اجرا: "+triggerText+
+   "منبع آمار: فایل گزارش آرشیوی GitHub | نوع اجرای ثبت‌شده: "+triggerText+
    (data.runNumber?" | شماره اجرا: #"+data.runNumber:"")+
    " | نمادها: "+(data.requestedSymbols??15)+
    " | تحلیل موفق: "+ok+" | خطا: "+errors+" | سیگنال: "+signals+
-   " | حالت فعلی: فقط اجرای دستی؛ زمان‌بندی خودکار غیرفعال است."+
+   " | وضعیت فعلی: اجرای مستقل GitHub در این نسخه پیکربندی نشده است."+
    (data.errorDetails?.length?"\nخطاهای آخرین اجرا: "+data.errorDetails.slice(0,5).join(" ؛ "):"")+
    (!reportFresh?"\nگزارش بیش از ۱۵ دقیقه عمر دارد؛ برای جلوگیری از نمایش فرصت‌های منسوخ، نتایج آن پنهان شدند.":"")+
    (reportUsable&&errors>0?"\nگزارش ناقص اما قابل استفاده است: "+ok+" تحلیل موفق نمایش داده می‌شود و "+errors+" خطای داده جداگانه گزارش شده است.":"")+
@@ -2819,10 +2819,10 @@ async function loadRemoteScheduleStatus(){
  }catch(e){
   $("remoteLastScan").textContent="گزارش هنوز دریافت نشده";
   $("remoteSummary").textContent="در انتظار اجرا";
-  $("remoteNextScan").textContent="فقط اجرای دستی از GitHub Actions";
+  $("remoteNextScan").textContent="Workflow مستقل فعال نیست";
   $("remoteCountdown").textContent="غیرفعال";
-  $("remoteErrorSummary").textContent="گزارش اسکن مستقل هنوز منتشر نشده یا در دسترس نیست: "+e.message+
-   " | حالت فعلی: فقط اجرای دستی؛ زمان‌بندی خودکار غیرفعال است.";
+  $("remoteErrorSummary").textContent="فایل گزارش آرشیوی هنوز دریافت نشده یا در دسترس نیست: "+e.message+
+   " | وضعیت فعلی: اجرای مستقل GitHub در این نسخه پیکربندی نشده است.";
  }
 }
 
