@@ -836,7 +836,7 @@ async function getLiveDepthBook(symbol,clock,timeoutMs=6500){
   }catch(e){fail(e);}};
   function applyEvent(msg,receivedAt){const d=msg?.data??msg,end=Number(d?.end??d?.version),begin=Number(d?.begin);if(!Number.isFinite(end)||end<=version)return false;const expected=version+1;if((Number.isFinite(begin)&&begin>expected)||(!Number.isFinite(begin)&&end!==expected))return {gap:true,begin,end};if(Number.isFinite(begin)&&end<expected)return false;applyDepthRows(bidsMap,d.bids);applyDepthRows(asksMap,d.asks);version=end;latestEvent=msg;latestEventReceivedAt=receivedAt;return true;}
   async function recoverGap(gap){const raw=await api(API_BASE+"/depth_commits/"+encodeURIComponent(symbol)+"/1000",REQUEST_TIMEOUT,"DEPTH COMMITS "+symbol);const commits=parseArray(raw).slice().sort((a,b)=>Number(a.version)-Number(b.version));let advanced=false;for(const c of commits){const v=Number(c?.version);if(!Number.isFinite(v)||v<=version)continue;if(v!==version+1)break;applyDepthRows(bidsMap,c.bids);applyDepthRows(asksMap,c.asks);version=v;advanced=true;}if(!advanced||(Number.isFinite(gap.begin)&&version<gap.begin-1))throw new Error("شکاف نسخه دفتر سفارش با depth_commits بازیابی نشد؛ داده رد شد.");recoveryUsed=true;}
-  async function processBuffer(){if(!snapshot||settled)return;while(buffer.length&&!settled){const item=buffer.shift(),result=applyEvent(item.msg,item.receivedAt);if(result&&result.gap){try{await recoverGap(result);const retry=applyEvent(item.msg,item.receivedAt);if(retry&&retry.gap)throw new Error("توالی نسخه پس از بازیابی نیز پیوسته نیست.");}catch(e){fail(e);return;}}}if(latestEvent&&!settled){const d=latestEvent.data??latestEvent,ts=toMs(latestEvent.ts??d.ts??d.cts??d.timestamp);if(!Number.isFinite(ts)){fail(new Error("رویداد WebSocket فاقد timestamp معتبر است."));return;}const receivedAt=latestEventReceivedAt,ageMs=receivedAt+Number(clock.offsetMs||0)-ts,uncertaintyMs=Math.max(0,Number(clock.uncertaintyMs)||0),lower=ageMs-uncertaintyMs,upper=ageMs+uncertaintyMs,bids=depthRows(bidsMap,"bids"),asks=depthRows(asksMap,"asks"),bid1=Number(bids[0]?.[0]),ask1=Number(asks[0]?.[0]);if(!(bid1>0&&ask1>=bid1)){fail(new Error("دفتر سفارش محلی پس از اعمال WebSocket نامعتبر است."));return;}finish(resolve,reject,null,{depth:{bids,asks,version,timestamp:ts},bids,asks,bid1,ask1,bookTimestamp:ts,bookAgeMs:ageMs,bookAgeUncertaintyMs:uncertaintyMs,bookAgeLowerMs:lower,bookAgeUpperMs:upper,depthRequestStartedAt:startedAt,depthReceivedAt:receivedAt,depthSamples:[{source:"WEBSOCKET",version,begin:Number(d.begin)||null,end:version,receivedAt:new Date(receivedAt).toISOString(),timestamp:new Date(ts).toISOString(),ageAtResponseMs:Math.round(ageMs),clockUncertaintyMs:Math.round(uncertaintyMs),sequenceContinuous:true,sequenceRecoveryUsed:recoveryUsed}],source:"MEXC_FUTURES_WEBSOCKET_PUSH_DEPTH"});}}
+  async function processBuffer(){if(!snapshot||settled)return;while(buffer.length&&!settled){const item=buffer.shift(),result=applyEvent(item.msg,item.receivedAt);if(result&&result.gap){try{await recoverGap(result);const retry=applyEvent(item.msg,item.receivedAt);if(retry&&retry.gap)throw new Error("توالی نسخه پس از بازیابی نیز پیوسته نیست.");}catch(e){fail(e);return;}}}if(latestEvent&&!settled){const d=latestEvent.data??latestEvent,ts=toMs(latestEvent.ts??d.ts??d.cts??d.timestamp);if(!Number.isFinite(ts)){fail(new Error("رویداد WebSocket فاقد timestamp معتبر است."));return;}const receivedAt=latestEventReceivedAt,ageMs=receivedAt+Number(clock.offsetMs||0)-ts,uncertaintyMs=Math.max(0,Number(clock.uncertaintyMs)||0),lower=ageMs-uncertaintyMs,upper=ageMs+uncertaintyMs,bids=depthRows(bidsMap,"bids"),asks=depthRows(asksMap,"asks"),bid1=Number(bids[0]?.[0]),ask1=Number(asks[0]?.[0]);if(!(bid1>0&&ask1>=bid1)){fail(new Error("دفتر سفارش محلی پس از اعمال WebSocket نامعتبر است."));return;}finish(resolve,reject,null,{depth:{bids,asks,version,timestamp:ts},bids,asks,bid1,ask1,bookTimestamp:ts,bookAgeMs:ageMs,bookAgeUncertaintyMs:uncertaintyMs,bookAgeLowerMs:lower,bookAgeUpperMs:upper,depthRequestStartedAt:startedAt,depthReceivedAt:receivedAt,depthSamples:[{attempt:1,source:"WEBSOCKET",version,begin:Number(d.begin)||null,end:version,latencyMs:receivedAt-startedAt,snapshotAgeAtResponseMs:ageMs,freshnessReason:(lower>=-1000&&upper<=1000)?"WITHIN_FRESHNESS_WINDOW":"FRESHNESS_UNCERTAINTY_EXCEEDS_LIMIT",receivedAt:new Date(receivedAt).toISOString(),timestamp:new Date(ts).toISOString(),ageAtResponseMs:Math.round(ageMs),clockUncertaintyMs:Math.round(uncertaintyMs),sequenceContinuous:true,sequenceRecoveryUsed:recoveryUsed}],source:"MEXC_FUTURES_WEBSOCKET_PUSH_DEPTH"});}}
   ws.onmessage=event=>{try{if(typeof event.data!=="string")throw new Error("پیام WebSocket باینری است؛ انتظار JSON با gzip:false می‌رفت.");const msg=JSON.parse(event.data);if(msg?.channel!=="push.depth"||msg?.symbol!==symbol)return;const item={msg,receivedAt:Date.now()};if(!snapshot){buffer.push(item);return;}buffer.push(item);processBuffer();}catch(e){fail(e);}};
   ws.onerror=()=>fail(new Error("اتصال WebSocket رسمی MEXC ناموفق شد."));
   ws.onclose=event=>{if(!settled)fail(new Error("WebSocket پیش از تأیید دفتر سفارش بسته شد (code "+event.code+")."));};
@@ -1641,14 +1641,14 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
    log("دفتر سفارش زنده "+symbol+": WebSocket version "+live.depth.version+" | age "+Math.round(live.bookAgeMs)+"ms ±"+Math.round(live.bookAgeUncertaintyMs)+"ms | sequence recovery="+(live.depthSamples[0].sequenceRecoveryUsed?"yes":"no"));
    return {...live,depthClock,depthClockMeasuredAt:Date.now(),bookBid:live.bid1,bookAsk:live.ask1,bookTimestamp:live.bookTimestamp,bookAgeUncertaintyMs:live.bookAgeUncertaintyMs};
   });
-  const {depthClock,depthClockMeasuredAt,bookAgeUncertaintyMs,depthSamples,depthRaw,depth,depthRequestStartedAt,depthReceivedAt,bids,asks,bookBid,bookAsk,bookTimestamp,bookAgeMs}=depthResult;
+  const {depthClock,depthClockMeasuredAt,bookAgeUncertaintyMs,depthSamples,depth,depthRequestStartedAt,depthReceivedAt,bids,asks,bookBid,bookAsk,bookTimestamp,bookAgeMs}=depthResult;
   const bookAgeLowerMs=bookAgeMs-bookAgeUncertaintyMs;
   const bookAgeUpperMs=bookAgeMs+bookAgeUncertaintyMs;
   if(bookAgeLowerMs < -1000 || bookAgeUpperMs > maxQuoteAgeMs){
    const attemptDetails=depthSamples.map(x=>
-    "#"+x.attempt+" latency="+x.latencyMs+"ms"+
-    ", snapshot-age-at-request="+Math.round(x.snapshotAgeAtRequestStartMs)+"ms"+
-    ", age-at-response="+Math.round(x.snapshotAgeAtResponseMs)+"ms"+
+    "#"+(x.attempt||1)+" source="+(x.source||"UNKNOWN")+
+    ", version="+(x.version??"—")+", latency="+Math.round(x.latencyMs||0)+"ms"+
+    ", age-at-event="+Math.round(x.snapshotAgeAtResponseMs??x.ageAtResponseMs??0)+"ms"+
     ", reason="+(x.freshnessReason||"UNKNOWN")
    ).join(" | ");
    throw new Error("تازگی دفتر سفارش "+symbol+" قابل تأیید نیست؛ سن برآوردی "+
@@ -1684,7 +1684,7 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
    depthClockUncertaintyMs:Number(bookAgeUncertaintyMs.toFixed(1)),
    ageAtReceiptMs:Number(bookAgeMs.toFixed(1)),depthAttempts:depthSamples,
    orderBookChecked:true,orderBookSkippedReason:null,
-   source:"MEXC_BULK_TICKER_SNAPSHOT_PLUS_TIMESTAMPED_ORDER_BOOK"
+   source:"MEXC_BULK_TICKER_SNAPSHOT_PLUS_LIVE_WEBSOCKET_ORDER_BOOK"
   };
  }
  const lastClosed5=c5.at(-1);
