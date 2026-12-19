@@ -616,7 +616,7 @@ function restoreConnectionCheck(){
   const saved=JSON.parse(localStorage.getItem(CONNECTION_CHECK_KEY)||"null");
   if(!saved||!Number.isFinite(Number(saved.checkedAt)))return;
   const when=new Date(Number(saved.checkedAt)).toLocaleString("fa-IR");
-  const label=saved.overall==="PASS"?"آخرین تست کامل موفق":"آخرین تست نیازمند بررسی";
+  const label=saved.overall==="PASS"?"آخرین تست کامل موفق":saved.overall==="FAIL"?"آخرین تست ناموفق":"آخرین تست نیازمند بررسی";
   $("connection").textContent=label+" در "+when+"؛ این نتیجه تاریخی است و تازگی فعلی اتصال را تضمین نمی‌کند. برای تأیید زنده، تست را اجرا کن.";
   $("connection").style.color=saved.overall==="PASS"?"var(--green)":"var(--yellow)";
   $("diagSummary").textContent=
