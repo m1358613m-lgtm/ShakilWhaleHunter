@@ -3050,6 +3050,35 @@ async function scanMarket(){
     ?fetchBulkTickerSnapshot().then(value=>({snapshot:value,error:null}),error=>({snapshot:null,error}))
     :null;
 
+   // Refresh the active bulk snapshot before it reaches the hard age limit.
+   // Concurrent symbol analyses share the same in-flight refresh.
+   let activeBatchSnapshot=snapshot;
+   let batchRefreshPromise=null;
+   const getFreshBatchTicker=async symbol=>{
+    if(Date.now()-activeBatchSnapshot.meta.responseReceivedAt>MAX_BULK_TICKER_AGE_MS-5000){
+     if(!batchRefreshPromise){
+      batchRefreshPromise=fetchBulkTickerSnapshot().then(fresh=>{
+       activeBatchSnapshot=fresh;
+       log("Snapshot دسته جاری پیش از انقضا تازه‌سازی شد | دریافت "+
+        new Date(fresh.meta.responseReceivedAt).toISOString()+
+        " | latency "+fresh.meta.latencyMs+"ms");
+       return fresh;
+      });
+     }
+     await batchRefreshPromise;
+    }
+    const ageMs=Date.now()-activeBatchSnapshot.meta.responseReceivedAt;
+    if(ageMs>MAX_BULK_TICKER_AGE_MS){
+     batchRefreshPromise=fetchBulkTickerSnapshot().then(fresh=>{
+      activeBatchSnapshot=fresh;
+      return fresh;
+     });
+     await batchRefreshPromise;
+    }
+    const ticker=activeBatchSnapshot.tickersBySymbol.get(symbol);
+    if(!ticker)throw new Error("نماد در bulk ticker تازه این دسته وجود ندارد.");
+    return {ticker,meta:activeBatchSnapshot.meta};
+   };
    const batchResults=await mapLimit(batch,2,async(t,batchIndex)=>{
     const symbol=t.symbol||t.contractCode;
     const globalIndex=batchStart+batchIndex;
@@ -3058,9 +3087,8 @@ async function scanMarket(){
     $("progressBar").style.width=
      Math.round((globalIndex+1)/market.length*100)+"%";
     try{
-     const freshTicker=snapshot.tickersBySymbol.get(symbol);
-     if(!freshTicker)throw new Error("نماد در bulk ticker تازه این دسته وجود ندارد.");
-     const tickerWithSnapshot={...freshTicker,__whTickerSnapshot:snapshot.meta};
+     const fresh=await getFreshBatchTicker(symbol);
+     const tickerWithSnapshot={...fresh.ticker,__whTickerSnapshot:fresh.meta};
      return await analyzeSymbol(symbol,tickerWithSnapshot,enabled,requiredFamilies);
     }catch(e){
      return {error:symbol+": "+(e.message||String(e))};
