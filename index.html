@@ -601,9 +601,33 @@ function activeEvidenceFamilies(){
  return EVIDENCE_FAMILIES.filter(f=>FAMILIES[f].some(x=>enabled.includes(x)));
 }
 
+const CONNECTION_CHECK_KEY="SHAKIL_CONNECTION_CHECK_V1";
 function setConnection(t,good=false){
  $("connection").textContent=t;
  $("connection").style.color=good?"var(--green)":"var(--yellow)";
+}
+function persistConnectionCheck(state){
+ try{
+  localStorage.setItem(CONNECTION_CHECK_KEY,JSON.stringify({...state,checkedAt:Date.now()}));
+ }catch(e){log("ذخیره وضعیت آخرین تست اتصال ناموفق بود: "+e.message);}
+}
+function restoreConnectionCheck(){
+ try{
+  const saved=JSON.parse(localStorage.getItem(CONNECTION_CHECK_KEY)||"null");
+  if(!saved||!Number.isFinite(Number(saved.checkedAt)))return;
+  const when=new Date(Number(saved.checkedAt)).toLocaleString("fa-IR");
+  const label=saved.overall==="PASS"?"آخرین تست کامل موفق":"آخرین تست نیازمند بررسی";
+  $("connection").textContent=label+" در "+when+"؛ این نتیجه تاریخی است و تازگی فعلی اتصال را تضمین نمی‌کند. برای تأیید زنده، تست را اجرا کن.";
+  $("connection").style.color=saved.overall==="PASS"?"var(--green)":"var(--yellow)";
+  $("diagSummary").textContent=
+   "آخرین تست: "+when+
+   " | Worker: "+(saved.worker||"نامشخص")+
+   " | PING: "+(saved.ping||"نامشخص")+
+   " | Ticker: "+(saved.ticker||"نامشخص")+
+   " | Depth: "+(saved.depth||"نامشخص")+
+   " | وضعیت: "+(saved.overall==="PASS"?"موفق":"نیازمند بررسی")+
+   "\nاین اطلاعات نتیجه آخرین تست است، نه تضمین وضعیت زنده فعلی.";
+ }catch(e){log("بازیابی وضعیت آخرین تست اتصال ناموفق بود: "+e.message);}
 }
 
 function setScanStatus(t,good=false){
@@ -2994,7 +3018,7 @@ async function scanMarket(){
   });
 
   renderNearSignals(results,"اسکن همین صفحه");
-  updateSetupTracker(results);
+  updateSetupTracker(results,market);
   lastScanAt=Date.now();
   updateLocalScheduleDisplay();
 
@@ -3149,8 +3173,10 @@ function setupEvent(time,symbol,event,detail){
  setupTracker.history.unshift({time,symbol,event,detail});
  setupTracker.history=setupTracker.history.slice(0,120);
 }
-function setupDisappearanceReason(r){
- if(!r)return "در فهرست نمادهای این اسکن نیست؛ علت قطعی مشخص نیست";
+function setupDisappearanceReason(r,wasSelected=false,hadDataError=false){
+ if(!wasSelected)return "در این اسکن در فهرست نمادهای انتخابی نبود؛ وضعیت استراتژی ارزیابی نشد";
+ if(hadDataError)return "نماد انتخاب شد اما تحلیل آن با خطای داده کامل نشد؛ علت استراتژیک قابل نتیجه‌گیری نیست";
+ if(!r)return "نتیجه تحلیل برای این نماد موجود نیست؛ علت قطعی مشخص نیست";
  if(r.conflict)return "تعارض رأی خانواده‌ها";
  if(Number(r.familyCount||0)<2)return "توافق خانواده‌ها به کمتر از ۲ رسید";
  if(!["LONG","SHORT"].includes(r.consensusDirection))return "جهت توافقی از بین رفت";
@@ -3159,8 +3185,10 @@ function setupDisappearanceReason(r){
  if(!c.limitReachable)return "فاصله Limit از بازار بیش از حد مجاز است";
  return r.reason||"از شرایط نامزد نزدیک خارج شد";
 }
-function updateSetupTracker(scanResults){
+function updateSetupTracker(scanResults,scanUniverse=[]){
  const now=Date.now(),bySymbol=new Map(scanResults.map(r=>[r.symbol,r]));
+ const selectedSymbols=new Set(scanUniverse.map(x=>String(typeof x==="string"?x:(x.symbol||x.contractCode)||"").toUpperCase()));
+ const erroredSymbols=new Set((lastScanErrors||[]).map(x=>String(x).split(":")[0].trim().toUpperCase()));
  const candidates=buildNearSignalCandidates(scanResults),nextActive={};
  for(const c of candidates){
   const r=bySymbol.get(c.symbol),confirm=r?.confirm||{};
@@ -3199,7 +3227,7 @@ function updateSetupTracker(scanResults){
  }
  for(const [symbol,previous] of Object.entries(setupTracker.active||{})){
   if(nextActive[symbol])continue;
-  setupEvent(now,symbol,"خروج از فهرست",setupDisappearanceReason(bySymbol.get(symbol)));
+  setupEvent(now,symbol,"خروج از فهرست",setupDisappearanceReason(bySymbol.get(symbol),selectedSymbols.has(String(symbol).toUpperCase()),erroredSymbols.has(String(symbol).toUpperCase())));
  }
  setupTracker.active=nextActive;
  setupTracker.lastScanAt=now;
@@ -3942,20 +3970,25 @@ async function testConnection(){
   log("QUOTE DIAGNOSTIC BTC_USDT:\n"+report);
 
   if(bookFresh&&quoteConsistent&&tradeFresh){
-   setConnection("Worker سالم است | دفتر سفارش تازه | اختلاف Ticker/Depth در محدوده مجاز ("+quoteDeltaBps.toFixed(2)+" bps) | فاصله زمانی پاسخ Ticker تا شروع درخواست Depth (شامل کالیبراسیون ساعت): "+tickerDepthSampleGapMs+"ms",true);
+   persistConnectionCheck({overall:"PASS",worker:"OK",ping:"OK",ticker:"HTTP 200",depth:"FRESH",quoteConsistency:"PASS",bookAgeMs:Math.round(bookAgeMs),clockUncertaintyMs:Math.round(uncertaintyMs),quoteDeltaBps:Number(quoteDeltaBps.toFixed(2))});
+   setConnection("Worker سالم است | PING، Ticker و Depth تأیید شدند | دفتر سفارش تازه | اختلاف Ticker/Depth: "+quoteDeltaBps.toFixed(2)+" bps",true);
    log("آزمایش endpointها موفق بود؛ هیچ اسکن بازاری اجرا نشد.");
   }else if(bookStale){
+   persistConnectionCheck({overall:"CHECK",worker:"OK",ping:"OK",ticker:"HTTP 200",depth:"STALE",bookAgeMs:Math.round(bookAgeMs),clockUncertaintyMs:Math.round(uncertaintyMs)});
    setConnection("Worker سالم است اما دفتر سفارش قطعاً کهنه است ("+
     Math.round(bookAgeLowerMs)+"ms حداقل)",false);
    log("هشدار: حتی با لحاظ عدم‌قطعیت، سن دفتر سفارش از حد مجاز بیشتر است.");
   }else if(!bookFresh){
+   persistConnectionCheck({overall:"CHECK",worker:"OK",ping:"OK",ticker:"HTTP 200",depth:"UNCERTAIN",clockUncertaintyMs:Math.round(uncertaintyMs)});
    setConnection("Worker پاسخ می‌دهد اما تازگی دفتر سفارش قابل تأیید نیست (±"+
     Math.round(uncertaintyMs)+"ms)",false);
    log("هشدار: بازه عدم‌قطعیت ساعت اجازه تأیید تازگی ۱۰۰۰ms را نمی‌دهد.");
   }else if(!quoteConsistent){
+   persistConnectionCheck({overall:"CHECK",worker:"OK",ping:"OK",ticker:"HTTP 200",depth:"FRESH",quoteConsistency:"FAIL",quoteDeltaBps:Number(quoteDeltaBps.toFixed(2))});
    setConnection("Worker و دفتر سفارش پاسخ می‌دهند اما اختلاف قیمت تیکر/دفتر سفارش بیش از ۱۰ bps است",false);
    log("هشدار: تازگی دفتر سفارش به‌تنهایی کافی نیست؛ قیمت‌های تیکر و دفتر سفارش هم‌خوان نیستند.");
   }else{
+   persistConnectionCheck({overall:"CHECK",worker:"OK",ping:"OK",ticker:"HTTP 200",depth:"FRESH",tradeFresh:"FAIL",tradeAgeMs:Math.round(tradeAgeMs)});
    setConnection("Worker پاسخ می‌دهد اما آخرین معامله تازه نیست ("+Math.round(tradeAgeMs)+"ms)",false);
    log("هشدار: زمان آخرین معامله خارج از بازه قابل قبول است.");
   }
@@ -3963,6 +3996,7 @@ async function testConnection(){
   const elapsedMs=Math.max(0,Date.now()-endpointStartedAt);
   const msg=(e.message||String(e));
   const detail="مرحله: "+activeEndpoint+" | زمان سپری‌شده: "+elapsedMs+"ms | "+msg;
+  persistConnectionCheck({overall:"FAIL",worker:"پاسخ ناموفق/نامشخص",failedAt:activeEndpoint,error:msg});
   setConnection("خطای آزمایش اتصال در "+activeEndpoint+": "+msg,false);
   $("diagSummary").textContent="آزمایش endpointها ناموفق: "+detail;
   log("آزمایش endpointها ناموفق: "+detail);
@@ -4489,6 +4523,7 @@ log("SHAKIL WHALE HUNTER BALANCED EDITION آماده است؛ اسکن فقط د
 renderTracker();
 renderEngineScorecard();
 renderSetupTracker();
+restoreConnectionCheck();
 loadRemoteScheduleStatus();
 setInterval(updateRemoteCountdown,1000);
 setInterval(loadRemoteScheduleStatus,60000);
