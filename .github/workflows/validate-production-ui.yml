@@ -50,22 +50,41 @@ jobs:
           });
           console.log("Production JavaScript syntax validation passed.");
           NODE
-      - name: Assert price-side and quote-freshness safety guards
+      - name: Assert production market-data and execution safety guards
         run: |
           node - <<'NODE'
           const fs = require("node:fs");
           const html = fs.readFileSync("/tmp/shakil-production-index.html", "utf8");
           const checks = {
             noUndefinedMarketPriceGuard: !html.includes("marketPriceValid"),
-            longUsesAsk: html.includes('direction==="LONG"?bookAsk'),
-            shortUsesBid: html.includes('executionPrice=direction==="LONG"?bookAsk:bookBid;') && html.includes('executionPriceSide:direction==="LONG"?"ASK":"BID"'),
-            oneSecondQuoteLimit: html.includes("const maxQuoteAgeMs=1000"),
-            singleDepthRetry: html.includes("depthAttempt<2"),
-            quoteSnapshotAudit: html.includes("orderBookTimestamp") && html.includes("depthAttempts"),
-            connectionStatusCompatible: html.includes("Worker سالم است") && html.includes("خطای آزمایش اتصال در"),
-            pingTimeoutTwentySeconds: html.includes('api(API_BASE+"/ping",20000)') && html.includes("measureExchangeClock(sampleCount=3)"),
-            oneSecondRetrySpacing: html.includes("await sleep(1050)"),
-            shadowSixBarOnlyDiagnostics: html.includes("shadow6BarWouldPass")
+            longUsesAsk: /direction\s*===\s*["']LONG["']\s*\?\s*bookAsk/.test(html),
+            shortUsesBid: /executionPrice\s*=\s*direction\s*===\s*["']LONG["']\s*\?\s*bookAsk\s*:\s*bookBid/.test(html) &&
+              /executionPriceSide\s*:\s*direction\s*===\s*["']LONG["']\s*\?\s*["']ASK["']\s*:\s*["']BID["']/.test(html),
+            oneSecondQuoteLimit: /const\s+maxQuoteAgeMs\s*=\s*1000/.test(html) &&
+              /bookAgeUpperMs\s*>\s*maxQuoteAgeMs/.test(html),
+            websocketDepthHasBoundedTimeoutAndSequenceChecks: /async function getLiveDepthBook\([^)]*timeoutMs\s*=\s*6500/.test(html) &&
+              /setTimeout\([^\n]*timeoutMs/.test(html) &&
+              /sequenceContinuous\s*:\s*true/.test(html) &&
+              /sequenceRecoveryUsed\s*:\s*recoveryUsed/.test(html),
+            quoteSnapshotAudit: /orderBookTimestamp/.test(html) && /depthAttempts/.test(html) &&
+              /maxAllowedAgeMs\s*:\s*1000/.test(html),
+            connectionDiagnosticTracksFailureStage: /async function testConnection\s*\(/.test(html) &&
+              /activeEndpoint\s*=\s*["']PING["']/.test(html) &&
+              /activeEndpoint\s*=\s*["']DEPTH["']/.test(html) &&
+              /activeEndpoint\s*=\s*["']TICKER["']/.test(html) &&
+              /failedAt\s*:\s*activeEndpoint/.test(html) &&
+              /آزمایش\s*["']\s*\+\s*activeEndpoint\s*\+\s*["']\s*ناموفق بود/.test(html),
+            pingUsesThreeSamplesAndTwentySecondTimeout: /async function measureExchangeClockNow\s*\(sampleCount\s*=\s*3\)/.test(html) &&
+              /api\(API_BASE\s*\+\s*["']\/ping["']\s*,\s*20000/.test(html) &&
+              /for\s*\(let i\s*=\s*0;\s*i\s*<\s*sampleCount;\s*i\+\+\)/.test(html),
+            klineQueueEnforcesSpacingAndStopsAfterRateLimit: /let mexcKlineQueue\s*=\s*Promise\.resolve\(\)/.test(html) &&
+              /Math\.max\(0,\s*350\s*-\s*\(Date\.now\(\)\s*-\s*mexcKlineLastStartedAt\)\)/.test(html) &&
+              /window\.__WH_MEXC_KLINE_RATE_LIMITED\s*=\s*true/.test(html) &&
+              /withMexcKlineSlot\(\(\)\s*=>\s*api\(url\)\)/.test(html),
+            apiRetryBackoffIsExplicit: /for\s*\(let attempt\s*=\s*0;\s*attempt\s*<=\s*RETRIES;\s*attempt\+\+\)/.test(html) &&
+              /if\s*\(attempt\s*<\s*RETRIES\s*&&\s*lastError\.retryable\)/.test(html) &&
+              /await sleep\(900\)/.test(html),
+            shadowSixBarOnlyDiagnostics: /shadow6BarWouldPass/.test(html)
           };
           for (const [name, ok] of Object.entries(checks)) {
             console.log(name + ": " + (ok ? "PASS" : "FAIL"));
