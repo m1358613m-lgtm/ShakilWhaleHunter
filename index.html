@@ -3205,9 +3205,21 @@ function updateSetupTracker(scanResults,scanUniverse=[]){
   else{
    const scoreDelta=Number(c.proximityScore)-Number(previous.proximityScore);
    const agreeDelta=agreement-Number(previous.agreementValue||0);
-   const gapDelta=(Number.isFinite(levelGapPct)?levelGapPct:Infinity)-(Number.isFinite(previous.levelGapPct)?previous.levelGapPct:Infinity);
-   if(agreeDelta>0||scoreDelta>=3||(gapDelta<=-.05&&Number.isFinite(gapDelta)))change="تقویت";
-   else if(agreeDelta<0||scoreDelta<=-3||(gapDelta>=.05&&Number.isFinite(gapDelta)))change="تضعیف";
+   const gapDelta=(Number.isFinite(levelGapPct)&&Number.isFinite(previous.levelGapPct))
+    ?levelGapPct-Number(previous.levelGapPct):null;
+   const improvements=[
+    agreeDelta>0,
+    scoreDelta>=3,
+    Number.isFinite(gapDelta)&&gapDelta<=-.05
+   ].filter(Boolean).length;
+   const deteriorations=[
+    agreeDelta<0,
+    scoreDelta<=-3,
+    Number.isFinite(gapDelta)&&gapDelta>=.05
+   ].filter(Boolean).length;
+   if(improvements&&deteriorations)change="تغییر ترکیبی";
+   else if(improvements)change="تقویت";
+   else if(deteriorations)change="تضعیف";
   }
   const item={
    symbol:c.symbol,direction:c.direction,agreement:c.agreement,agreementValue:agreement,
@@ -3221,8 +3233,9 @@ function updateSetupTracker(scanResults,scanUniverse=[]){
   if(change!=="ثابت"){
    const detail=change==="فرصه جدید"?"نامزد برای نخستین بار شناسایی شد":
     change==="تغییر جهت"?"جهت فرصت نسبت به اسکن قبل تغییر کرد":
-    change==="تقویت"?"توافق، امتیاز یا نزدیکی به سطح ماشه بهتر شد":
-    "توافق، امتیاز یا نزدیکی به سطح ماشه ضعیف‌تر شد";
+    change==="تقویت"?"معیارهای قابل‌اندازه‌گیری فرصت بهتر شدند":
+    change==="تضعیف"?"معیارهای قابل‌اندازه‌گیری فرصت ضعیف‌تر شدند":
+    "برخی معیارها بهتر و برخی ضعیف‌تر شدند؛ تغییر خالص ترکیبی است";
    setupEvent(now,c.symbol,change,detail+" | "+item.agreement+" | امتیاز "+item.proximityScore);
   }
   nextActive[c.symbol]=item;
