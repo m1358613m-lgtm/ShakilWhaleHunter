@@ -3859,7 +3859,7 @@ async function testConnection(){
   // depth, needlessly aging the snapshot before its freshness check.
   activeEndpoint="PING";
   endpointStartedAt=Date.now();
-  const quoteClock=await measureExchangeClock(1);
+  const quoteClock=await measureExchangeClock(3);
   window.__WH_QUOTE_CLOCK=quoteClock;
   const offsetMs=quoteClock.offsetMs;
   const uncertaintyMs=quoteClock.uncertaintyMs;
