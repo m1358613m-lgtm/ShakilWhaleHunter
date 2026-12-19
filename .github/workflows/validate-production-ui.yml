@@ -8,6 +8,13 @@ on:
       - ".github/workflows/whale-hunter-scan.yml"
       - ".github/workflows/validate-production-ui.yml"
       - ".github/workflows/market-behavior-stage4.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "scripts/remote-scan.cjs"
+      - ".github/workflows/whale-hunter-scan.yml"
+      - ".github/workflows/validate-production-ui.yml"
+      - ".github/workflows/market-behavior-stage4.yml"
   workflow_dispatch:
 
 permissions:
