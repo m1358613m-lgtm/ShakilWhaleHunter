@@ -711,7 +711,8 @@ async function api(url,timeout=REQUEST_TIMEOUT,diagnostic=null){
      log("مدار محافظ فعال شد: خطای Cloudflare 1027 شناسایی شد؛ تمام درخواست‌های بعدی Worker در این صفحه متوقف می‌شوند.");
     }
     const err=new Error("HTTP "+response.status+(detail?" | "+detail:""));
-    err.retryable=!quotaLimit&&(response.status===429||response.status>=500);
+    err.rateLimited=response.status===429||/too frequent|rate limit|frequency limit/i.test(detail);
+    err.retryable=!quotaLimit&&!err.rateLimited&&response.status>=500;
     throw err;
    }
 
@@ -725,8 +726,10 @@ async function api(url,timeout=REQUEST_TIMEOUT,diagnostic=null){
    }
 
    if(json&&json.success===false){
-    const err=new Error(json.message||json.msg||"API success=false");
-    err.retryable=true;
+    const message=json.message||json.msg||"API success=false";
+    const err=new Error(message);
+    err.rateLimited=/too frequent|rate limit|frequency limit/i.test(String(message));
+    err.retryable=!err.rateLimited;
     throw err;
    }
 
@@ -919,6 +922,33 @@ function candleFresh(c,tf){
  return age>=-30000&&age<TF[tf].ms*2;
 }
 
+// Serialize MEXC Kline calls across all symbols. A rate-limit response stops
+// further Kline traffic for this scan instead of multiplying an IP-level ban.
+let mexcKlineQueue=Promise.resolve();
+let mexcKlineLastStartedAt=0;
+window.__WH_MEXC_KLINE_RATE_LIMITED=false;
+async function withMexcKlineSlot(task){
+ const run=mexcKlineQueue.then(async()=>{
+  if(window.__WH_MEXC_KLINE_RATE_LIMITED){
+   throw new Error("MEXC_KLINE_RATE_LIMIT: درخواست‌های Kline پس از اعلام محدودیت API متوقف شدند.");
+  }
+  const wait=Math.max(0,350-(Date.now()-mexcKlineLastStartedAt));
+  if(wait)await sleep(wait);
+  mexcKlineLastStartedAt=Date.now();
+  try{
+   return await task();
+  }catch(error){
+   if(error?.rateLimited||/HTTP 429|too frequent|rate limit|frequency limit/i.test(String(error?.message||error))){
+    window.__WH_MEXC_KLINE_RATE_LIMITED=true;
+    log("محافظ نرخ MEXC فعال شد؛ درخواست‌های بعدی Kline متوقف شدند تا محدودیت IP تشدید نشود.");
+   }
+   throw error;
+  }
+ });
+ mexcKlineQueue=run.then(()=>undefined,()=>undefined);
+ return run;
+}
+
 async function getKlines(symbol,tf,count=140){
  const requestedCount=Math.max(30,Math.min(500,Math.floor(Number(count)||140)));
  const now=Math.floor(Date.now()/1000);
@@ -927,7 +957,7 @@ async function getKlines(symbol,tf,count=140){
  const url=API_BASE+"/kline/"+encodeURIComponent(symbol)+
   "?interval="+tf+"&start="+(now-seconds*requestedCount)+"&end="+now;
 
- const raw=await api(url);
+ const raw=await withMexcKlineSlot(()=>api(url));
  const all=normalizeKlines(raw);
  const candles=closedCandles(all,tf);
 
@@ -2780,7 +2810,7 @@ async function loadRemoteScheduleStatus(){
   if(lastScanLabel)lastScanLabel.textContent=triggerLabel;
   const triggerEl=$("remoteTriggerLabel");
   if(triggerEl)triggerEl.textContent=triggerLabel;
-  $("remoteNextScan").textContent="Workflow مستقل فعال نیست";
+  $("remoteNextScan").textContent="Workflow دستی فعال است؛ زمان‌بندی خودکار غیرفعال";
   $("remoteCountdown").textContent="غیرفعال";
   const reportAgeMs=Date.now()-new Date(data.scannedAt||"").getTime();
   const reportFresh=Number.isFinite(reportAgeMs)&&reportAgeMs>=0&&reportAgeMs<=15*60*1000;
@@ -2906,6 +2936,12 @@ async function scanMarket(){
   const analyzed=[];
   let prefetchedTickerSnapshot=null;
   for(let batchStart=0;batchStart<market.length;batchStart+=SCAN_TICKER_BATCH_SIZE){
+   if(window.__WH_MEXC_KLINE_RATE_LIMITED){
+    const remaining=market.slice(batchStart).map(t=>({error:(t.symbol||t.contractCode)+": اسکن به‌دلیل محدودیت نرخ Kline متوقف شد؛ داده این نماد دریافت نشد."}));
+    analyzed.push(...remaining);
+    log("اسکن برای جلوگیری از تشدید محدودیت IP متوقف شد؛ "+remaining.length+" نماد باقی‌مانده تحلیل نشدند.");
+    break;
+   }
    const batch=market.slice(batchStart,batchStart+SCAN_TICKER_BATCH_SIZE);
    let snapshot;
    try{
@@ -2964,6 +3000,12 @@ async function scanMarket(){
    });
    analyzed.push(...batchResults);
    prefetchedTickerSnapshot=nextSnapshotPromise;
+   if(window.__WH_MEXC_KLINE_RATE_LIMITED){
+    const remaining=market.slice(batchStart+batch.length).map(t=>({error:(t.symbol||t.contractCode)+": اسکن به‌دلیل محدودیت نرخ Kline متوقف شد؛ داده این نماد دریافت نشد."}));
+    analyzed.push(...remaining);
+    log("اسکن پس از تکمیل دسته جاری متوقف شد؛ "+remaining.length+" نماد باقی‌مانده تحلیل نشدند.");
+    break;
+   }
   }
 
   let errors=0;
