@@ -825,9 +825,12 @@ async function getLiveDepthBook(symbol,clock,timeoutMs=6500){
  if(typeof WebSocket==="undefined")throw new Error("مرورگر از WebSocket پشتیبانی نمی‌کند.");
  const startedAt=Date.now(),ws=new WebSocket("wss://contract.mexc.com/edge");
  let timer=null,settled=false,snapshot=null,version=NaN,bidsMap=null,asksMap=null,latestEvent=null,latestEventReceivedAt=0,buffer=[],recoveryUsed=false,snapshotRecoveryUsed=false,processQueue=Promise.resolve();
+ // Diagnostic-only counters: do not alter subscription, sequencing, freshness, or recovery rules.
+ const wsDiag={openAt:0,subscribeAt:0,snapshotAt:0,totalMessages:0,depthMessages:0,firstDepthAt:0,lastDepthAt:0,lastChannel:"",lastSymbol:"",lastMessageType:"",lastError:""};
+ const wsState=()=>({readyState:ws.readyState===WebSocket.CONNECTING?"CONNECTING":ws.readyState===WebSocket.OPEN?"OPEN":ws.readyState===WebSocket.CLOSING?"CLOSING":"CLOSED",openedMs:wsDiag.openAt?wsDiag.openAt-startedAt:null,subscribeMs:wsDiag.subscribeAt?wsDiag.subscribeAt-startedAt:null,snapshotMs:wsDiag.snapshotAt?wsDiag.snapshotAt-startedAt:null,totalMessages:wsDiag.totalMessages,depthMessages:wsDiag.depthMessages,firstDepthMs:wsDiag.firstDepthAt?wsDiag.firstDepthAt-startedAt:null,lastDepthAgeMs:wsDiag.lastDepthAt?Date.now()-wsDiag.lastDepthAt:null,lastChannel:wsDiag.lastChannel||"none",lastSymbol:wsDiag.lastSymbol||"none",lastMessageType:wsDiag.lastMessageType||"unknown",bufferedMessages:buffer.length,localVersion:Number.isFinite(version)?version:null,lastError:wsDiag.lastError||"none"});
  const finish=(resolve,reject,err,value)=>{if(settled)return;settled=true;if(timer)clearTimeout(timer);try{if(ws.readyState===WebSocket.OPEN)ws.close(1000,"quote complete");}catch(e){}err?reject(err):resolve(value);};
  return await new Promise((resolve,reject)=>{
-  timer=setTimeout(()=>finish(resolve,reject,new Error("WebSocket depth timeout؛ در مهلت "+timeoutMs+"ms دفتر سفارش پیوسته تأیید نشد.")),timeoutMs);
+  timer=setTimeout(()=>finish(resolve,reject,new Error("WebSocket depth timeout؛ diagnostic="+JSON.stringify(wsState()))),timeoutMs);
   const fail=e=>finish(resolve,reject,e instanceof Error?e:new Error(String(e)));
   const queueProcess=()=>{processQueue=processQueue.then(()=>processBuffer()).catch(fail);};
   async function fetchSnapshot(label){
@@ -838,13 +841,15 @@ async function getLiveDepthBook(symbol,clock,timeoutMs=6500){
   }
   function installSnapshot(next){
    if(Number.isFinite(version)&&next.version<version)throw new Error("Snapshot بازیابی‌شده از نسخه محلی قدیمی‌تر است؛ داده رد شد.");
-   snapshot=next.raw;version=next.version;bidsMap=next.bids;asksMap=next.asks;
+   snapshot=next.raw;version=next.version;bidsMap=next.bids;asksMap=next.asks;wsDiag.snapshotAt=Date.now();
   }
   ws.onopen=async()=>{try{
+   wsDiag.openAt=Date.now();
    ws.send(JSON.stringify({method:"sub.depth",param:{symbol},gzip:false}));
+   wsDiag.subscribeAt=Date.now();
    installSnapshot(await fetchSnapshot("WS SNAPSHOT"));
    queueProcess();
-  }catch(e){fail(e);}};
+  }catch(e){wsDiag.lastError=String(e?.message||e);fail(e);}};
   function applyEvent(msg,receivedAt){
    const d=msg?.data??msg,end=Number(d?.end??d?.version),begin=Number(d?.begin);
    if(!Number.isFinite(end)||end<=version)return false;
@@ -893,13 +898,19 @@ async function getLiveDepthBook(symbol,clock,timeoutMs=6500){
    }
   }
   ws.onmessage=event=>{try{
-   if(typeof event.data!=="string")throw new Error("پیام WebSocket باینری است؛ انتظار JSON با gzip:false می‌رفت.");
-   const msg=JSON.parse(event.data);if(msg?.channel!=="push.depth"||msg?.symbol!==symbol)return;
-   buffer.push({msg,receivedAt:Date.now()});
+   wsDiag.totalMessages++;
+   if(typeof event.data!=="string"){wsDiag.lastMessageType="binary";throw new Error("پیام WebSocket باینری است؛ انتظار JSON با gzip:false می‌رفت.");}
+   const msg=JSON.parse(event.data);
+   wsDiag.lastMessageType=typeof msg;
+   wsDiag.lastChannel=String(msg?.channel??msg?.method??msg?.code??"unknown");
+   wsDiag.lastSymbol=String(msg?.symbol??msg?.param?.symbol??"unknown");
+   if(msg?.channel!=="push.depth"||msg?.symbol!==symbol)return;
+   const receivedAt=Date.now();wsDiag.depthMessages++;if(!wsDiag.firstDepthAt)wsDiag.firstDepthAt=receivedAt;wsDiag.lastDepthAt=receivedAt;
+   buffer.push({msg,receivedAt});
    if(snapshot)queueProcess();
-  }catch(e){fail(e);}};
-  ws.onerror=()=>fail(new Error("اتصال WebSocket رسمی MEXC ناموفق شد."));
-  ws.onclose=event=>{if(!settled)fail(new Error("WebSocket پیش از تأیید دفتر سفارش بسته شد (code "+event.code+")."));};
+  }catch(e){wsDiag.lastError=String(e?.message||e);fail(e);}};
+  ws.onerror=()=>{wsDiag.lastError="WebSocket error event";fail(new Error("اتصال WebSocket رسمی MEXC ناموفق شد؛ diagnostic="+JSON.stringify(wsState())));};
+  ws.onclose=event=>{if(!settled)fail(new Error("WebSocket پیش از تأیید دفتر سفارش بسته شد (code "+event.code+", reason "+String(event.reason||"none")+"); diagnostic="+JSON.stringify(wsState())));};
  });
 }
 
