@@ -6,19 +6,6 @@ const OUTPUT = process.env.OUTPUT_FILE || "scheduled-status.json";
 const SCAN_SYMBOLS = Math.max(5, Math.min(100, Number(process.env.SCAN_SYMBOLS) || 100));
 const SCAN_UNIVERSE = process.env.SCAN_UNIVERSE || "volume100";
 
-function nextScheduledSlot(date = new Date()) {
-  const d = new Date(date);
-  d.setUTCSeconds(0, 0);
-  const nextMinute = (Math.floor(d.getUTCMinutes() / 5) + 1) * 5;
-  if (nextMinute < 60) {
-    d.setUTCMinutes(nextMinute);
-  } else {
-    d.setUTCHours(d.getUTCHours() + 1);
-    d.setUTCMinutes(0);
-  }
-  return d.toISOString();
-}
-
 (async () => {
   const startedAt = new Date();
   const eventName = process.env.GITHUB_EVENT_NAME || "unknown";
@@ -33,14 +20,13 @@ function nextScheduledSlot(date = new Date()) {
   const report = {
     runStartedAt: startedAt.toISOString(),
     scannedAt: startedAt.toISOString(),
-    nextScheduledAt: nextScheduledSlot(startedAt),
     triggerType,
+    scheduleMode: "manual_only",
     triggerSource,
     eventName,
     runId: process.env.GITHUB_RUN_ID || null,
     runNumber: process.env.GITHUB_RUN_NUMBER || null,
     runAttempt: process.env.GITHUB_RUN_ATTEMPT || null,
-    schedule: "*/5 * * * * (UTC)",
     requestedSymbols: SCAN_SYMBOLS,
     universeMode: SCAN_UNIVERSE,
     marketSelection: null,
