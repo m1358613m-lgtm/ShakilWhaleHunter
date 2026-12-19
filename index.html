@@ -625,7 +625,9 @@ function restoreConnectionCheck(){
    " | PING: "+(saved.ping||"نامشخص")+
    " | Ticker: "+(saved.ticker||"نامشخص")+
    " | Depth: "+(saved.depth||"نامشخص")+
-   " | وضعیت: "+(saved.overall==="PASS"?"موفق":"نیازمند بررسی")+
+   " | وضعیت: "+(saved.overall==="PASS"?"موفق":saved.overall==="FAIL"?"ناموفق":"نیازمند بررسی")+
+   (saved.failedAt?" | مرحله ناموفق: "+saved.failedAt:"")+
+   (saved.error?" | خطا: "+saved.error:"")+
    "\nاین اطلاعات نتیجه آخرین تست است، نه تضمین وضعیت زنده فعلی.";
  }catch(e){log("بازیابی وضعیت آخرین تست اتصال ناموفق بود: "+e.message);}
 }
@@ -3996,8 +3998,19 @@ async function testConnection(){
   const elapsedMs=Math.max(0,Date.now()-endpointStartedAt);
   const msg=(e.message||String(e));
   const detail="مرحله: "+activeEndpoint+" | زمان سپری‌شده: "+elapsedMs+"ms | "+msg;
-  persistConnectionCheck({overall:"FAIL",worker:"پاسخ ناموفق/نامشخص",failedAt:activeEndpoint,error:msg});
-  setConnection("خطای آزمایش اتصال در "+activeEndpoint+": "+msg,false);
+  const tickerPassed=activeEndpoint==="PING"||activeEndpoint==="DEPTH";
+  const pingPassed=activeEndpoint==="DEPTH";
+  const partialState={
+   overall:"FAIL",
+   worker:tickerPassed?"مسیر Worker قبلاً پاسخ موفق داده":"نامشخص؛ پاسخ موفقی از مسیر Worker ثبت نشد",
+   ping:pingPassed?"OK":activeEndpoint==="PING"?"FAILED":"NOT TESTED",
+   ticker:tickerPassed?"HTTP 200":activeEndpoint==="TICKER"?"FAILED":"NOT TESTED",
+   depth:activeEndpoint==="DEPTH"?"FAILED":"NOT TESTED",
+   failedAt:activeEndpoint,
+   error:msg
+  };
+  persistConnectionCheck(partialState);
+  setConnection("آزمایش "+activeEndpoint+" ناموفق بود؛ وضعیت سایر endpointها جداگانه ثبت شد.",false);
   $("diagSummary").textContent="آزمایش endpointها ناموفق: "+detail;
   log("آزمایش endpointها ناموفق: "+detail);
  }finally{
