@@ -2810,7 +2810,7 @@ async function loadRemoteScheduleStatus(){
   if(lastScanLabel)lastScanLabel.textContent=triggerLabel;
   const triggerEl=$("remoteTriggerLabel");
   if(triggerEl)triggerEl.textContent=triggerLabel;
-  $("remoteNextScan").textContent="Workflow مستقل فعال نیست";
+  $("remoteNextScan").textContent="Workflow دستی فعال است؛ زمان‌بندی خودکار غیرفعال";
   $("remoteCountdown").textContent="غیرفعال";
   const reportAgeMs=Date.now()-new Date(data.scannedAt||"").getTime();
   const reportFresh=Number.isFinite(reportAgeMs)&&reportAgeMs>=0&&reportAgeMs<=15*60*1000;
