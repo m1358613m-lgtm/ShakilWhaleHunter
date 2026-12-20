@@ -814,6 +814,32 @@ async function measureExchangeClockNow(sampleCount=3){
   requestedSampleCount:sampleCount,checkedAt:new Date(best.receivedAt).toISOString()};
 }
 
+// For depth freshness only, take two extra independent PING samples when the
+// initial best RTT exceeds 440ms. This is an adaptive measurement improvement,
+// not a relaxation of the hard 1000ms freshness gate.
+async function measureFreshDepthClockNow(sampleCount=3){
+ const initial=await measureExchangeClockNow(sampleCount);
+ if(initial.rttMs<=440)return initial;
+ try{
+  const extra=await measureExchangeClockNow(2);
+  const extraSamples=extra.samples.map((sample,index)=>({...sample,sample:sampleCount+index+1}));
+  const samples=[...initial.samples,...extraSamples];
+  const best=samples.reduce((a,b)=>b.rttMs<a.rttMs?b:a,samples[0]);
+  const failedSamples=[...initial.failedSamples,...extra.failedSamples];
+  log("PING CLOCK تازگی: RTT اولیه "+Math.round(initial.rttMs)+"ms بود؛ ۲ نمونه تکمیلی گرفته شد؛ بهترین RTT "+Math.round(best.rttMs)+"ms.");
+  return {...best,samples,failedSamples,sampleCount:samples.length,
+   requestedSampleCount:sampleCount+2,checkedAt:new Date(best.receivedAt).toISOString()};
+ }catch(error){
+  log("PING CLOCK نمونه‌های تکمیلی ناموفق بودند؛ کالیبراسیون اولیه بدون تغییر حفظ شد: "+String(error?.message||error));
+  return initial;
+ }
+}
+function measureFreshDepthClock(sampleCount=3){
+ const run=exchangeClockCalibrationQueue.then(()=>measureFreshDepthClockNow(sampleCount));
+ exchangeClockCalibrationQueue=run.then(()=>undefined,()=>undefined);
+ return run;
+}
+
 // Classify why a timestamped depth snapshot cannot meet the strict freshness window.
 // Diagnostic only: this never relaxes or overrides the 1000ms acceptance gate.
 function classifyDepthFreshnessSample(sample,maxAgeMs=1000){
@@ -832,7 +858,7 @@ function classifyDepthFreshnessSample(sample,maxAgeMs=1000){
 // calibrations wait until this symbol's depth validation has completed.
 function withFreshDepthClock(task,sampleCount=3){
  const run=exchangeClockCalibrationQueue.then(async()=>{
-  const clock=await measureExchangeClockNow(sampleCount);
+  const clock=await measureFreshDepthClockNow(sampleCount);
   return task(clock);
  });
  exchangeClockCalibrationQueue=run.then(()=>undefined,()=>undefined);
@@ -4020,7 +4046,7 @@ async function testConnection(){
   // depth, needlessly aging the snapshot before its freshness check.
   activeEndpoint="PING";
   endpointStartedAt=Date.now();
-  const quoteClock=await measureExchangeClock(3);
+  const quoteClock=await measureFreshDepthClock(3);
   window.__WH_QUOTE_CLOCK=quoteClock;
   const offsetMs=quoteClock.offsetMs;
   const uncertaintyMs=quoteClock.uncertaintyMs;
