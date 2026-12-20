@@ -521,7 +521,8 @@ const ENGINE_SCORE_KEY="SHAKIL_WHALE_HUNTER_ENGINE_SCORE_V1";
 const ENGINE_SCORE_MAX=1800;
 const ENGINE_SCORE_HORIZON=900000;
 const TRACKER_MAX_AGE=24*60*60*1000;
-const LATE_ENTRY_LIMIT=.30;
+const LATE_ENTRY_LIMIT=.30; // legacy tracker/report compatibility only; no longer gates new entries
+const MAX_MARKET_ENTRY_CHASE_ATR=.50;
 const MIN_TREND_STRENGTH=60;
 const MIN_NET_RR_TP2=1.5;
 
@@ -1582,7 +1583,8 @@ function entryConfirmation(direction,c5,trendAligned,strength,minStrength,scalpV
  const limitSideValid=marketValid&&(direction==="LONG"?Number(marketPrice)>limitEntry:direction==="SHORT"?Number(marketPrice)<limitEntry:false);
  const limitGapPct=marketValid?Math.abs(Number(marketPrice)-limitEntry)/Number(marketPrice)*100:null;
  const limitDistanceATR=marketValid?Math.abs(Number(marketPrice)-limitEntry)/a:Infinity;
- const limitReachable=limitSideValid&&limitDistanceATR<=1.5;
+ const marketEntryEligible=marketValid&&(direction==="LONG"?Number(marketPrice)>referenceLevel:direction==="SHORT"?Number(marketPrice)<referenceLevel:false)&&Math.abs(Number(marketPrice)-referenceLevel)/a<=MAX_MARKET_ENTRY_CHASE_ATR;
+ const limitReachable=(limitSideValid&&limitDistanceATR<=1.5)||marketEntryEligible;
  const shadowChecks=breakoutChecks.map(x=>{
   const entry=direction==="LONG"?x.high+a*.05:direction==="SHORT"?x.low-a*.05:null;
   const zone={low:x.level-a*.15,high:x.level+a*.15};
@@ -1590,20 +1592,21 @@ function entryConfirmation(direction,c5,trendAligned,strength,minStrength,scalpV
   const inside=marketValid&&(direction==="LONG"?Number(marketPrice)<=zone.high:direction==="SHORT"?Number(marketPrice)>=zone.low:false);
   const gap=marketValid&&Number(marketPrice)>0?Math.abs(Number(marketPrice)-entry)/Number(marketPrice)*100:Infinity;
   const distance=marketValid?Math.abs(Number(marketPrice)-entry)/a:Infinity;
-  const reachable=sideValid&&inside&&distance<=1.5;
-  return {bars:x.bars,breakout:x.passed,entry,zone,sideValid,inside,gap,distance,reachable,wouldPass:familyCount>=2&&x.passed&&ratio>=.20&&trendAligned&&strength>=minStrength&&(scalpDirection==="OFF"||scalpDirection===direction)&&reachable&&gap<=LATE_ENTRY_LIMIT};
+  const marketFallback=marketValid&&(direction==="LONG"?Number(marketPrice)>x.level:direction==="SHORT"?Number(marketPrice)<x.level:false)&&Math.abs(Number(marketPrice)-x.level)/a<=MAX_MARKET_ENTRY_CHASE_ATR;
+  const reachable=(sideValid&&distance<=1.5)||marketFallback;
+  return {bars:x.bars,breakout:x.passed,entry,zone,sideValid,inside,gap,distance,reachable,marketFallback,wouldPass:familyCount>=2&&x.passed&&ratio>=.15&&trendAligned&&strength>=minStrength&&(scalpDirection==="OFF"||scalpDirection===direction)&&reachable};
  });
  const shadowByBars=Object.fromEntries(shadowChecks.map(x=>[x.bars,x]));
- const metrics={...baseMetrics,body,atr:a,ratio,ema20:e20,emaDistanceATR,pullbackLookbackCandles:pullbackLookback,pullbackTouchBarsAgo,pullbackTouchToleranceATR,maxPullbackReclaimDistanceATR,priorCandleCount:selectedBreakout?.bars??6,priorWindowStart,priorWindowEnd,priorHigh:high12,priorLow:low12,breakoutReference,breakoutDistance,breakoutDistancePct,breakoutDistanceATR,lastCandleTime,lastCandleCloseTime,breakout,pullback,trigger,requiredBodyATR:.20,setupType,breakoutBars:selectedBreakout?.bars??null,breakoutChecks,referenceLevel,limitEntry,entryZone,limitGapPct,limitDistanceATR,limitReachable,candleOpen:last.open,candleClose:last.close,candleHigh:last.high,candleLow:last.low,candleDirection,aboveEma20,belowEma20,bodyPass:ratio>=.20,trendAligned,strength,minStrength,scalpDirection,shadowPriorCandleCount:6,shadowPriorHigh6:breakoutChecks.find(x=>x.bars===6).high,shadowPriorLow6:breakoutChecks.find(x=>x.bars===6).low,shadowBreakout6:shadowByBars[6].breakout,shadowRequiredBodyATR:.20,shadowBodyPass20:ratio>=.20,shadowReference6:shadowByBars[6].bars?breakoutChecks.find(x=>x.bars===6).level:null,shadowLimitEntry6:shadowByBars[6].entry,shadowEntryZone6:shadowByBars[6].zone,shadowLimitSideValid6:shadowByBars[6].sideValid,shadowPriceInsideEntryZone6:shadowByBars[6].inside,shadowLimitGapPct6:shadowByBars[6].gap,shadowLimitDistanceATR6:shadowByBars[6].distance,shadowLimitReachable6:shadowByBars[6].reachable,shadowFamilyCount:familyCount,shadow6BarWouldPass:shadowByBars[6].wouldPass,shadow4BarWouldPass:shadowByBars[4].wouldPass,shadow5BarWouldPass:shadowByBars[5].wouldPass};
+ const metrics={...baseMetrics,body,atr:a,ratio,ema20:e20,emaDistanceATR,pullbackLookbackCandles:pullbackLookback,pullbackTouchBarsAgo,pullbackTouchToleranceATR,maxPullbackReclaimDistanceATR,priorCandleCount:selectedBreakout?.bars??6,priorWindowStart,priorWindowEnd,priorHigh:high12,priorLow:low12,breakoutReference,breakoutDistance,breakoutDistancePct,breakoutDistanceATR,lastCandleTime,lastCandleCloseTime,breakout,pullback,trigger,requiredBodyATR:.15,setupType,breakoutBars:selectedBreakout?.bars??null,breakoutChecks,referenceLevel,limitEntry,entryZone,limitGapPct,limitDistanceATR,limitReachable,marketEntryEligible,candleOpen:last.open,candleClose:last.close,candleHigh:last.high,candleLow:last.low,candleDirection,aboveEma20,belowEma20,bodyPass:ratio>=.15,trendAligned,strength,minStrength,scalpDirection,shadowPriorCandleCount:6,shadowPriorHigh6:breakoutChecks.find(x=>x.bars===6).high,shadowPriorLow6:breakoutChecks.find(x=>x.bars===6).low,shadowBreakout6:shadowByBars[6].breakout,shadowRequiredBodyATR:.15,shadowBodyPass15:ratio>=.15,shadowReference6:shadowByBars[6].bars?breakoutChecks.find(x=>x.bars===6).level:null,shadowLimitEntry6:shadowByBars[6].entry,shadowEntryZone6:shadowByBars[6].zone,shadowLimitSideValid6:shadowByBars[6].sideValid,shadowPriceInsideEntryZone6:shadowByBars[6].inside,shadowLimitGapPct6:shadowByBars[6].gap,shadowLimitDistanceATR6:shadowByBars[6].distance,shadowLimitReachable6:shadowByBars[6].reachable,shadowFamilyCount:familyCount,shadow6BarWouldPass:shadowByBars[6].wouldPass,shadow4BarWouldPass:shadowByBars[4].wouldPass,shadow5BarWouldPass:shadowByBars[5].wouldPass};
  if(!trendAligned)return {ok:false,reason:"روند چندتایم‌فریمی با جهت موردنظر هم‌راستا نیست",...metrics};
  if(strength<minStrength)return {ok:false,reason:"قدرت روند کمتر از حداقل اجباری "+minStrength+" است",...metrics};
  if(scalpDirection!=="OFF"&&scalpDirection!==direction)return {ok:false,reason:"Precision Scalper جهت "+direction+" را تأیید نکرده است؛ "+(scalpVote?.reason||"شرط‌های ورود کامل نیستند"),...metrics};
- if(ratio<.20)return {ok:false,reason:"بدنه کندل بسته‌شده کمتر از ۰٫۲۰ ATR است",...metrics};
+ if(ratio<.15)return {ok:false,reason:"بدنه کندل بسته‌شده کمتر از ۰٫۱۵ ATR است",...metrics};
  if(!trigger)return {ok:false,reason:"شکست معتبر با قیمت بسته‌شدن در پنجره ۴، ۵ یا ۶ کندلی تأیید نشده است؛ پولبک EMA20 شرط اجباری نیست.",...metrics};
- if(!limitSideValid)return {ok:false,reason:"قیمت بازار از ناحیه Limit عبور کرده؛ ورود را تعقیب نکن. منتظر ساختار تازه بمان.",...metrics};
+ if(!limitSideValid&&!marketEntryEligible)return {ok:false,reason:"قیمت از سطح شکست عبور نامعتبر کرده یا بیش از ۰٫۵ ATR از سطح مرجع فاصله دارد؛ ورود تعقیب نشود.",...metrics};
  if(!limitReachable)return {ok:false,reason:"قیمت Limit بیش از ۱٫۵ ATR از بازار فاصله دارد؛ سفارش فعلاً ارزش انتظار ندارد.",...metrics};
- if(!Number.isFinite(limitGapPct)||limitGapPct>LATE_ENTRY_LIMIT)return {ok:false,reason:"فاصله قیمت بازار تا ورود Limit برابر "+fmt(limitGapPct,3)+"٪ است؛ از سقف مجاز "+fmt(LATE_ENTRY_LIMIT,2)+"٪ بیشتر است. ورود تعقیب نشود.",...metrics};
- return {ok:true,reason:"شکست بسته‌شده "+selectedBreakout.bars+" کندلی با بدنه حداقل ۰٫۲۰ ATR و کنترل‌های Limit تأیید شد؛ پولبک EMA20 و رنگ کندل شرط اجباری نیستند.",...metrics};
+
+ return {ok:true,marketEntry:!limitSideValid,marketEntryEligible,reason:"شکست بسته‌شده "+selectedBreakout.bars+" کندلی با بدنه حداقل ۰٫۱۵ ATR و ورود Limit/بازار با کنترل فاصله تأیید شد؛ پولبک EMA20 و رنگ کندل شرط اجباری نیستند.",...metrics};
 }
 
 /* NET REWARD / RISK AFTER FEES */
@@ -1873,22 +1876,15 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   if(!diagnosticTrendAligned)entryChecks.push("روند چندتایم‌فریمی هم‌جهت نیست");
   if(strength<requiredStrength)entryChecks.push("قدرت روند "+strength+" کمتر از حداقل "+requiredStrength+" است");
   if(scalpEnabled&&votes.SCALP.direction!==diagnosticDirection)entryChecks.push("رأی SCALP="+votes.SCALP.direction+"؛ جهت لازم "+diagnosticDirection+" است");
-  if(Number.isFinite(confirm.ratio)&&confirm.ratio<.20)entryChecks.push("بدنه کندل کمتر از ۰٫۲۰ ATR است");
+  if(Number.isFinite(confirm.ratio)&&confirm.ratio<.15)entryChecks.push("بدنه کندل کمتر از ۰٫۱۵ ATR است");
   if(!confirm.breakout)entryChecks.push("شکست معتبر در پنجره ۴، ۵ یا ۶ کندلی تشکیل نشده؛ پولبک EMA20 شرط ورود نیست");
-  if(confirm.trigger&&!confirm.limitSideValid)entryChecks.push("ماشه کندلی تشکیل شده، اما قیمت بازار از ناحیه Limit عبور کرده؛ ورود معتبر نیست و نباید تعقیب شود");
-  else if(confirm.trigger&&!confirm.limitReachable)entryChecks.push("ماشه کندلی تشکیل شده، اما Limit بیش از ۱٫۵ ATR از بازار فاصله دارد؛ ورود معتبر نیست");
+  if(confirm.trigger&&!confirm.limitReachable)entryChecks.push("قیمت ورود جایگزین بیش از حد از سطح شکست فاصله دارد؛ ورود تعقیب نشود");
 
  }
  confirm.diagnosticReasons=entryChecks;
  confirm.diagnosticSummary=entryChecks.length?entryChecks.join("؛ "):"شرط‌های تشخیصی ماشه برقرارند";
 
  // Fail-safe: a rejected diagnostic condition must never coexist with an approved signal.
- const limitRejectedByDiagnostics=entryChecks.some(x=>x.includes("قیمت بازار از ناحیه Limit عبور کرده"));
- if(limitRejectedByDiagnostics){
-  confirm.ok=false;
-  confirm.reason="قیمت بازار از ناحیه Limit عبور کرده؛ ورود معتبر نیست و نباید تعقیب شود.";
- }
-
  if(!consensusReady){
   confirm.ok=false;
   confirm.reason=
@@ -1943,7 +1939,7 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
   confirm.ok=false;confirm.reason="قیمت بازار یا Limit پیشنهادی معتبر نیست.";
   reason="DATA: قیمت بازار یا Limit پیشنهادی معتبر نیست.";
  }else{
-   const entry=confirm.limitEntry;
+   const entry=confirm.marketEntry?executionPrice:confirm.limitEntry;
    const stopDistance=Math.max(i15.atr*1.5,entry*.002);
 
    const sl=direction==="LONG"?
@@ -2988,7 +2984,7 @@ function renderRemoteResults(rows){
    ?"CONFLICT: تعارض بین خانواده‌ها: "+longParts.join("، ")+" در برابر "+shortParts.join("، ")
    :String(v[11]||"");
   const familyCount=Number((String(v[2]||"").match(/^(\d+)/)||[])[1]||0);
-  const stageText=decisionStageText({status:direction,reason,familyCount,requiredFamilies:2,activeFamilyCount:3,confirm:{diagnosticSummary:String(v[12]||""),reason:String(v[12]||""),trendAligned:reason.includes("روند چندتایم‌فریمی")?false:(votes.includes("TREND:"+direction)?true:null),trigger:String(v[12]||"").includes("شکست معتبر")?false:(String(v[12]||"").includes("شرط‌های تشخیصی ماشه برقرارند")?true:null),bodyPass:String(v[12]||"").includes("بدنه کندل کمتر از ۰٫۲۰ ATR")||String(v[12]||"").includes("بدنه کندل کمتر از 0.20 ATR")?false:(String(v[12]||"").includes("شرط‌های تشخیصی ماشه برقرارند")?true:null),limitSideValid:String(v[12]||"").includes("قیمت بازار از ناحیه Limit عبور کرده")?false:null,limitReachable:String(v[12]||"").includes("بیش از ۱٫۵ ATR")?false:null}});
+  const stageText=decisionStageText({status:direction,reason,familyCount,requiredFamilies:2,activeFamilyCount:3,confirm:{diagnosticSummary:String(v[12]||""),reason:String(v[12]||""),trendAligned:reason.includes("روند چندتایم‌فریمی")?false:(votes.includes("TREND:"+direction)?true:null),trigger:String(v[12]||"").includes("شکست معتبر")?false:(String(v[12]||"").includes("شرط‌های تشخیصی ماشه برقرارند")?true:null),bodyPass:String(v[12]||"").includes("بدنه کندل کمتر از ۰٫۱۵ ATR")||String(v[12]||"").includes("بدنه کندل کمتر از 0.15 ATR")?false:(String(v[12]||"").includes("شرط‌های تشخیصی ماشه برقرارند")?true:null),limitSideValid:String(v[12]||"").includes("قیمت بازار از ناحیه Limit عبور کرده")?false:null,limitReachable:String(v[12]||"").includes("بیش از ۱٫۵ ATR")?false:null}});
   const cells=[v[0],direction,v[2],votes,v[4],v[5],v[6],v[7],v[8],v[9],v[10],reason,v[12],stageText,"اسکن مستقل GitHub"];
   return "<tr>"+cells.map((value,i)=>"<td class='"+(i===1?sideClass(direction):i===11?"reason":"")+"'>"+escapeHTML(String(value??"—"))+"</td>").join("")+"</tr>";
  }).join("");
@@ -3255,11 +3251,9 @@ function buildNearSignalCandidates(source=results){
   const triggerScore=triggerReady?25:0;
   const limitGapPct=confirm.limitGapPct!=null&&Number.isFinite(Number(confirm.limitGapPct))?Number(confirm.limitGapPct):null;
   const limitDistanceATR=confirm.limitDistanceATR!=null&&Number.isFinite(Number(confirm.limitDistanceATR))?Number(confirm.limitDistanceATR):null;
-  const lateLimit=confirm.trigger===true&&Number.isFinite(limitGapPct)&&limitGapPct>LATE_ENTRY_LIMIT;
-  const passedLimit=confirm.trigger===true&&confirm.limitSideValid===false;
-  const missedLimit=passedLimit||lateLimit;
-  const limitTooFar=confirm.trigger===true&&confirm.limitSideValid===true&&confirm.limitReachable===false&&!lateLimit;
-  const limitReady=triggerReady&&confirm.limitSideValid===true&&confirm.limitReachable===true&&Number.isFinite(limitGapPct)&&limitGapPct<=LATE_ENTRY_LIMIT;
+  const missedLimit=confirm.trigger===true&&confirm.limitReachable===false;
+  const limitTooFar=missedLimit;
+  const limitReady=triggerReady&&confirm.limitReachable===true;
   const limitScore=limitReady?15:0;
   const proximityScore=Math.min(100,familyScore+trendScore+strengthScore+triggerScore+limitScore);
   const limitReason=String((confirm.diagnosticReasons||[]).find(x=>/Limit|عبور/.test(x))||confirm.reason||r.reason||"");
@@ -3269,7 +3263,7 @@ function buildNearSignalCandidates(source=results){
   else if(!trendAligned)stage="روند با جهت توافق هم‌راستا نیست";
   else if(strength<minStrength)stage="قدرت روند ناکافی است";
   else if(!confirm.breakout)stage="منتظر شکست معتبر ۴، ۵ یا ۶ کندلی";
-  else if(confirm.bodyPass===false)stage="منتظر بدنه کندل حداقل ۰٫۲۰ ATR";
+  else if(confirm.bodyPass===false)stage="منتظر بدنه کندل حداقل ۰٫۱۵ ATR";
     else if(confirm.trigger===true&&!limitReady)stage="ماشه تشکیل شده؛ اعتبار Limit کامل نیست";
   else if(confirm.ok===true&&limitReady)stage="تمام فیلترهای ورود تأیید شده؛ برای سیگنال نهایی کافی نیست مگر وضعیت اصلی LONG/SHORT باشد";
   const blockers=[...(confirm.diagnosticReasons||[])];
@@ -3278,7 +3272,7 @@ function buildNearSignalCandidates(source=results){
   if(!trendAligned&&!blockers.some(x=>x.includes("روند")))blockers.unshift("رأی روند با جهت توافق خانواده‌ها هم‌جهت نیست");
   if(strength<minStrength&&!blockers.some(x=>x.includes("قدرت روند")))blockers.push("قدرت روند "+strength+" کمتر از حداقل "+minStrength+" است");
   if(!confirm.breakout&&!blockers.some(x=>x.includes("شکست")))blockers.push("شکست معتبر در پنجره ۴، ۵ یا ۶ کندلی تأیید نشده است");
-  if(confirm.bodyPass===false&&!blockers.some(x=>x.includes("بدنه")))blockers.push("بدنه کندل کمتر از ۰٫۲۰ ATR است");
+  if(confirm.bodyPass===false&&!blockers.some(x=>x.includes("بدنه")))blockers.push("بدنه کندل کمتر از ۰٫۱۵ ATR است");
   if(r.reason&&r.status==="WAIT"&&!blockers.some(x=>r.reason.includes(x)))blockers.push(r.reason);
   if(!blockers.length&&r.status==="WAIT")blockers.push(confirm.reason||"فیلتر نهایی هنوز تأیید نشده است");
   return {
@@ -3471,15 +3465,13 @@ function decisionStageText(r){
  if(!consensusPassed)stage2="۲ آمادگی ماشه: بررسی نشد";
  else if(c.trendAligned===false||Number.isFinite(Number(c.strength))&&Number(c.strength)<Number(c.minStrength??r.requiredStrength??60)||reason.includes("روند چندتایم‌فریمی")||reason.includes("قدرت روند"))stage2="۲ آمادگی ماشه: رد؛ فیلتر روند";
  else if(c.scalpDirection&&c.scalpDirection!=="OFF"&&c.scalpDirection!==(c.diagnosticDirection||r.consensusDirection))stage2="۲ آمادگی ماشه: رد؛ رأی SCALP";
- else if(c.bodyPass===false||c.trigger===false||diagnostic.includes("شکست معتبر")||diagnostic.includes("بدنه کندل کمتر از ۰٫۲۰ ATR")||diagnostic.includes("بدنه کندل کمتر از 0.20 ATR"))stage2="۲ آمادگی ماشه: رد؛ شرط شکست/بدنه کندل";
+ else if(c.bodyPass===false||c.trigger===false||diagnostic.includes("شکست معتبر")||diagnostic.includes("بدنه کندل کمتر از ۰٫۱۵ ATR")||diagnostic.includes("بدنه کندل کمتر از 0.15 ATR"))stage2="۲ آمادگی ماشه: رد؛ شرط شکست/بدنه کندل";
  else if(c.trendAligned===true&&c.bodyPass===true&&c.trigger===true)stage2="۲ آمادگی ماشه: تأیید";
  let stage3="۳ اعتبار Limit و ریسک: بررسی نشد";
  if(stage2!=="۲ آمادگی ماشه: تأیید")stage3="۳ اعتبار Limit و ریسک: بررسی نشد";
- else if(c.limitSideValid===false||reason.includes("قیمت بازار از ناحیه Limit عبور کرده")||diagnostic.includes("قیمت بازار از ناحیه Limit عبور کرده"))stage3="۳ اعتبار Limit و ریسک: رد؛ قیمت عبور کرده";
- else if(c.limitReachable===false||reason.includes("بیش از ۱٫۵ ATR")||diagnostic.includes("بیش از ۱٫۵ ATR"))stage3="۳ اعتبار Limit و ریسک: رد؛ فاصله زیاد";
- else if(c.limitGapPct!=null&&Number(c.limitGapPct)>LATE_ENTRY_LIMIT)stage3="۳ اعتبار Limit و ریسک: رد؛ انحراف Limit بیش از "+LATE_ENTRY_LIMIT+"٪";
- else if(r.rewardRisk?.accepted===false||reason.includes("نسبت سود به زیان")||reason.includes("کارمزد")||diagnostic.includes("سود خالص هدف اول")||diagnostic.includes("نسبت سود به زیان"))stage3="۳ اعتبار Limit و ریسک: رد؛ نسبت سود/هزینه";
- else if(c.limitSideValid===true&&c.limitReachable===true&&c.limitGapPct!=null&&r.rewardRisk?.accepted===true)stage3="۳ اعتبار Limit و ریسک: تأیید";
+ else if(c.limitReachable===false||reason.includes("۰٫۵ ATR"))stage3="۳ اعتبار ورود و ریسک: رد؛ فاصله از سطح شکست زیاد";
+ else if(r.rewardRisk?.accepted===false||reason.includes("نسبت سود به زیان")||reason.includes("کارمزد")||diagnostic.includes("سود خالص هدف اول")||diagnostic.includes("نسبت سود به زیان"))stage3="۳ اعتبار ورود و ریسک: رد؛ نسبت سود/هزینه";
+ else if(c.limitReachable===true&&r.rewardRisk?.accepted===true)stage3="۳ اعتبار ورود و ریسک: تأیید";
  else stage3="۳ اعتبار Limit و ریسک: داده کامل نیست؛ نتیجه قطعی ثبت نشده";
  return stage1+" | "+stage2+" | "+stage3;
 }
@@ -3727,7 +3719,7 @@ function showDetails(r,targetId="detailOutput"){
   ${metric("اختلاف شکست (ATR)",r.confirm.breakoutDistanceATR,3)}
   ${metric("آخرین کندل بسته شد",r.confirm.lastCandleCloseTime?new Date(r.confirm.lastCandleCloseTime).toLocaleString("fa-IR"):"—")}
   ${metric("Body/ATR",r.confirm.ratio,3)}
-  ${metric("حداقل Body/ATR (۰٫۲۰)",r.confirm.requiredBodyATR,2)}
+  ${metric("حداقل Body/ATR (۰٫۱۵)",r.confirm.requiredBodyATR,2)}
   ${metric("ATR",r.confirm.atr)}
   ${metric("EMA20 ماشه ۵ دقیقه",r.confirm.ema20)}
   ${metric("جهت کندل ۵ دقیقه",r.confirm.candleDirection||"—")}
