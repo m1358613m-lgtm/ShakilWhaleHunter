@@ -61,11 +61,11 @@ jobs:
               for (const [k, v] of response.headers) {
                 if (k.toLowerCase().startsWith('x-shakil-') || ['date','server','cf-ray','content-type'].includes(k.toLowerCase())) headers[k] = v;
               }
-              body = (await response.text()).slice(0, 1000);
+              body = await response.text();
             } catch (e) { error = e.name + ': ' + e.message; }
             let json = null;
             try { json = JSON.parse(body); } catch {}
-            const row = {id, name, status, elapsed_ms: Date.now()-started, error: error || null, headers, body, json_valid: !!json};
+            const row = {id, name, status, elapsed_ms: Date.now()-started, error: error || null, headers, body: body.slice(0, 1000), json_valid: !!json};
             if (id !== 'C') {
               row.ping_valid = !!(json && json.success === true && Number(json.code) === 0 && Number(json.data) > 0);
               row.server_timestamp = row.ping_valid ? Number(json.data) : null;
@@ -83,7 +83,8 @@ jobs:
             lines.push('| '+r.id+' '+r.name+' | '+r.status+' | '+r.elapsed_ms+' ms | '+(valid?'YES':'NO')+' | '+(r.error||'—').replace(/\\|/g,'/')+' |');
           }
           lines.push('', '```json', JSON.stringify(results,null,2), '```');
-          require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n')+'\n');
+          const fs = await import('node:fs');
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n')+'\n');
           NODE
       - name: Smoke-test deployed Cloudflare Worker and MEXC REST depth
         if: github.event_name == 'push' && github.ref == 'refs/heads/data-quality-fix'
