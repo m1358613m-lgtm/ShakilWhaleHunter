@@ -54,6 +54,9 @@ jobs:
             ['serialized MEXC Kline request queue', /function withMexcKlineSlot\(task\)/],
             ['350ms Kline request spacing', /Math\.max\(0,350-\(Date\.now\(\)-mexcKlineLastStartedAt\)\)/],
             ['Kline rate-limit circuit breaker', /window\.__WH_MEXC_KLINE_RATE_LIMITED=true/],
+            ['strict REST depth fallback wrapper', /async function getVerifiedDepthBook\\(symbol,clock,wsTimeoutMs=2500\\)/],
+            ['REST fallback timestamp validation', /const timestamp=toMs\\(snap\\?\\.timestamp\\)/],
+            ['REST fallback latency and freshness hard gate', /if\\(latencyMs>1000\\|\\|lower < -1000\\|\\|upper>1000\\)/],
             ['analysis-only UI', /MEXC FUTURES · BALANCED MULTI ENGINE · SIGNAL ONLY/],
             ['manual scan only on startup', /اسکن فقط دستی است/]
           ];
