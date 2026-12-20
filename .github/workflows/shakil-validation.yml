@@ -40,6 +40,51 @@ jobs:
           }
           console.log('Parsed ' + inline.length + ' inline JavaScript block(s).');
           NODE
+      - name: Diagnose MEXC PING and Worker proxy (A/B/C, exactly three requests)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/data-quality-fix'
+        continue-on-error: true
+        run: |
+          node <<'NODE'
+          const checks = [
+            ['A', 'Direct MEXC PING', 'https://contract.mexc.com/api/v1/contract/ping'],
+            ['B', 'Worker PING', 'https://shakil.m1358613m.workers.dev/?url=' + encodeURIComponent('https://contract.mexc.com/api/v1/contract/ping')],
+            ['C', 'Worker REST Depth control', 'https://shakil.m1358613m.workers.dev/?url=' + encodeURIComponent('https://contract.mexc.com/api/v1/contract/depth/BTC_USDT?limit=1000')]
+          ];
+          const results = [];
+          for (const [id, name, url] of checks) {
+            const started = Date.now();
+            let status = 'NO_RESPONSE', body = '', error = '';
+            const headers = {};
+            try {
+              const response = await fetch(url, {headers: {Accept: 'application/json'}, signal: AbortSignal.timeout(20000), cache: 'no-store'});
+              status = String(response.status);
+              for (const [k, v] of response.headers) {
+                if (k.toLowerCase().startsWith('x-shakil-') || ['date','server','cf-ray','content-type'].includes(k.toLowerCase())) headers[k] = v;
+              }
+              body = (await response.text()).slice(0, 1000);
+            } catch (e) { error = e.name + ': ' + e.message; }
+            let json = null;
+            try { json = JSON.parse(body); } catch {}
+            const row = {id, name, status, elapsed_ms: Date.now()-started, error: error || null, headers, body, json_valid: !!json};
+            if (id !== 'C') {
+              row.ping_valid = !!(json && json.success === true && Number(json.code) === 0 && Number(json.data) > 0);
+              row.server_timestamp = row.ping_valid ? Number(json.data) : null;
+            } else {
+              const d = json && json.data ? json.data : json;
+              row.depth_valid = !!(json && json.success === true && d && Number(d.version)>0 && Number(d.timestamp)>0 && Array.isArray(d.bids) && d.bids.length && Array.isArray(d.asks) && d.asks.length);
+              row.depth_version = d && d.version || null;
+            }
+            results.push(row);
+            console.log(JSON.stringify(row));
+          }
+          const lines = ['## A/B/C network diagnosis', '', 'Exactly three requests; no symbol scan.', '', '| Test | HTTP | Time | Valid | Error |', '|---|---:|---:|---|---|'];
+          for (const r of results) {
+            const valid = r.id === 'C' ? r.depth_valid : r.ping_valid;
+            lines.push('| '+r.id+' '+r.name+' | '+r.status+' | '+r.elapsed_ms+' ms | '+(valid?'YES':'NO')+' | '+(r.error||'—').replace(/\\|/g,'/')+' |');
+          }
+          lines.push('', '```json', JSON.stringify(results,null,2), '```');
+          require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n')+'\n');
+          NODE
       - name: Smoke-test deployed Cloudflare Worker and MEXC REST depth
         if: github.event_name == 'push' && github.ref == 'refs/heads/data-quality-fix'
         run: |
