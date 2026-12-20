@@ -521,6 +521,7 @@ const ENGINE_SCORE_KEY="SHAKIL_WHALE_HUNTER_ENGINE_SCORE_V1";
 const ENGINE_SCORE_MAX=1800;
 const ENGINE_SCORE_HORIZON=900000;
 const TRACKER_MAX_AGE=24*60*60*1000;
+const LATE_ENTRY_LIMIT=.30; // legacy tracker/report compatibility only; no longer gates new entries
 const MAX_MARKET_ENTRY_CHASE_ATR=.50;
 const MIN_TREND_STRENGTH=60;
 const MIN_NET_RR_TP2=1.5;
@@ -1592,7 +1593,7 @@ function entryConfirmation(direction,c5,trendAligned,strength,minStrength,scalpV
   const gap=marketValid&&Number(marketPrice)>0?Math.abs(Number(marketPrice)-entry)/Number(marketPrice)*100:Infinity;
   const distance=marketValid?Math.abs(Number(marketPrice)-entry)/a:Infinity;
   const reachable=sideValid&&inside&&distance<=1.5;
-  return {bars:x.bars,breakout:x.passed,entry,zone,sideValid,inside,gap,distance,reachable,wouldPass:familyCount>=2&&x.passed&&ratio>=.20&&trendAligned&&strength>=minStrength&&(scalpDirection==="OFF"||scalpDirection===direction)&&reachable};
+  return {bars:x.bars,breakout:x.passed,entry,zone,sideValid,inside,gap,distance,reachable,wouldPass:familyCount>=2&&x.passed&&ratio>=.15&&trendAligned&&strength>=minStrength&&(scalpDirection==="OFF"||scalpDirection===direction)&&reachable};
  });
  const shadowByBars=Object.fromEntries(shadowChecks.map(x=>[x.bars,x]));
  const metrics={...baseMetrics,body,atr:a,ratio,ema20:e20,emaDistanceATR,pullbackLookbackCandles:pullbackLookback,pullbackTouchBarsAgo,pullbackTouchToleranceATR,maxPullbackReclaimDistanceATR,priorCandleCount:selectedBreakout?.bars??6,priorWindowStart,priorWindowEnd,priorHigh:high12,priorLow:low12,breakoutReference,breakoutDistance,breakoutDistancePct,breakoutDistanceATR,lastCandleTime,lastCandleCloseTime,breakout,pullback,trigger,requiredBodyATR:.15,setupType,breakoutBars:selectedBreakout?.bars??null,breakoutChecks,referenceLevel,limitEntry,entryZone,limitGapPct,limitDistanceATR,limitReachable,candleOpen:last.open,candleClose:last.close,candleHigh:last.high,candleLow:last.low,candleDirection,aboveEma20,belowEma20,bodyPass:ratio>=.15,trendAligned,strength,minStrength,scalpDirection,shadowPriorCandleCount:6,shadowPriorHigh6:breakoutChecks.find(x=>x.bars===6).high,shadowPriorLow6:breakoutChecks.find(x=>x.bars===6).low,shadowBreakout6:shadowByBars[6].breakout,shadowRequiredBodyATR:.15,shadowBodyPass15:ratio>=.15,shadowReference6:shadowByBars[6].bars?breakoutChecks.find(x=>x.bars===6).level:null,shadowLimitEntry6:shadowByBars[6].entry,shadowEntryZone6:shadowByBars[6].zone,shadowLimitSideValid6:shadowByBars[6].sideValid,shadowPriceInsideEntryZone6:shadowByBars[6].inside,shadowLimitGapPct6:shadowByBars[6].gap,shadowLimitDistanceATR6:shadowByBars[6].distance,shadowLimitReachable6:shadowByBars[6].reachable,shadowFamilyCount:familyCount,shadow6BarWouldPass:shadowByBars[6].wouldPass,shadow4BarWouldPass:shadowByBars[4].wouldPass,shadow5BarWouldPass:shadowByBars[5].wouldPass};
@@ -2988,7 +2989,7 @@ function renderRemoteResults(rows){
    ?"CONFLICT: تعارض بین خانواده‌ها: "+longParts.join("، ")+" در برابر "+shortParts.join("، ")
    :String(v[11]||"");
   const familyCount=Number((String(v[2]||"").match(/^(\d+)/)||[])[1]||0);
-  const stageText=decisionStageText({status:direction,reason,familyCount,requiredFamilies:2,activeFamilyCount:3,confirm:{diagnosticSummary:String(v[12]||""),reason:String(v[12]||""),trendAligned:reason.includes("روند چندتایم‌فریمی")?false:(votes.includes("TREND:"+direction)?true:null),trigger:String(v[12]||"").includes("شکست معتبر")?false:(String(v[12]||"").includes("شرط‌های تشخیصی ماشه برقرارند")?true:null),bodyPass:String(v[12]||"").includes("بدنه کندل کمتر از ۰٫۲۰ ATR")||String(v[12]||"").includes("بدنه کندل کمتر از 0.20 ATR")?false:(String(v[12]||"").includes("شرط‌های تشخیصی ماشه برقرارند")?true:null),limitSideValid:String(v[12]||"").includes("قیمت بازار از ناحیه Limit عبور کرده")?false:null,limitReachable:String(v[12]||"").includes("بیش از ۱٫۵ ATR")?false:null}});
+  const stageText=decisionStageText({status:direction,reason,familyCount,requiredFamilies:2,activeFamilyCount:3,confirm:{diagnosticSummary:String(v[12]||""),reason:String(v[12]||""),trendAligned:reason.includes("روند چندتایم‌فریمی")?false:(votes.includes("TREND:"+direction)?true:null),trigger:String(v[12]||"").includes("شکست معتبر")?false:(String(v[12]||"").includes("شرط‌های تشخیصی ماشه برقرارند")?true:null),bodyPass:String(v[12]||"").includes("بدنه کندل کمتر از ۰٫۱۵ ATR")||String(v[12]||"").includes("بدنه کندل کمتر از 0.15 ATR")?false:(String(v[12]||"").includes("شرط‌های تشخیصی ماشه برقرارند")?true:null),limitSideValid:String(v[12]||"").includes("قیمت بازار از ناحیه Limit عبور کرده")?false:null,limitReachable:String(v[12]||"").includes("بیش از ۱٫۵ ATR")?false:null}});
   const cells=[v[0],direction,v[2],votes,v[4],v[5],v[6],v[7],v[8],v[9],v[10],reason,v[12],stageText,"اسکن مستقل GitHub"];
   return "<tr>"+cells.map((value,i)=>"<td class='"+(i===1?sideClass(direction):i===11?"reason":"")+"'>"+escapeHTML(String(value??"—"))+"</td>").join("")+"</tr>";
  }).join("");
@@ -3469,7 +3470,7 @@ function decisionStageText(r){
  if(!consensusPassed)stage2="۲ آمادگی ماشه: بررسی نشد";
  else if(c.trendAligned===false||Number.isFinite(Number(c.strength))&&Number(c.strength)<Number(c.minStrength??r.requiredStrength??60)||reason.includes("روند چندتایم‌فریمی")||reason.includes("قدرت روند"))stage2="۲ آمادگی ماشه: رد؛ فیلتر روند";
  else if(c.scalpDirection&&c.scalpDirection!=="OFF"&&c.scalpDirection!==(c.diagnosticDirection||r.consensusDirection))stage2="۲ آمادگی ماشه: رد؛ رأی SCALP";
- else if(c.bodyPass===false||c.trigger===false||diagnostic.includes("شکست معتبر")||diagnostic.includes("بدنه کندل کمتر از ۰٫۲۰ ATR")||diagnostic.includes("بدنه کندل کمتر از 0.20 ATR"))stage2="۲ آمادگی ماشه: رد؛ شرط شکست/بدنه کندل";
+ else if(c.bodyPass===false||c.trigger===false||diagnostic.includes("شکست معتبر")||diagnostic.includes("بدنه کندل کمتر از ۰٫۱۵ ATR")||diagnostic.includes("بدنه کندل کمتر از 0.15 ATR"))stage2="۲ آمادگی ماشه: رد؛ شرط شکست/بدنه کندل";
  else if(c.trendAligned===true&&c.bodyPass===true&&c.trigger===true)stage2="۲ آمادگی ماشه: تأیید";
  let stage3="۳ اعتبار Limit و ریسک: بررسی نشد";
  if(stage2!=="۲ آمادگی ماشه: تأیید")stage3="۳ اعتبار Limit و ریسک: بررسی نشد";
