@@ -27,10 +27,10 @@ jobs:
           node <<'NODE'
           const fs = require('fs');
           const html = fs.readFileSync('index.html', 'utf8');
-          const scripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script\\s*>/gi)];
+          const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
           const inline = scripts.filter(([, attrs, body]) =>
-            !/\\bsrc\\s*=/i.test(attrs) &&
-            (!/\\btype\\s*=/i.test(attrs) || /\\btype\\s*=\\s*["']?(?:text|application)\\/javascript["']?/i.test(attrs)) &&
+            !/\bsrc\s*=/i.test(attrs) &&
+            (!/\btype\s*=/i.test(attrs) || /\btype\s*=\s*["']?(?:text|application)\/javascript["']?/i.test(attrs)) &&
             body.trim()
           );
           if (!inline.length) throw new Error('No inline JavaScript blocks found');
@@ -46,14 +46,14 @@ jobs:
           const fs = require('fs');
           const s = fs.readFileSync('index.html', 'utf8');
           const checks = [
-            ['40-second request timeout', /const REQUEST_TIMEOUT\\s*=\\s*40000\\s*;/],
-            ['single bounded retry', /const RETRIES\\s*=\\s*1\\s*;/],
-            ['minimum trend strength 60', /const MIN_TREND_STRENGTH\\s*=\\s*60\\s*;/],
-            ['minimum net TP2 risk/reward 1.5', /const MIN_NET_RR_TP2\\s*=\\s*1\\.5\\s*;/],
-            ['strict 1000ms depth freshness default', /function classifyDepthFreshnessSample\\(sample,maxAgeMs=1000\\)/],
-            ['serialized MEXC Kline request queue', /function withMexcKlineSlot\\(task\\)/],
-            ['350ms Kline request spacing', /Math\\.max\\(0,350-\\(Date\\.now\\(\\)-mexcKlineLastStartedAt\\)\\)/],
-            ['Kline rate-limit circuit breaker', /window\\.__WH_MEXC_KLINE_RATE_LIMITED=true/],
+            ['40-second request timeout', /const REQUEST_TIMEOUT\s*=\s*40000\s*;/],
+            ['single bounded retry', /const RETRIES\s*=\s*1\s*;/],
+            ['minimum trend strength 60', /const MIN_TREND_STRENGTH\s*=\s*60\s*;/],
+            ['minimum net TP2 risk/reward 1.5', /const MIN_NET_RR_TP2\s*=\s*1\.5\s*;/],
+            ['strict 1000ms depth freshness default', /function classifyDepthFreshnessSample\(sample,maxAgeMs=1000\)/],
+            ['serialized MEXC Kline request queue', /function withMexcKlineSlot\(task\)/],
+            ['350ms Kline request spacing', /Math\.max\(0,350-\(Date\.now\(\)-mexcKlineLastStartedAt\)\)/],
+            ['Kline rate-limit circuit breaker', /window\.__WH_MEXC_KLINE_RATE_LIMITED=true/],
             ['analysis-only UI', /MEXC FUTURES · BALANCED MULTI ENGINE · SIGNAL ONLY/],
             ['manual scan only on startup', /اسکن فقط دستی است/]
           ];
@@ -63,7 +63,7 @@ jobs:
             else console.log('OK: ' + name);
           }
           if (failures.length) throw new Error('Missing or changed safety guards: ' + failures.join(', '));
-          if (/\\b(?:createOrder|placeOrder|submitOrder)\\s*\\(/i.test(s)) {
+          if (/\b(?:createOrder|placeOrder|submitOrder)\s*\(/i.test(s)) {
             throw new Error('Live order function detected in signal-only frontend');
           }
           console.log('OK: no known live-order function in frontend');
