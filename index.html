@@ -777,18 +777,41 @@ function measureExchangeClock(sampleCount=3){
 // sample. Freshness is accepted only when the full uncertainty interval fits.
 async function measureExchangeClockNow(sampleCount=3){
  const samples=[];
+ const failedSamples=[];
  for(let i=0;i<sampleCount;i++){
+  const sampleNumber=i+1;
   const startedAt=Date.now();
-  const raw=await api(API_BASE+"/ping",20000,"PING CLOCK sample "+(i+1));
-  const receivedAt=Date.now();
-  const serverTime=toMs(raw?.data);
-  if(!Number.isFinite(serverTime)||serverTime<=0)throw new Error("PING: زمان سرور MEXC معتبر نیست.");
-  const rttMs=receivedAt-startedAt;
-  samples.push({sample:i+1,startedAt,receivedAt,serverTime,rttMs,
-   offsetMs:serverTime-((startedAt+receivedAt)/2),uncertaintyMs:rttMs/2});
+  try{
+   const raw=await api(API_BASE+"/ping",20000,"PING CLOCK sample "+sampleNumber);
+   const receivedAt=Date.now();
+   const serverTime=toMs(raw?.data);
+   if(!Number.isFinite(serverTime)||serverTime<=0){
+    throw new Error("PING: زمان سرور MEXC معتبر نیست.");
+   }
+   const rttMs=receivedAt-startedAt;
+   samples.push({sample:sampleNumber,startedAt,receivedAt,serverTime,rttMs,
+    offsetMs:serverTime-((startedAt+receivedAt)/2),uncertaintyMs:rttMs/2});
+  }catch(error){
+   const message=String(error?.message||error);
+   failedSamples.push({sample:sampleNumber,message});
+   log("PING CLOCK sample "+sampleNumber+" ناموفق بود؛ نمونه‌های بعدی مستقل ادامه می‌یابند: "+message);
+  }
+ }
+ // Require at least two independent valid responses; one isolated 403 must
+ // not abort calibration, but a single success is never enough to trust clock offset.
+ if(samples.length<2){
+  const failureSummary=failedSamples.map(x=>"#"+x.sample+": "+x.message).join(" | ");
+  throw new Error("PING: کالیبراسیون نامعتبر؛ فقط "+samples.length+" پاسخ معتبر از "+sampleCount+
+   " نمونه دریافت شد؛ حداقل ۲ پاسخ معتبر لازم است."+(failureSummary?" خطاها: "+failureSummary:""));
  }
  const best=samples.reduce((a,b)=>b.rttMs<a.rttMs?b:a,samples[0]);
- return {...best,samples,sampleCount:samples.length,checkedAt:new Date(best.receivedAt).toISOString()};
+ if(failedSamples.length){
+  log("PING CLOCK کالیبراسیون جزئی: "+samples.length+" پاسخ معتبر از "+sampleCount+
+   " نمونه؛ "+failedSamples.length+" نمونه ناموفق ثبت شد. بهترین RTT "+
+   Math.round(best.rttMs)+"ms انتخاب شد.");
+ }
+ return {...best,samples,failedSamples,sampleCount:samples.length,
+  requestedSampleCount:sampleCount,checkedAt:new Date(best.receivedAt).toISOString()};
 }
 
 // Classify why a timestamped depth snapshot cannot meet the strict freshness window.
