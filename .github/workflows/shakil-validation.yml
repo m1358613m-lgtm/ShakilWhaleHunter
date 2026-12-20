@@ -40,6 +40,35 @@ jobs:
           }
           console.log('Parsed ' + inline.length + ' inline JavaScript block(s).');
           NODE
+      - name: Smoke-test deployed Cloudflare Worker and MEXC REST depth
+        if: github.event_name == 'push' && github.ref == 'refs/heads/data-quality-fix'
+        run: |
+          node <<'NODE'
+          const worker = 'https://shakil.m1358613m.workers.dev';
+          async function get(url) {
+            const response = await fetch(url, {headers: {'Accept': 'application/json'}, signal: AbortSignal.timeout(15000), cache: 'no-store'});
+            if (!response.ok) throw new Error('HTTP ' + response.status + ' from ' + url);
+            return response.json();
+          }
+          (async () => {
+            const health = await get(worker + '/');
+            if (health.success !== true || health.worker !== 'SHAKIL' || health.exchange !== 'MEXC' || health.storage !== 'SHAKIL_KV') {
+              throw new Error('Worker health contract failed: ' + JSON.stringify(health));
+            }
+            console.log('OK: deployed SHAKIL Worker health and KV binding');
+            const upstream = 'https://contract.mexc.com/api/v1/contract/depth/BTC_USDT?limit=1000';
+            const started = Date.now();
+            const depth = await get(worker + '/?url=' + encodeURIComponent(upstream));
+            const elapsed = Date.now() - started;
+            const data = depth && depth.data ? depth.data : depth;
+            if (depth.success !== true || !(Number(data.version) > 0) || !(Number(data.timestamp) > 0) ||
+                !Array.isArray(data.bids) || !data.bids.length || !Array.isArray(data.asks) || !data.asks.length) {
+              throw new Error('MEXC REST depth proxy returned an invalid snapshot: ' + JSON.stringify(depth).slice(0, 1000));
+            }
+            console.log('OK: MEXC BTC_USDT REST depth through Worker; version=' + data.version +
+              ', timestamp=' + data.timestamp + ', latency=' + elapsed + 'ms');
+          })().catch(error => { console.error(error); process.exitCode = 1; });
+          NODE
       - name: Verify actual SHAKIL safety and data-quality guards
         run: |
           node <<'NODE'
