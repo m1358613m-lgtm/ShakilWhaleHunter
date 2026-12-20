@@ -964,6 +964,73 @@ async function getLiveDepthBook(symbol,clock,timeoutMs=6500){
  });
 }
 
+
+/* VERIFIED REST DEPTH FALLBACK — only when the live WebSocket cannot deliver a book */
+async function getVerifiedDepthBook(symbol,clock,wsTimeoutMs=2500){
+ let websocketError=null;
+ try{
+  return await getLiveDepthBook(symbol,clock,wsTimeoutMs);
+ }catch(error){
+  websocketError=error instanceof Error?error:new Error(String(error));
+  const message=String(websocketError.message||websocketError);
+  if(window.__WH_WORKER_QUOTA_BLOCKED||/HTTP 429|too frequent|rate limit|frequency limit|1027/i.test(message)){
+   throw websocketError;
+  }
+  log("WebSocket دفتر سفارش "+symbol+" آماده نشد؛ بررسی Snapshot مستقل REST با کنترل timestamp و تازگی انجام می‌شود.");
+ }
+ const requestStartedAt=Date.now();
+ let raw;
+ try{
+  raw=await api(API_BASE+"/depth/"+encodeURIComponent(symbol)+"?limit=1000",8000,"REST DEPTH FALLBACK "+symbol);
+ }catch(error){
+  throw new Error("WebSocket ناموفق بود ("+String(websocketError.message||websocketError)+") و Snapshot REST نیز دریافت نشد: "+String(error?.message||error));
+ }
+ const receivedAt=Date.now();
+ const snap=raw?.data??raw;
+ const version=Number(snap?.version);
+ const timestamp=toMs(snap?.timestamp);
+ const uncertainty=Math.max(0,Number(clock?.uncertaintyMs)||0);
+ const offset=Number(clock?.offsetMs)||0;
+ const latencyMs=receivedAt-requestStartedAt;
+ const ageMs=receivedAt+offset-timestamp;
+ const lower=ageMs-uncertainty;
+ const upper=ageMs+uncertainty;
+ const rawBids=Array.isArray(snap?.bids)?snap.bids:[];
+ const rawAsks=Array.isArray(snap?.asks)?snap.asks:[];
+ if(!(Number.isFinite(version)&&version>0&&Number.isFinite(timestamp)&&timestamp>0&&rawBids.length&&rawAsks.length)){
+  throw new Error("WebSocket ناموفق بود و Snapshot REST ناقص/فاقد version یا timestamp معتبر بود؛ هیچ سیگنالی صادر نشد.");
+ }
+ if(latencyMs>1000||lower < -1000||upper>1000){
+  throw new Error("WebSocket ناموفق بود؛ Snapshot REST نیز از دروازه تازگی عبور نکرد: latency="+Math.round(latencyMs)+"ms، سن="+Math.round(ageMs)+"ms ±"+Math.round(uncertainty)+"ms، بازه=["+Math.round(lower)+", "+Math.round(upper)+"]ms؛ حد مجاز latency و سن 1000ms است.");
+ }
+ const bids=depthRows(depthLevels(rawBids),"bids");
+ const asks=depthRows(depthLevels(rawAsks),"asks");
+ const bid1=Number(bids[0]?.[0]),ask1=Number(asks[0]?.[0]);
+ if(!(bid1>0&&ask1>bid1)){
+  throw new Error("WebSocket ناموفق بود و Snapshot REST دفتر سفارش معتبر دوطرفه نداشت؛ داده رد شد.");
+ }
+ const sample={
+  attempt:1,source:"REST",version,latencyMs,
+  snapshotAgeAtResponseMs:ageMs,
+  freshnessReason:"WITHIN_FRESHNESS_WINDOW",
+  receivedAt:new Date(receivedAt).toISOString(),
+  timestamp:new Date(timestamp).toISOString(),
+  ageAtResponseMs:Math.round(ageMs),
+  clockUncertaintyMs:Math.round(uncertainty),
+  sequenceContinuous:null,sequenceRecoveryUsed:false,snapshotRecoveryUsed:false,
+  websocketError:String(websocketError.message||websocketError).slice(0,500)
+ };
+ log("دفتر سفارش "+symbol+" از Snapshot REST معتبر تأیید شد؛ version "+version+"، latency "+Math.round(latencyMs)+"ms، سن "+Math.round(ageMs)+"ms ±"+Math.round(uncertainty)+"ms؛ WebSocket استفاده نشد.");
+ return {
+  depth:{bids,asks,version,timestamp},bids,asks,bid1,ask1,
+  bookTimestamp:timestamp,bookAgeMs:ageMs,bookAgeUncertaintyMs:uncertainty,
+  bookAgeLowerMs:lower,bookAgeUpperMs:upper,
+  depthRequestStartedAt:requestStartedAt,depthReceivedAt:receivedAt,
+  depthSamples:[sample],source:"MEXC_FUTURES_REST_DEPTH_SNAPSHOT",
+  websocketFallback:true,websocketError:String(websocketError.message||websocketError)
+ };
+}
+
 /* CANDLE DATA */
 function normalizeKlines(raw){
  let arr=parseArray(raw);
@@ -1787,7 +1854,7 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
  if(consensusReady&&trendAligned&&strength>=requiredStrength){
   const maxQuoteAgeMs=1000;
   const depthResult=await withFreshDepthClock(async depthClock=>{
-   const live=await getLiveDepthBook(symbol,depthClock,6500);
+   const live=await getVerifiedDepthBook(symbol,depthClock,2500);
    log("دفتر سفارش زنده "+symbol+": WebSocket version "+live.depth.version+" | age "+Math.round(live.bookAgeMs)+"ms ±"+Math.round(live.bookAgeUncertaintyMs)+"ms | sequence recovery="+(live.depthSamples[0].sequenceRecoveryUsed?"yes":"no"));
    return {...live,depthClock,depthClockMeasuredAt:Date.now(),bookBid:live.bid1,bookAsk:live.ask1,bookTimestamp:live.bookTimestamp,bookAgeUncertaintyMs:live.bookAgeUncertaintyMs};
   });
@@ -4046,7 +4113,7 @@ async function testConnection(){
 
   let depthStartedAt=Date.now();
   activeEndpoint="DEPTH";
-  const liveDepth=await getLiveDepthBook(symbol,quoteClock,6500);
+  const liveDepth=await getVerifiedDepthBook(symbol,quoteClock,2500);
   const depthReceivedAt=liveDepth.depthReceivedAt;
   depthStartedAt=liveDepth.depthRequestStartedAt;
   const depth=liveDepth.depth,bids=liveDepth.bids,asks=liveDepth.asks;
