@@ -981,7 +981,7 @@ async function getVerifiedDepthBook(symbol,clock,wsTimeoutMs=2500){
  const requestStartedAt=Date.now();
  let raw;
  try{
-  raw=await api(API_BASE+"/depth/"+encodeURIComponent(symbol)+"?limit=1000",REQUEST_TIMEOUT,"REST DEPTH FALLBACK "+symbol);
+  raw=await api(API_BASE+"/depth/"+encodeURIComponent(symbol)+"?limit=1000",8000,"REST DEPTH FALLBACK "+symbol);
  }catch(error){
   throw new Error("WebSocket ناموفق بود ("+String(websocketError.message||websocketError)+") و Snapshot REST نیز دریافت نشد: "+String(error?.message||error));
  }
