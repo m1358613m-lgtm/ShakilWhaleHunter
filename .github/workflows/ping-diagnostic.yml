@@ -1,0 +1,96 @@
+name: SHAKIL PING diagnostic
+
+on:
+  push:
+    branches:
+      - data-quality-fix
+    paths:
+      - ".github/workflows/ping-diagnostic.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Run exactly three network checks (A/B/C)
+        shell: bash
+        run: |
+          node <<'NODE'
+          const checks = [
+            {
+              id: 'A',
+              name: 'Direct MEXC PING',
+              url: 'https://contract.mexc.com/api/v1/contract/ping'
+            },
+            {
+              id: 'B',
+              name: 'MEXC PING through SHAKIL Worker',
+              url: 'https://shakil.m1358613m.workers.dev/?url=' + encodeURIComponent('https://contract.mexc.com/api/v1/contract/ping')
+            },
+            {
+              id: 'C',
+              name: 'MEXC REST Depth through SHAKIL Worker (control)',
+              url: 'https://shakil.m1358613m.workers.dev/?url=' + encodeURIComponent('https://contract.mexc.com/api/v1/contract/depth/BTC_USDT?limit=1000')
+            }
+          ];
+
+          const results = [];
+          for (const check of checks) {
+            const started = Date.now();
+            const headersOut = {};
+            let status = 'NO_HTTP_RESPONSE';
+            let body = '';
+            let error = '';
+            try {
+              const response = await fetch(check.url, {
+                headers: {Accept: 'application/json'},
+                signal: AbortSignal.timeout(20000),
+                cache: 'no-store'
+              });
+              status = String(response.status);
+              for (const [key, value] of response.headers) {
+                if (key.toLowerCase().startsWith('x-shakil-') || ['date', 'content-type', 'server', 'cf-ray'].includes(key.toLowerCase())) {
+                  headersOut[key] = value;
+                }
+              }
+              body = (await response.text()).slice(0, 1200);
+            } catch (e) {
+              error = e && (e.name + ': ' + e.message) || String(e);
+            }
+            const elapsed = Date.now() - started;
+            let parsed = null;
+            try { parsed = JSON.parse(body); } catch {}
+            const row = {id: check.id, name: check.name, status, elapsed_ms: elapsed, error: error || null, headers: headersOut, body, json_valid: !!parsed};
+            if (check.id === 'A' || check.id === 'B') {
+              row.ping_contract_valid = !!(parsed && parsed.success === true && Number(parsed.code) === 0 && Number(parsed.data) > 0);
+              row.server_timestamp = row.ping_contract_valid ? Number(parsed.data) : null;
+            }
+            if (check.id === 'C') {
+              const d = parsed && parsed.data ? parsed.data : parsed;
+              row.depth_contract_valid = !!(parsed && parsed.success === true && d && Number(d.version) > 0 && Number(d.timestamp) > 0 && Array.isArray(d.bids) && d.bids.length && Array.isArray(d.asks) && d.asks.length);
+              row.depth_version = d && d.version || null;
+              row.depth_timestamp = d && d.timestamp || null;
+            }
+            results.push(row);
+            console.log(JSON.stringify(row));
+          }
+
+          const lines = [
+            '# SHAKIL PING diagnostic',
+            '',
+            'Exactly three requests were attempted. No symbol scan was run.',
+            '',
+            '| Test | HTTP | Time | Contract valid | Error |',
+            '|---|---:|---:|---|---|'
+          ];
+          for (const r of results) {
+            const valid = r.id === 'C' ? r.depth_contract_valid : r.ping_contract_valid;
+            lines.push('| ' + r.id + ' — ' + r.name + ' | ' + r.status + ' | ' + r.elapsed_ms + ' ms | ' + (valid ? 'YES' : 'NO') + ' | ' + (r.error || '—').replace(/\\|/g, '/') + ' |');
+          }
+          lines.push('', '## Raw diagnostics', '', '```json', JSON.stringify(results, null, 2), '```');
+          require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
+          NODE
