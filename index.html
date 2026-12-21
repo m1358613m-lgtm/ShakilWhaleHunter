@@ -261,10 +261,10 @@ main,.page,.panel{min-width:0;max-width:100%}
 </div>
 
 <div class="panel">
-<h2>ردیاب فرصت‌های نزدیک به ورود</h2>
-<div class="small" id="nearSignalSummary">پس از هر اسکن، نمادهایی با حداقل دو خانواده هم‌جهت و بدون تعارض در این بخش رتبه‌بندی می‌شوند. این موارد هنوز سیگنال ورود نیستند.</div>
+<h2>واچ‌لیست بازار | خرید، فروش یا صبر</h2>
+<div class="small" id="nearSignalSummary">پس از اسکن، نمادهای معتبر همین اسکن بر اساس حجم بازار و شواهد موتورهای SHAKIL نمایش داده می‌شوند. خرید/فروش فقط با توافق حداقل دو خانواده بدون تعارض؛ در غیر این صورت صبر. این فهرست سیگنال ورود نیست.</div>
 <div class="tablewrap"><table class="tracker-table">
-<thead><tr><th>نماد</th><th>جهت</th><th>توافق</th><th>امتیاز آمادگی</th><th>قدرت روند</th><th>رأی روند</th><th>رأی SCALP</th><th>فاصله شکست</th><th>فاصله EMA20</th><th>فاصله Limit</th><th>وضعیت فرصت</th><th>شرط‌های باقی‌مانده</th></tr></thead>
+<thead><tr><th>نماد</th><th>جهت پیشنهادی</th><th>قیمت فعلی</th><th>توافق</th><th>امتیاز آمادگی</th><th>قدرت روند</th><th>رأی روند</th><th>رأی SCALP</th><th>فاصله شکست</th><th>فاصله EMA20</th><th>فاصله Limit</th><th>وضعیت فرصت</th><th>شرط‌های باقی‌مانده</th></tr></thead>
 <tbody id="nearSignalRows"><tr><td colspan="12">در انتظار اولین اسکن</td></tr></tbody>
 </table></div>
 </div>
@@ -3294,11 +3294,11 @@ function buildNearSignalCandidates(source=results){
  return source.filter(r=>
   r&&!r.error&&
   r.activeFamilyCount===3&&
-  r.familyCount>=2&&
-  !r.conflict&&
-  ["LONG","SHORT"].includes(r.consensusDirection)
+  Number.isFinite(Number(r.price??r.signalPrice))&&
+  Number(r.price??r.signalPrice)>0
  ).map(r=>{
-  const direction=r.consensusDirection;
+  const consensus=["LONG","SHORT"].includes(r.consensusDirection)&&r.familyCount>=2&&!r.conflict;
+  const direction=consensus?r.consensusDirection:"WAIT";
   const trendDirection=r.votes?.TREND?.direction||"WAIT";
   const trendAligned=trendDirection===direction;
   const strength=Number(r.strength)||0;
@@ -3324,27 +3324,31 @@ function buildNearSignalCandidates(source=results){
   const limitScore=limitReady?15:0;
   const proximityScore=Math.min(100,familyScore+trendScore+strengthScore+triggerScore+limitScore);
   const limitReason=String((confirm.diagnosticReasons||[]).find(x=>/Limit|عبور/.test(x))||confirm.reason||r.reason||"");
-  let stage="در انتظار تکمیل فیلترها";
-  if(missedLimit)stage="Limit ازدست‌رفته؛ غیرقابل ورود و بدون تعقیب قیمت";
+  let stage=direction==="WAIT"?"صبر؛ توافق جهت‌دار حداقل دو خانواده بدون تعارض تأیید نشده است":"در انتظار تکمیل فیلترها";
+  if(direction==="WAIT"){}
+  else if(missedLimit)stage="Limit ازدست‌رفته؛ غیرقابل ورود و بدون تعقیب قیمت";
   else if(limitTooFar)stage="فاصله Limit زیاد است؛ ورود فعلاً معتبر نیست";
   else if(!trendAligned)stage="روند با جهت توافق هم‌راستا نیست";
   else if(strength<minStrength)stage="قدرت روند ناکافی است";
+  else if(distanceToBreakoutATR!=null&&distanceToBreakoutATR>1)stage="دور از ماشه؛ فقط واچ، بدون تعقیب قیمت";
   else if(!confirm.breakout)stage="منتظر شکست معتبر ۴، ۵ یا ۶ کندلی";
   else if(confirm.bodyPass===false)stage="منتظر بدنه کندل حداقل ۰٫۱۵ ATR";
     else if(confirm.trigger===true&&!limitReady)stage="ماشه تشکیل شده؛ اعتبار Limit کامل نیست";
   else if(confirm.ok===true&&limitReady)stage="تمام فیلترهای ورود تأیید شده؛ برای سیگنال نهایی کافی نیست مگر وضعیت اصلی LONG/SHORT باشد";
   const blockers=[...(confirm.diagnosticReasons||[])];
-  if(missedLimit&&!blockers.some(x=>x.includes("Limit")))blockers.unshift(limitReason||"قیمت از محدوده ورود مجاز عبور کرده؛ ورود را تعقیب نکن");
-  if(limitTooFar&&!blockers.some(x=>x.includes("فاصله")))blockers.unshift(limitReason||"فاصله Limit بیش از حد مجاز است");
-  if(!trendAligned&&!blockers.some(x=>x.includes("روند")))blockers.unshift("رأی روند با جهت توافق خانواده‌ها هم‌جهت نیست");
-  if(strength<minStrength&&!blockers.some(x=>x.includes("قدرت روند")))blockers.push("قدرت روند "+strength+" کمتر از حداقل "+minStrength+" است");
-  if(!confirm.breakout&&!blockers.some(x=>x.includes("شکست")))blockers.push("شکست معتبر در پنجره ۴، ۵ یا ۶ کندلی تأیید نشده است");
-  if(confirm.bodyPass===false&&!blockers.some(x=>x.includes("بدنه")))blockers.push("بدنه کندل کمتر از ۰٫۱۵ ATR است");
-  if(r.reason&&r.status==="WAIT"&&!blockers.some(x=>r.reason.includes(x)))blockers.push(r.reason);
+  if(direction==="WAIT")blockers.unshift(r.conflict?"تعارض بین رأی خانواده‌ها؛ جهت خرید/فروش صادر نمی‌شود":"توافق مستقل کمتر از ۲ خانواده یا جهت مشترک معتبر وجود ندارد؛ وضعیت صبر");
+  if(direction!=="WAIT"&&missedLimit&&!blockers.some(x=>x.includes("Limit")))blockers.unshift(limitReason||"قیمت از محدوده ورود مجاز عبور کرده؛ ورود را تعقیب نکن");
+  if(direction!=="WAIT"&&limitTooFar&&!blockers.some(x=>x.includes("فاصله")))blockers.unshift(limitReason||"فاصله Limit بیش از حد مجاز است");
+  if(direction!=="WAIT"&&!trendAligned&&!blockers.some(x=>x.includes("روند")))blockers.unshift("رأی روند با جهت توافق خانواده‌ها هم‌جهت نیست");
+  if(direction!=="WAIT"&&strength<minStrength&&!blockers.some(x=>x.includes("قدرت روند")))blockers.push("قدرت روند "+strength+" کمتر از حداقل "+minStrength+" است");
+  if(direction!=="WAIT"&&!confirm.breakout&&!blockers.some(x=>x.includes("شکست")))blockers.push("شکست معتبر در پنجره ۴، ۵ یا ۶ کندلی تأیید نشده است");
+  if(direction!=="WAIT"&&confirm.bodyPass===false&&!blockers.some(x=>x.includes("بدنه")))blockers.push("بدنه کندل کمتر از ۰٫۱۵ ATR است");
+  if(direction!=="WAIT"&&r.reason&&r.status==="WAIT"&&!blockers.some(x=>r.reason.includes(x)))blockers.push(r.reason);
   if(!blockers.length&&r.status==="WAIT")blockers.push(confirm.reason||"فیلتر نهایی هنوز تأیید نشده است");
   return {
    symbol:r.symbol,
    direction,
+   price:Number.isFinite(setupPrice)?setupPrice:null,
    agreement:r.familyCount+"/3",
    strength,
    trendDirection,
@@ -3361,16 +3365,11 @@ function buildNearSignalCandidates(source=results){
    limitStatus:missedLimit?"از دست رفته":limitTooFar?"بیش از حد دور":limitReady?"معتبر":"بررسی‌نشده/نامعتبر",
    blockers:blockers.join("؛ ")||"در انتظار تأیید نهایی"
   };
- }).filter(candidate=>
-  candidate.missedLimit||
-  candidate.distanceToBreakoutATR==null||
-  candidate.distanceToBreakoutATR<=1
- )
- .sort((a,b)=>
-  Number(b.missedLimit)-Number(a.missedLimit)||
+ }).sort((a,b)=>
+  Number(b.direction!=="WAIT")-Number(a.direction!=="WAIT")||
   b.proximityScore-a.proximityScore||
   b.strength-a.strength
- );
+ ).slice(0,20);
 }
 
 /* SETUP TRACKER v1 — browser-persistent opportunity lifecycle */
@@ -3489,16 +3488,20 @@ function renderNearSignals(source=results,sourceLabel="آخرین اسکن"){
  const body=$("nearSignalRows");
  if(!body)return;
  const missed=candidates.filter(c=>c.missedLimit).length;
+ const buys=candidates.filter(c=>c.direction==="LONG").length;
+ const sells=candidates.filter(c=>c.direction==="SHORT").length;
+ const waits=candidates.filter(c=>c.direction==="WAIT").length;
  $("nearSignalSummary").textContent=
-  sourceLabel+" | "+candidates.length+" نامزد؛ "+missed+
-  " مورد Limit ازدست‌رفته. امتیاز آمادگی فیلترهاست، نه احتمال موفقیت؛ هیچ موردی به‌تنهایی سیگنال ورود نیست.";
+  sourceLabel+" | "+candidates.length+" نماد منتخب: "+buys+" خریدِ تحت‌نظر، "+sells+" فروشِ تحت‌نظر، "+waits+" صبر؛ "+missed+
+  " مورد Limit ازدست‌رفته. صبر یعنی شواهد جهت‌دار کافی نیست؛ هیچ موردی به‌تنهایی سیگنال ورود نیست.";
  if(!candidates.length){
-  body.innerHTML='<tr><td colspan="12">در این اسکن نامزد واجد شرایطی پیدا نشد. این موضوع به‌تنهایی به معنی نبود حرکت بازار نیست.</td></tr>';
+  body.innerHTML='<tr><td colspan="13">در این اسکن فرصت هم‌جهت و بدون تعارض پیدا نشد. این موضوع به‌تنهایی به معنی نبود حرکت بازار نیست.</td></tr>';
   return;
  }
  body.innerHTML=candidates.map(c=>`<tr>
   <td>${escapeHTML(c.symbol)}</td>
   <td class="${sideClass(c.direction)}">${escapeHTML(c.direction)}</td>
+  <td>${escapeHTML(c.price==null?"—":fmtPrice(c.price,c.symbol))}</td>
   <td>${escapeHTML(c.agreement)}</td>
   <td><strong>${Number.isFinite(Number(c.proximityScore))?Number(c.proximityScore)+"/100":"—"}</strong></td>
   <td>${c.strength}/100</td>
