@@ -264,7 +264,7 @@ main,.page,.panel{min-width:0;max-width:100%}
 <h2>ردیاب فرصت‌های نزدیک به ورود</h2>
 <div class="small" id="nearSignalSummary">پس از هر اسکن، نمادهایی با حداقل دو خانواده هم‌جهت و بدون تعارض در این بخش رتبه‌بندی می‌شوند. این موارد هنوز سیگنال ورود نیستند.</div>
 <div class="tablewrap"><table class="tracker-table">
-<thead><tr><th>نماد</th><th>جهت</th><th>توافق</th><th>امتیاز آمادگی</th><th>قدرت روند</th><th>رأی روند</th><th>رأی SCALP</th><th>فاصله شکست</th><th>فاصله EMA20</th><th>فاصله Limit</th><th>وضعیت فرصت</th><th>شرط‌های باقی‌مانده</th></tr></thead>
+<thead><tr><th>نماد</th><th>جهت پیشنهادی</th><th>قیمت فعلی</th><th>توافق</th><th>امتیاز آمادگی</th><th>قدرت روند</th><th>رأی روند</th><th>رأی SCALP</th><th>فاصله شکست</th><th>فاصله EMA20</th><th>فاصله Limit</th><th>وضعیت فرصت</th><th>شرط‌های باقی‌مانده</th></tr></thead>
 <tbody id="nearSignalRows"><tr><td colspan="12">در انتظار اولین اسکن</td></tr></tbody>
 </table></div>
 </div>
@@ -3329,6 +3329,7 @@ function buildNearSignalCandidates(source=results){
   else if(limitTooFar)stage="فاصله Limit زیاد است؛ ورود فعلاً معتبر نیست";
   else if(!trendAligned)stage="روند با جهت توافق هم‌راستا نیست";
   else if(strength<minStrength)stage="قدرت روند ناکافی است";
+  else if(distanceToBreakoutATR!=null&&distanceToBreakoutATR>1)stage="دور از ماشه؛ فقط واچ، بدون تعقیب قیمت";
   else if(!confirm.breakout)stage="منتظر شکست معتبر ۴، ۵ یا ۶ کندلی";
   else if(confirm.bodyPass===false)stage="منتظر بدنه کندل حداقل ۰٫۱۵ ATR";
     else if(confirm.trigger===true&&!limitReady)stage="ماشه تشکیل شده؛ اعتبار Limit کامل نیست";
@@ -3345,6 +3346,7 @@ function buildNearSignalCandidates(source=results){
   return {
    symbol:r.symbol,
    direction,
+   price:Number.isFinite(setupPrice)?setupPrice:null,
    agreement:r.familyCount+"/3",
    strength,
    trendDirection,
@@ -3361,16 +3363,11 @@ function buildNearSignalCandidates(source=results){
    limitStatus:missedLimit?"از دست رفته":limitTooFar?"بیش از حد دور":limitReady?"معتبر":"بررسی‌نشده/نامعتبر",
    blockers:blockers.join("؛ ")||"در انتظار تأیید نهایی"
   };
- }).filter(candidate=>
-  candidate.missedLimit||
-  candidate.distanceToBreakoutATR==null||
-  candidate.distanceToBreakoutATR<=1
- )
- .sort((a,b)=>
+ }).sort((a,b)=>
   Number(b.missedLimit)-Number(a.missedLimit)||
   b.proximityScore-a.proximityScore||
   b.strength-a.strength
- );
+ ).slice(0,20);
 }
 
 /* SETUP TRACKER v1 — browser-persistent opportunity lifecycle */
@@ -3493,12 +3490,13 @@ function renderNearSignals(source=results,sourceLabel="آخرین اسکن"){
   sourceLabel+" | "+candidates.length+" نامزد؛ "+missed+
   " مورد Limit ازدست‌رفته. امتیاز آمادگی فیلترهاست، نه احتمال موفقیت؛ هیچ موردی به‌تنهایی سیگنال ورود نیست.";
  if(!candidates.length){
-  body.innerHTML='<tr><td colspan="12">در این اسکن نامزد واجد شرایطی پیدا نشد. این موضوع به‌تنهایی به معنی نبود حرکت بازار نیست.</td></tr>';
+  body.innerHTML='<tr><td colspan="13">در این اسکن فرصت هم‌جهت و بدون تعارض پیدا نشد. این موضوع به‌تنهایی به معنی نبود حرکت بازار نیست.</td></tr>';
   return;
  }
  body.innerHTML=candidates.map(c=>`<tr>
   <td>${escapeHTML(c.symbol)}</td>
   <td class="${sideClass(c.direction)}">${escapeHTML(c.direction)}</td>
+  <td>${escapeHTML(c.price==null?"—":fmtPrice(c.price,c.symbol))}</td>
   <td>${escapeHTML(c.agreement)}</td>
   <td><strong>${Number.isFinite(Number(c.proximityScore))?Number(c.proximityScore)+"/100":"—"}</strong></td>
   <td>${c.strength}/100</td>
