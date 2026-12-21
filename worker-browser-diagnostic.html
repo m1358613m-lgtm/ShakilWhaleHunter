@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SHAKIL Worker Browser CORS Diagnostic</title>
+<style>
+body{font:16px system-ui,sans-serif;max-width:760px;margin:32px auto;padding:0 16px;line-height:1.5;background:#101820;color:#f3f6f8}
+button{padding:12px 18px;font-size:16px;border:0;border-radius:8px;background:#4ade80;color:#102018;font-weight:700}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#1d2935;padding:14px;border-radius:8px}
+small{color:#b8c5cf}
+</style>
+</head>
+<body>
+<h2>SHAKIL — تست واقعی Fetch مرورگر</h2>
+<p>این صفحه فقط یک درخواست GET به PING از طریق Worker می‌فرستد؛ هیچ اسکن یا درخواست معاملاتی انجام نمی‌دهد.</p>
+<button id="run">اجرای یک تست</button>
+<pre id="out">آماده</pre>
+<small>این تست از مبدأ GitHub Pages اجرا می‌شود و محدودیت‌های CORS مرورگر را نیز اعمال می‌کند.</small>
+<script>
+const endpoint="https://shakil.m1358613m.workers.dev/?url="+encodeURIComponent("https://contract.mexc.com/api/v1/contract/ping");
+const out=document.getElementById("out");
+document.getElementById("run").addEventListener("click",async()=>{
+ const started=performance.now();
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),12000);
+ out.textContent="در حال ارسال یک درخواست...";
+ try{
+  const response=await fetch(endpoint,{method:"GET",mode:"cors",credentials:"omit",cache:"no-store",headers:{Accept:"application/json"},signal:controller.signal});
+  const body=await response.text();
+  const elapsed=Math.round(performance.now()-started);
+  const headers={};
+  for(const name of ["content-type","access-control-allow-origin","x-shakil-total-ms","x-shakil-upstream-ms","cf-ray"])headers[name]=response.headers.get(name);
+  out.textContent=JSON.stringify({result:"HTTP_RESPONSE_RECEIVED",status:response.status,ok:response.ok,elapsedMs:elapsed,visibleHeaders:headers,body},null,2);
+ }catch(error){
+  out.textContent=JSON.stringify({result:"FETCH_FAILED",name:error.name,message:error.message,elapsedMs:Math.round(performance.now()-started),hint:error.name==="AbortError"?"درخواست در مرورگر تا ۱۲ ثانیه پاسخ نداده است.":"مرورگر درخواست cross-origin را رد کرده یا خطای شبکه رخ داده است؛ CORS محتمل است."},null,2);
+ }finally{clearTimeout(timer);}
+});
+</script>
+</body>
+</html>
