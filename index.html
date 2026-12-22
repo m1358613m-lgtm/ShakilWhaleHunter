@@ -560,7 +560,7 @@ const FAMILIES={
 const EVIDENCE_FAMILIES=["VOLUME","STRUCTURE","TREND"];
 
 let results=[],autoTimer=null,autoRunning=false,scanning=false,customScanning=false,lastCustomAnalysis=null;
-let connectionTesting=false,diagnostics=[],lastScanAt=null,lastMarketData=[],lastScanErrors=[];
+let connectionTesting=false,diagnostics=[],lastScanAt=null,lastMarketData=[],lastScanErrors=[],lastScanNotAnalyzedSymbols=[];
 let chartInstance=null,chartContainerId="chart";
 let trackedSignals=loadTrackedSignals();
 let engineRecords=loadEngineRecords();
@@ -3242,17 +3242,28 @@ async function scanMarket(){
    }
   }
 
-  let errors=0;
-  lastScanErrors=analyzed.filter(x=>x&&x.error).map(x=>x.error);
-  $("scanErrors").textContent=lastScanErrors.length?lastScanErrors.map((x,i)=>(i+1)+". "+x).join("\n"):"در این اسکن خطای داده ثبت نشد.";
+  const isRateLimitIncomplete=message=>/MEXC_KLINE_RATE_LIMIT|MEXC_KLINE_SCAN_STOPPED|HTTP 429|too frequent|rate limit|frequency limit|محدودیت نرخ Kline|پس از اعلام محدودیت API/i.test(String(message||""));
+  const failedRows=analyzed.filter(x=>x&&x.error);
+  const skippedRows=failedRows.filter(x=>isRateLimitIncomplete(x.error));
+  const trueErrorRows=failedRows.filter(x=>!isRateLimitIncomplete(x.error));
+  const errors=trueErrorRows.length;
+  const notAnalyzed=skippedRows.length;
+  lastScanNotAnalyzedSymbols=skippedRows.map(x=>String(x.error).split(":")[0].trim()).filter(Boolean);
+  lastScanErrors=trueErrorRows.map(x=>x.error);
+  $("scanErrors").textContent=[
+   errors?"خطاهای واقعی داده ("+errors+"):\n"+lastScanErrors.map((x,i)=>(i+1)+". "+x).join("\n"):"",
+   notAnalyzed?"تحلیل‌نشده به‌علت توقف محافظ نرخ MEXC ("+notAnalyzed+"):\n"+lastScanNotAnalyzedSymbols.join("، "):""
+  ].filter(Boolean).join("\n\n")||"در این اسکن خطای داده ثبت نشد.";
+
+  if(notAnalyzed){
+   log("تفکیک گزارش: "+errors+" خطای واقعی داده؛ "+notAnalyzed+" نماد به‌علت محدودیت نرخ MEXC تحلیل‌نشده ماندند و خطای مستقل محسوب نمی‌شوند.");
+  }
 
   results=analyzed.filter(x=>{
    if(x&&x.error){
-    errors++;
-    log("خطای داده: "+x.error);
+    if(!isRateLimitIncomplete(x.error))log("خطای داده: "+x.error);
     return false;
    }
-
    return !!x;
   });
 
@@ -3272,7 +3283,7 @@ async function scanMarket(){
   renderResults();
   updateSymbolSelect();
 
-  const completeScan=errors===0&&results.length===market.length;
+  const completeScan=errors===0&&notAnalyzed===0&&results.length===market.length;
   const confirmedSignalCount=completeScan?getConfirmedSignals(results).length:0;
 
   $("statSymbols").textContent=market.length;
@@ -3287,20 +3298,22 @@ async function scanMarket(){
   $("scanProgress").textContent=
    "پایان اسکن | نمادها: "+market.length+
    " | تحلیل موفق: "+results.length+
-   " | خطا: "+errors+
+   " | خطای واقعی: "+errors+
+   " | تحلیل‌نشده: "+notAnalyzed+
    " | سیگنال قطعی: "+confirmedSignalCount;
 
   renderDashboardConfirmedSignals(results,completeScan);
   pendingConfirmedScanResults=completeScan&&!historySessionToken?results:null;
   if(completeScan&&historySessionToken)await saveConfirmedSignals(results);
   setScanStatus(
-   (completeScan?"پایان موفق | ":"پایان با خطا/داده ناقص | ")+results.length+" تحلیل | "+errors+" خطا",
+   (completeScan?"پایان موفق | ":"پایان ناقص | ")+results.length+" تحلیل | "+errors+" خطای داده | "+notAnalyzed+" تحلیل‌نشده",
    completeScan
   );
 
   log(
    "پایان اسکن؛ تحلیل موفق "+results.length+
-   "، خطا "+errors+
+   "، خطای واقعی "+errors+
+   "، تحلیل‌نشده "+notAnalyzed+
    "، سیگنال قطعی "+confirmedSignalCount
   );
 
@@ -3436,7 +3449,7 @@ function setupDisappearanceReason(r,wasSelected=false,hadDataError=false){
 function updateSetupTracker(scanResults,scanUniverse=[]){
  const now=Date.now(),bySymbol=new Map(scanResults.map(r=>[r.symbol,r]));
  const selectedSymbols=new Set(scanUniverse.map(x=>String(typeof x==="string"?x:(x.symbol||x.contractCode)||"").toUpperCase()));
- const erroredSymbols=new Set((lastScanErrors||[]).map(x=>String(x).split(":")[0].trim().toUpperCase()));
+ const erroredSymbols=new Set([...(lastScanErrors||[]),...(lastScanNotAnalyzedSymbols||[])].map(x=>String(x).split(":")[0].trim().toUpperCase()));
  const candidates=buildNearSignalCandidates(scanResults),nextActive={};
  for(const c of candidates){
   const r=bySymbol.get(c.symbol),confirm=r?.confirm||{};
