@@ -135,7 +135,7 @@ jobs:
             ['SHORT wrong TP order rejected', 'SHORT', [100, 105, 95, 97, 85], 'ترتیب'],
             ['LONG duplicate targets rejected', 'LONG', [100, 95, 105, 105, 115], 'ترتیب'],
             ['SHORT duplicate targets rejected', 'SHORT', [100, 105, 95, 90, 90], 'ترتیب'],
-  ['invalid side rejected', 'SIDEWAYS', [100, 95, 105, 110, 115], 'جهت سیگنال نامعتبر']
+            ['invalid side rejected', 'SIDEWAYS', [100, 95, 105, 110, 115], 'جهت سیگنال نامعتبر']
           ];
           for (const [name, side, levels, expected] of cases) {
             const result = validateTrackerLevels(side, levels);
