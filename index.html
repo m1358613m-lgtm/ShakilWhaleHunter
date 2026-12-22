@@ -901,9 +901,11 @@ async function getLiveDepthBook(symbol,clock,timeoutMs=6500){
   }
   ws.onopen=async()=>{try{
    wsDiag.openAt=Date.now();
+   // MEXC incremental-book protocol: install a full REST snapshot first,
+   // then subscribe so every buffered push is newer than the local version.
+   installSnapshot(await fetchSnapshot("WS SNAPSHOT"));
    ws.send(JSON.stringify({method:"sub.depth",param:{symbol},gzip:false}));
    wsDiag.subscribeAt=Date.now();
-   installSnapshot(await fetchSnapshot("WS SNAPSHOT"));
    queueProcess();
   }catch(e){wsDiag.lastError=String(e?.message||e);fail(e);}};
   function applyEvent(msg,receivedAt){
@@ -1860,7 +1862,7 @@ async function analyzeSymbol(symbol,ticker,enabled,requiredFamilies){
  if(consensusReady&&trendAligned&&strength>=requiredStrength){
   const maxQuoteAgeMs=1000;
   const depthResult=await withFreshDepthClock(async depthClock=>{
-   const live=await getVerifiedDepthBook(symbol,depthClock,2500);
+   const live=await getVerifiedDepthBook(symbol,depthClock,6500);
    log("دفتر سفارش زنده "+symbol+": WebSocket version "+live.depth.version+" | age "+Math.round(live.bookAgeMs)+"ms ±"+Math.round(live.bookAgeUncertaintyMs)+"ms | sequence recovery="+(live.depthSamples[0].sequenceRecoveryUsed?"yes":"no"));
    return {...live,depthClock,depthClockMeasuredAt:Date.now(),bookBid:live.bid1,bookAsk:live.ask1,bookTimestamp:live.bookTimestamp,bookAgeUncertaintyMs:live.bookAgeUncertaintyMs};
   });
@@ -4144,7 +4146,7 @@ async function testConnection(){
 
   let depthStartedAt=Date.now();
   activeEndpoint="DEPTH";
-  const liveDepth=await getVerifiedDepthBook(symbol,quoteClock,2500);
+  const liveDepth=await getVerifiedDepthBook(symbol,quoteClock,6500);
   const depthReceivedAt=liveDepth.depthReceivedAt;
   depthStartedAt=liveDepth.depthRequestStartedAt;
   const depth=liveDepth.depth,bids=liveDepth.bids,asks=liveDepth.asks;
