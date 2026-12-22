@@ -982,7 +982,7 @@ async function getVerifiedDepthBook(symbol,clock,wsTimeoutMs=2500){
   if(window.__WH_WORKER_QUOTA_BLOCKED||/HTTP 429|too frequent|rate limit|frequency limit|1027/i.test(message)){
    throw websocketError;
   }
-  log("WebSocket دفتر سفارش "+symbol+" آماده نشد؛ بررسی Snapshot مستقل REST با کنترل timestamp و تازگی انجام می‌شود.");
+  log("WebSocket دفتر سفارش "+symbol+" آماده نشد؛ علت دقیق: "+message+"؛ بررسی Snapshot مستقل REST با کنترل timestamp و تازگی انجام می‌شود.");
  }
  const requestStartedAt=Date.now();
  let raw;
