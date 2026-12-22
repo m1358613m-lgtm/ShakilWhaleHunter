@@ -974,7 +974,7 @@ async function getLiveDepthBook(symbol,clock,timeoutMs=6500){
 
 
 /* VERIFIED REST DEPTH FALLBACK — only when the live WebSocket cannot deliver a book */
-async function getVerifiedDepthBook(symbol,clock,wsTimeoutMs=6500){
+async function getVerifiedDepthBook(symbol,clock,wsTimeoutMs=2500){
  let websocketError=null;
  try{
   return await getLiveDepthBook(symbol,clock,wsTimeoutMs);
