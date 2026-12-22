@@ -2501,6 +2501,19 @@ function trackerKey(symbol,direction,candleTime){
  return symbol+"|"+direction+"|"+candleTime;
 }
 
+function validateTrackerLevels(side,levels){
+ const [entry,sl,tp1,tp2,tp3]=levels.map(Number);
+ if(![entry,sl,tp1,tp2,tp3].every(Number.isFinite))return "یکی از سطوح Entry/SL/TP عدد معتبر نیست.";
+ if(![entry,sl,tp1,tp2,tp3].every(v=>v>0))return "تمام سطوح Entry/SL/TP باید بزرگ‌تر از صفر باشند.";
+ if(side==="LONG"&&!(sl<entry&&entry<tp1&&tp1<tp2&&tp2<tp3)){
+  return "ترتیب سطوح LONG نامعتبر است؛ باید SL < Entry < TP1 < TP2 < TP3 باشد.";
+ }
+ if(side==="SHORT"&&!(sl>entry&&entry>tp1&&tp1>tp2&&tp2>tp3)){
+  return "ترتیب سطوح SHORT نامعتبر است؛ باید SL > Entry > TP1 > TP2 > TP3 باشد.";
+ }
+ return "";
+}
+
 function trackNewSignal(r){
  if(!r||!["LONG","SHORT"].includes(r.status)||!r.levels?.entry||!r.levels?.sl)return;
 
@@ -2515,7 +2528,11 @@ function trackNewSignal(r){
   r.levels.entry,r.levels.sl,r.levels.tp1,r.levels.tp2,r.levels.tp3
  ].map(Number);
 
- if(!vals.every(Number.isFinite))return;
+ const levelsError=validateTrackerLevels(r.status,vals);
+ if(levelsError){
+  log("سیگنال "+r.symbol+" در ردیاب ثبت نشد: "+levelsError);
+  return;
+ }
 
  trackedSignals.unshift({
   id:key,
