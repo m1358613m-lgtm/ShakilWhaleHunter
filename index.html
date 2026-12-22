@@ -1115,25 +1115,75 @@ function candleFresh(c,tf){
  return age>=-30000&&age<TF[tf].ms*2;
 }
 
-// Serialize MEXC Kline calls across all symbols. A rate-limit response stops
-// further Kline traffic for this scan instead of multiplying an IP-level ban.
+// Serialize MEXC Kline calls and persist a bounded cooldown across page reloads.
+// A 429 increases the next scan's spacing and applies exponential cooldown;
+// successful traffic gradually restores the conservative baseline.
+const MEXC_KLINE_GUARD_KEY="SHAKIL_MEXC_KLINE_GUARD_V1";
+const MEXC_KLINE_BASE_INTERVAL_MS=350;
+const MEXC_KLINE_MAX_INTERVAL_MS=1000;
+const MEXC_KLINE_SUCCESS_DECAY_COUNT=40;
+function readMexcKlineGuard(){
+ try{
+  const value=JSON.parse(localStorage.getItem(MEXC_KLINE_GUARD_KEY)||"null");
+  return value&&typeof value==="object"?{
+   until:Math.max(0,Number(value.until)||0),
+   streak:Math.max(0,Math.min(8,Math.floor(Number(value.streak)||0))),
+   intervalMs:Math.max(MEXC_KLINE_BASE_INTERVAL_MS,Math.min(MEXC_KLINE_MAX_INTERVAL_MS,Number(value.intervalMs)||MEXC_KLINE_BASE_INTERVAL_MS)),
+   updatedAt:Math.max(0,Number(value.updatedAt)||0),
+   successes:Math.max(0,Math.min(MEXC_KLINE_SUCCESS_DECAY_COUNT,Math.floor(Number(value.successes)||0)))
+  }:{until:0,streak:0,intervalMs:MEXC_KLINE_BASE_INTERVAL_MS,updatedAt:0,successes:0};
+ }catch(e){
+  return {until:0,streak:0,intervalMs:MEXC_KLINE_BASE_INTERVAL_MS,updatedAt:0,successes:0};
+ }
+}
+let mexcKlineGuard=readMexcKlineGuard();
+function saveMexcKlineGuard(){
+ try{localStorage.setItem(MEXC_KLINE_GUARD_KEY,JSON.stringify(mexcKlineGuard));}
+ catch(e){log("ذخیره محافظ نرخ MEXC در مرورگر ممکن نشد: "+e.message);}
+}
 let mexcKlineQueue=Promise.resolve();
 let mexcKlineLastStartedAt=0;
-window.__WH_MEXC_KLINE_RATE_LIMITED=false;
+window.__WH_MEXC_KLINE_RATE_LIMITED=Date.now()<mexcKlineGuard.until;
 async function withMexcKlineSlot(task){
  const run=mexcKlineQueue.then(async()=>{
+  const now=Date.now();
+  const cooldownRemaining=mexcKlineGuard.until-now;
+  if(cooldownRemaining>0){
+   window.__WH_MEXC_KLINE_RATE_LIMITED=true;
+   throw new Error("MEXC_KLINE_RATE_LIMIT: مکث محافظتی MEXC فعال است؛ "+Math.ceil(cooldownRemaining/1000)+" ثانیه تا درخواست بعدی باقی مانده است.");
+  }
   if(window.__WH_MEXC_KLINE_RATE_LIMITED){
    throw new Error("MEXC_KLINE_RATE_LIMIT: درخواست‌های Kline پس از اعلام محدودیت API متوقف شدند.");
   }
-  const wait=Math.max(0,350-(Date.now()-mexcKlineLastStartedAt));
+  const wait=Math.max(0,mexcKlineGuard.intervalMs-(Date.now()-mexcKlineLastStartedAt));
   if(wait)await sleep(wait);
   mexcKlineLastStartedAt=Date.now();
   try{
-   return await task();
+   const result=await task();
+   mexcKlineGuard.successes++;
+   if(mexcKlineGuard.successes>=MEXC_KLINE_SUCCESS_DECAY_COUNT){
+    mexcKlineGuard.successes=0;
+    if(mexcKlineGuard.intervalMs>MEXC_KLINE_BASE_INTERVAL_MS){
+     mexcKlineGuard.intervalMs=Math.max(MEXC_KLINE_BASE_INTERVAL_MS,mexcKlineGuard.intervalMs-50);
+     log("پاسخ‌های موفق Kline ثبت شد؛ فاصله درخواست‌ها به "+mexcKlineGuard.intervalMs+"ms کاهش یافت.");
+    }
+    if(Date.now()-mexcKlineGuard.updatedAt>60*60*1000)mexcKlineGuard.streak=0;
+    saveMexcKlineGuard();
+   }
+   return result;
   }catch(error){
    if(error?.rateLimited||/HTTP 429|too frequent|rate limit|frequency limit/i.test(String(error?.message||error))){
+    const currentTime=Date.now();
+    if(currentTime-mexcKlineGuard.updatedAt>60*60*1000)mexcKlineGuard.streak=0;
+    mexcKlineGuard.streak=Math.min(8,mexcKlineGuard.streak+1);
+    mexcKlineGuard.intervalMs=Math.min(MEXC_KLINE_MAX_INTERVAL_MS,Math.max(500,mexcKlineGuard.intervalMs+150));
+    const cooldownMs=Math.min(15*60*1000,60*1000*Math.pow(2,mexcKlineGuard.streak-1));
+    mexcKlineGuard.until=currentTime+cooldownMs;
+    mexcKlineGuard.updatedAt=currentTime;
+    mexcKlineGuard.successes=0;
+    saveMexcKlineGuard();
     window.__WH_MEXC_KLINE_RATE_LIMITED=true;
-    log("محافظ نرخ MEXC فعال شد؛ درخواست‌های بعدی Kline متوقف شدند تا محدودیت IP تشدید نشود.");
+    log("محدودیت نرخ MEXC شناسایی شد؛ مکث محافظتی "+Math.ceil(cooldownMs/1000)+" ثانیه و فاصله درخواست بعدی "+mexcKlineGuard.intervalMs+"ms ثبت شد. این تنظیم پس از بارگذاری مجدد هم حفظ می‌شود.");
    }
    throw error;
   }
