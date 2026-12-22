@@ -682,7 +682,7 @@ async function api(url,timeout=REQUEST_TIMEOUT,diagnostic=null){
    });
 
    requestPhase="BODY_READ";
-   const workerTiming=diagnostic&&/^(DEPTH|PING CLOCK)\b/.test(diagnostic)?{
+   const workerTiming=diagnostic&&/^(DEPTH|PING CLOCK|SCAN TICKER)\b/.test(diagnostic)?{
     upstreamMs:response.headers.get("X-Shakil-Upstream-Ms"),
     bodyMs:response.headers.get("X-Shakil-Body-Ms"),
     totalMs:response.headers.get("X-Shakil-Total-Ms"),
@@ -2102,7 +2102,7 @@ const SCAN_TICKER_BATCH_SIZE=10;
 
 async function fetchBulkTickerSnapshot(){
  const requestStartedAt=Date.now();
- const raw=await api(API_BASE+"/ticker");
+ const raw=await api(API_BASE+"/ticker",REQUEST_TIMEOUT,"SCAN TICKER BULK");
  const responseReceivedAt=Date.now();
  const tickers=parseArray(raw);
  if(!tickers.length)throw new Error("Bulk ticker خالی است؛ Snapshot جدید ساخته نشد.");
@@ -2575,7 +2575,7 @@ function trackNewSignal(r){
  trackedSignals=trackedSignals.slice(0,500);
  saveTrackedSignals();
 
- log("سیگنال جدید ثبت شد: "+r.symbol+" "+r.status);
+ log("فرصت جدید در ردیاب ثبت شد (هنوز سیگنال قطعی نیست): "+r.symbol+" "+r.status);
 }
 
 function trackedMAE(r){
