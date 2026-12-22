@@ -3252,8 +3252,11 @@ async function scanMarket(){
   renderResults();
   updateSymbolSelect();
 
+  const completeScan=errors===0&&results.length===market.length;
+  const confirmedSignalCount=completeScan?getConfirmedSignals(results).length:0;
+
   $("statSymbols").textContent=market.length;
-  $("statSignals").textContent=results.filter(x=>x.status==="LONG"||x.status==="SHORT").length;
+  $("statSignals").textContent=confirmedSignalCount;
   $("statErrors").textContent=errors;
   $("statFamilies").textContent=selectedFamilies;
 
@@ -3265,9 +3268,8 @@ async function scanMarket(){
    "پایان اسکن | نمادها: "+market.length+
    " | تحلیل موفق: "+results.length+
    " | خطا: "+errors+
-   " | سیگنال: "+results.filter(x=>x.status==="LONG"||x.status==="SHORT").length;
+   " | سیگنال قطعی: "+confirmedSignalCount;
 
-  const completeScan=errors===0&&results.length===market.length;
   renderDashboardConfirmedSignals(results,completeScan);
   pendingConfirmedScanResults=completeScan&&!historySessionToken?results:null;
   if(completeScan&&historySessionToken)await saveConfirmedSignals(results);
@@ -3279,7 +3281,7 @@ async function scanMarket(){
   log(
    "پایان اسکن؛ تحلیل موفق "+results.length+
    "، خطا "+errors+
-   "، سیگنال "+results.filter(x=>x.status==="LONG"||x.status==="SHORT").length
+   "، سیگنال قطعی "+confirmedSignalCount
   );
 
  }catch(e){
