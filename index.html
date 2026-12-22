@@ -661,6 +661,16 @@ function toMs(t){
 }
 
 /* NETWORK */
+function parseRetryAfterMs(value,now=Date.now()){
+ if(value===null||value===undefined||value==="")return 0;
+ const raw=String(value).trim();
+ if(/^\d+(?:\.\d+)?$/.test(raw)){
+  const seconds=Number(raw);
+  return Number.isFinite(seconds)&&seconds>=0?Math.ceil(seconds*1000):0;
+ }
+ const date=Date.parse(raw);
+ return Number.isFinite(date)?Math.max(0,date-now):0;
+}
 async function api(url,timeout=REQUEST_TIMEOUT,diagnostic=null){
  if(window.__WH_WORKER_QUOTA_BLOCKED){
   throw new Error("درخواست متوقف شد: Cloudflare قبلاً خطای 1027 داده است؛ تا بازنشانی سهمیه درخواست تازه‌ای ارسال نمی‌شود.");
@@ -719,6 +729,9 @@ async function api(url,timeout=REQUEST_TIMEOUT,diagnostic=null){
     }
     const err=new Error("HTTP "+response.status+(detail?" | "+detail:""));
     err.rateLimited=response.status===429||/too frequent|rate limit|frequency limit/i.test(detail);
+    // Honor Retry-After when the Worker exposes the upstream response header.
+    // The persistent exponential cooldown remains the fallback when unavailable.
+    err.retryAfterMs=err.rateLimited?parseRetryAfterMs(response.headers.get("Retry-After")):0;
     err.retryable=!quotaLimit&&!err.rateLimited&&response.status>=500;
     throw err;
    }
@@ -1177,13 +1190,15 @@ async function withMexcKlineSlot(task){
     if(currentTime-mexcKlineGuard.updatedAt>60*60*1000)mexcKlineGuard.streak=0;
     mexcKlineGuard.streak=Math.min(8,mexcKlineGuard.streak+1);
     mexcKlineGuard.intervalMs=Math.min(MEXC_KLINE_MAX_INTERVAL_MS,Math.max(500,mexcKlineGuard.intervalMs+150));
-    const cooldownMs=Math.min(15*60*1000,60*1000*Math.pow(2,mexcKlineGuard.streak-1));
+    const fallbackCooldownMs=Math.min(15*60*1000,60*1000*Math.pow(2,mexcKlineGuard.streak-1));
+    const serverRetryAfterMs=Math.max(0,Number(error?.retryAfterMs)||0);
+    const cooldownMs=serverRetryAfterMs>0?serverRetryAfterMs:fallbackCooldownMs;
     mexcKlineGuard.until=currentTime+cooldownMs;
     mexcKlineGuard.updatedAt=currentTime;
     mexcKlineGuard.successes=0;
     saveMexcKlineGuard();
     window.__WH_MEXC_KLINE_RATE_LIMITED=true;
-    log("محدودیت نرخ MEXC شناسایی شد؛ مکث محافظتی "+Math.ceil(cooldownMs/1000)+" ثانیه و فاصله درخواست بعدی "+mexcKlineGuard.intervalMs+"ms ثبت شد. این تنظیم پس از بارگذاری مجدد هم حفظ می‌شود.");
+    log("محدودیت نرخ MEXC شناسایی شد؛ "+(serverRetryAfterMs>0?"Retry-After دریافتی از Worker":"مکث پیش‌فرض نمایی")+"؛ مکث "+Math.ceil(cooldownMs/1000)+" ثانیه و فاصله درخواست بعدی "+mexcKlineGuard.intervalMs+"ms ثبت شد. این تنظیم پس از بارگذاری مجدد هم حفظ می‌شود.");
    }
    throw error;
   }
