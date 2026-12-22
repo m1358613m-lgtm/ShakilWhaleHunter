@@ -127,7 +127,7 @@ jobs:
           const cases = [
             ['valid LONG', 'LONG', [100, 95, 105, 110, 115], ''],
             ['valid SHORT', 'SHORT', [100, 105, 95, 90, 85], ''],
-            ['negative TP3 SHORT rejected', 'SHORT', [0.12593061, 0.17244239, 0.07941882, 0.03290704, -0.01360475], 'positive'],
+            ['negative TP3 SHORT rejected', 'SHORT', [0.12593061, 0.17244239, 0.07941882, 0.03290704, -0.01360475], 'صفر'],
             ['zero level rejected', 'LONG', [100, 0, 105, 110, 115], 'positive'],
             ['NaN rejected', 'LONG', [100, 95, 105, 'bad', 115], 'عدد معتبر'],
             ['LONG wrong SL order rejected', 'LONG', [100, 105, 106, 110, 115], 'ترتیب'],
