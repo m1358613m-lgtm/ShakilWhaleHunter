@@ -6,7 +6,6 @@ on:
       - data-quality-fix
       - diagnose-depth-freshness
       - complete-signal-risk-levels
-      - fix/tracker-level-validation
   pull_request:
     branches:
       - data-quality-fix
