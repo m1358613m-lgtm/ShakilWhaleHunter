@@ -159,6 +159,7 @@ jobs:
             ['serialized MEXC Kline request queue', /function withMexcKlineSlot\(task\)/],
             ['adaptive bounded Kline request spacing', /MEXC_KLINE_BASE_INTERVAL_MS=350/ && /MEXC_KLINE_MAX_INTERVAL_MS=1000/ && /mexcKlineGuard\.intervalMs-\(Date\.now\(\)-mexcKlineLastStartedAt\)/],
             ['persistent exponential Kline cooldown', /SHAKIL_MEXC_KLINE_GUARD_V1/ && /Math\.min\(15\*60\*1000,60\*1000\*Math\.pow\(2,mexcKlineGuard\.streak-1\)\)/],
+            ['Retry-After aware Kline cooldown', /function parseRetryAfterMs\(value,now=Date\.now\(\)\)/ && /response\.headers\.get\("Retry-After"\)/ && /serverRetryAfterMs>0\?serverRetryAfterMs:fallbackCooldownMs/],
             ['Kline rate-limit circuit breaker', /window\.__WH_MEXC_KLINE_RATE_LIMITED=true/],
             ['strict REST depth fallback wrapper', /async function getVerifiedDepthBook\(symbol,clock,wsTimeoutMs=2500\)/],
             ['REST fallback timestamp validation', /const timestamp=toMs\(snap\?\.timestamp\)/],
