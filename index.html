@@ -204,6 +204,12 @@ main,.page,.panel{min-width:0;max-width:100%}
 
 <main>
 <section class="page active" id="dashboard">
+<div class="panel" id="dashboardConfirmedPanel" style="border-color:#3b765f;background:linear-gradient(145deg,#10251f,#101722)">
+<h2>سیگنال‌های تأییدشده | نمایش فوری</h2>
+<div class="small" id="dashboardConfirmedSummary" aria-live="polite">پس از تکمیل اسکن، فقط سیگنال‌های دارای تأیید نهایی و سطوح معتبر اینجا نمایش داده می‌شوند.</div>
+<div id="dashboardConfirmedRows"><div class="small">هنوز سیگنال تأییدشده‌ای در این نشست ثبت نشده است.</div></div>
+</div>
+
 <div class="panel">
 <h2>تنظیمات اسکن بازار</h2>
 <div class="grid">
@@ -3262,6 +3268,8 @@ async function scanMarket(){
    " | سیگنال: "+results.filter(x=>x.status==="LONG"||x.status==="SHORT").length;
 
   const completeScan=errors===0&&results.length===market.length;
+  renderDashboardConfirmedSignals(results,completeScan);
+  pendingConfirmedScanResults=completeScan&&!historySessionToken?results:null;
   if(completeScan&&historySessionToken)await saveConfirmedSignals(results);
   setScanStatus(
    (completeScan?"پایان موفق | ":"پایان با خطا/داده ناقص | ")+results.length+" تحلیل | "+errors+" خطا",
@@ -4347,6 +4355,8 @@ async function openMoversReport(file){
 /* SECURE SIGNAL HISTORY: session token stays in memory only */
 let historySessionToken=null;
 let historyItems=[];
+let pendingConfirmedScanResults=null;
+let dashboardConfirmedScanAt=0;
 let historyBusy=false;
 let historyMonitorBusy=false;
 let historyMonitorTimer=null;
@@ -4412,6 +4422,11 @@ async function historyLogin(){
   historyStatus("ورود موفق است؛ نشست موقت فعال شد.",true);
   historyBusy=false;
   await loadHistory();
+  if(pendingConfirmedScanResults){
+   const queued=pendingConfirmedScanResults;
+   pendingConfirmedScanResults=null;
+   await saveConfirmedSignals(queued);
+  }
   startHistoryMonitor();
   log("ورود به دفتر تاریخچه موفق بود.");
  }catch(e){
@@ -4520,9 +4535,47 @@ function renderHistory(){
   };
  });
 }
+function getConfirmedSignals(scanResults){
+ if(!Array.isArray(scanResults))return [];
+ return scanResults.filter(x=>
+  (x.status==="LONG"||x.status==="SHORT")&&
+  x.confirm?.ok===true&&
+  x.levels&&
+  [x.levels.entry,x.levels.sl,x.levels.tp1,x.levels.tp2,x.levels.tp3].every(v=>Number.isFinite(Number(v))&&Number(v)>0)
+ );
+}
+function renderDashboardConfirmedSignals(scanResults,completeScan=false){
+ const summary=$("dashboardConfirmedSummary"),body=$("dashboardConfirmedRows");
+ if(!summary||!body)return;
+ if(!completeScan){
+  summary.textContent="اسکن کامل و بدون خطا نبود؛ برای جلوگیری از نمایش نتیجه ناقص، سیگنال قطعی اعلام نمی‌شود.";
+  body.innerHTML='<div class="small warn">نتیجه این اسکن برای تأیید نهایی کافی نیست.</div>';
+  return;
+ }
+ const signals=getConfirmedSignals(scanResults);
+ dashboardConfirmedScanAt=Date.now();
+ if(!signals.length){
+  summary.textContent="آخرین اسکن کامل شد؛ هیچ سیگنال قطعی با تأیید نهایی و سطوح معتبر پیدا نشد.";
+  body.innerHTML='<div class="small">فعلاً سیگنال تأییدشده نداریم. واچ‌لیست جداگانه فقط فرصت‌های تحت‌نظر را نشان می‌دهد.</div>';
+  return;
+ }
+ summary.textContent=signals.length+" سیگنال قطعی در آخرین اسکن کامل | "+new Date(dashboardConfirmedScanAt).toLocaleString("fa-IR")+(historySessionToken?" | ثبت تاریخچه با نشست فعال انجام می‌شود.":" | برای ذخیره خودکار در تاریخچه، یک‌بار وارد بخش تاریخچه شو.");
+ body.innerHTML=signals.map(r=>{
+  const side=r.status,cls=side==="LONG"?"long":"short";
+  const families=Object.entries(r.families||{}).filter(([,v])=>v?.direction===side).map(([k])=>k);
+  return '<div class="panel" style="margin:10px 0 0;padding:12px;background:#0b141d;border-color:#34465b">'+
+   '<div class="cardrow"><b>نماد / جهت</b><span class="'+cls+'">'+escapeHTML(r.symbol)+' / '+side+'</span></div>'+
+   '<div class="cardrow"><b>قیمت ورود</b><span>'+escapeHTML(fmtPrice(Number(r.levels.entry),r.symbol))+'</span></div>'+
+   '<div class="cardrow"><b>حد ضرر (SL)</b><span>'+escapeHTML(fmtPrice(Number(r.levels.sl),r.symbol))+'</span></div>'+
+   '<div class="cardrow"><b>هدف‌ها</b><span>TP1: '+escapeHTML(fmtPrice(Number(r.levels.tp1),r.symbol))+' | TP2: '+escapeHTML(fmtPrice(Number(r.levels.tp2),r.symbol))+' | TP3: '+escapeHTML(fmtPrice(Number(r.levels.tp3),r.symbol))+'</span></div>'+
+   '<div class="cardrow"><b>امتیاز / خانواده‌ها</b><span>'+escapeHTML(String(Number(r.strength)||0))+'/100 | '+escapeHTML(families.join(" + ")||"—")+'</span></div>'+
+   '<div class="small">تأیید نهایی فنی برقرار است؛ زمان اسکن: '+escapeHTML(new Date(dashboardConfirmedScanAt).toLocaleString("fa-IR"))+'</div>'+
+  '</div>';
+ }).join("");
+}
 async function saveConfirmedSignals(scanResults){
  if(!historySessionToken||!Array.isArray(scanResults))return;
- const signals=scanResults.filter(x=>(x.status==="LONG"||x.status==="SHORT")&&x.confirm?.ok&&x.levels&&[x.levels.entry,x.levels.sl,x.levels.tp1,x.levels.tp2,x.levels.tp3].every(v=>Number.isFinite(Number(v))&&Number(v)>0));
+ const signals=getConfirmedSignals(scanResults);
  let saved=0,duplicates=0,failed=0;
  for(const r of signals){
   const candles=r.candles?.Min5||[];
