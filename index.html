@@ -271,10 +271,9 @@ function currentRateLimitWait(){
 function activateRateLimitGuard(retryAfterValue,status){
  const state=readRateLimitGuard();
  const serverWait=parseRetryAfter(retryAfterValue);
- const fallback=Math.min(
-  RATE_LIMIT_MAX_MS,
-  Math.max(RATE_LIMIT_BASE_MS,(state.backoffMs||RATE_LIMIT_BASE_MS)*2)
- );
+ const fallback=state.backoffMs>0
+  ?Math.min(RATE_LIMIT_MAX_MS,state.backoffMs*2)
+  :RATE_LIMIT_BASE_MS;
  const waitMs=serverWait>0?serverWait:fallback;
  const until=Date.now()+waitMs;
  consecutiveRateLimits++;
