@@ -230,6 +230,90 @@ const API_BASE="https://contract.mexc.com/api/v1/contract";
 const FEE_DEFAULT=.06;
 const REQUEST_TIMEOUT=40000;
 const RETRIES=1;
+const KLINE_GUARD_KEY="SHAKIL_MEXC_KLINE_GUARD_V1";
+const RATE_LIMIT_BASE_MS=60000;
+const RATE_LIMIT_MAX_MS=15*60*1000;
+const REQUEST_SPACING_BASE_MS=350;
+const REQUEST_SPACING_MAX_MS=1000;
+let requestSpacingMs=REQUEST_SPACING_BASE_MS;
+let lastRequestStartedAt=0;
+let consecutiveRateLimits=0;
+let successfulRequestsSinceLimit=0;
+
+function readRateLimitGuard(){
+ try{
+  const raw=localStorage.getItem(KLINE_GUARD_KEY);
+  const state=raw?JSON.parse(raw):null;
+  if(!state||typeof state!=="object")return {until:0,backoffMs:0,successCount:0};
+  return {
+   until:Number(state.until)||0,
+   backoffMs:Number(state.backoffMs)||0,
+   successCount:Number(state.successCount)||0
+  };
+ }catch(_){
+  return {until:0,backoffMs:0,successCount:0};
+ }
+}
+function writeRateLimitGuard(state){
+ try{localStorage.setItem(KLINE_GUARD_KEY,JSON.stringify(state))}catch(_){}
+}
+function parseRetryAfter(value){
+ if(!value)return 0;
+ const seconds=Number(value.trim());
+ if(Number.isFinite(seconds)&&seconds>=0)return Math.ceil(seconds*1000);
+ const date=Date.parse(value);
+ return Number.isFinite(date)?Math.max(0,date-Date.now()):0;
+}
+function currentRateLimitWait(){
+ const state=readRateLimitGuard();
+ return Math.max(0,state.until-Date.now());
+}
+function activateRateLimitGuard(retryAfterValue,status){
+ const state=readRateLimitGuard();
+ const serverWait=parseRetryAfter(retryAfterValue);
+ const fallback=state.backoffMs>0
+  ?Math.min(RATE_LIMIT_MAX_MS,state.backoffMs*2)
+  :RATE_LIMIT_BASE_MS;
+ const waitMs=serverWait>0?serverWait:fallback;
+ const until=Date.now()+waitMs;
+ consecutiveRateLimits++;
+ successfulRequestsSinceLimit=0;
+ requestSpacingMs=Math.min(REQUEST_SPACING_MAX_MS,requestSpacingMs+150);
+ writeRateLimitGuard({
+  until:Math.max(state.until,until),
+  backoffMs:serverWait>0?Math.min(RATE_LIMIT_MAX_MS,serverWait):fallback,
+  successCount:0
+ });
+ const seconds=Math.ceil(waitMs/1000);
+ log("محافظ محدودیت نرخ فعال شد (HTTP "+status+"): مکث "+seconds+" ثانیه؛ Retry-After "+(serverWait>0?"از سرور":"با مکث نمایی جایگزین")+"." );
+}
+async function waitForRequestSlot(){
+ const guardWait=currentRateLimitWait();
+ if(guardWait>0){
+  throw new Error("محافظ MEXC فعال است؛ درخواست جدید متوقف شد. زمان باقی‌مانده: "+Math.ceil(guardWait/1000)+" ثانیه.");
+ }
+ const spacingWait=Math.max(0,lastRequestStartedAt+requestSpacingMs-Date.now());
+ if(spacingWait>0)await sleep(spacingWait);
+ const remaining=currentRateLimitWait();
+ if(remaining>0){
+  throw new Error("محافظ MEXC فعال شد؛ درخواست جدید متوقف شد. زمان باقی‌مانده: "+Math.ceil(remaining/1000)+" ثانیه.");
+ }
+ lastRequestStartedAt=Date.now();
+}
+function recordSuccessfulRequest(){
+ successfulRequestsSinceLimit++;
+ const state=readRateLimitGuard();
+ state.successCount=(state.successCount||0)+1;
+ if(successfulRequestsSinceLimit>=40){
+  requestSpacingMs=Math.max(REQUEST_SPACING_BASE_MS,requestSpacingMs-50);
+  successfulRequestsSinceLimit=0;
+ }
+ if(state.until<=Date.now()){
+  state.until=0;
+  state.backoffMs=0;
+ }
+ writeRateLimitGuard(state);
+}
 const TF={
  Min5:{ms:300000,label:"5m"},
  Min15:{ms:900000,label:"15m"},
@@ -312,6 +396,10 @@ function toMs(t){
 
 /* NETWORK: timeout + one retry */
 async function api(url,timeout=REQUEST_TIMEOUT){
+ const initialWait=currentRateLimitWait();
+ if(initialWait>0){
+  throw new Error("محافظ MEXC فعال است؛ درخواست جدید متوقف شد. زمان باقی‌مانده: "+Math.ceil(initialWait/1000)+" ثانیه.");
+ }
  if(window.__WH_WORKER_QUOTA_BLOCKED){
   throw new Error("درخواست متوقف شد: Cloudflare قبلاً خطای 1027 داده است؛ تا بازنشانی سهمیه درخواست تازه‌ای ارسال نمی‌شود.");
  }
@@ -320,6 +408,7 @@ async function api(url,timeout=REQUEST_TIMEOUT){
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),timeout);
   try{
+   await waitForRequestSlot();
    const proxied=WORKER_URL+"?url="+encodeURIComponent(url);
    const response=await fetch(proxied,{
     signal:controller.signal,
@@ -334,8 +423,13 @@ async function api(url,timeout=REQUEST_TIMEOUT){
      window.__WH_WORKER_QUOTA_BLOCKED=true;
      log("مدار محافظ فعال شد: خطای Cloudflare 1027 شناسایی شد؛ تمام درخواست‌های بعدی Worker در این صفحه متوقف می‌شوند.");
     }
+    const retryAfter=response.headers.get("Retry-After");
+    const rateLimited=response.status===429||(response.status===503&&retryAfter!==null);
+    if(rateLimited){
+     activateRateLimitGuard(retryAfter,response.status);
+    }
     const err=new Error("HTTP "+response.status+(detail?" | "+detail:""));
-    err.retryable=!quotaLimit&&(response.status===429||response.status>=500);
+    err.retryable=!quotaLimit&&!rateLimited&&(response.status===429||response.status>=500);
     throw err;
    }
    const json=await response.json();
@@ -344,6 +438,7 @@ async function api(url,timeout=REQUEST_TIMEOUT){
     err.retryable=true;
     throw err;
    }
+   recordSuccessfulRequest();
    return json;
   }catch(e){
    if(e.name==="AbortError"){
@@ -351,7 +446,7 @@ async function api(url,timeout=REQUEST_TIMEOUT){
     lastError.retryable=true;
    }else{
     lastError=e;
-    if(e.retryable===undefined)e.retryable=true;
+    if(lastError.retryable===undefined)lastError.retryable=true;
    }
    if(attempt<RETRIES&&lastError.retryable){
     log("تلاش مجدد درخواست؛ "+lastError.message);
