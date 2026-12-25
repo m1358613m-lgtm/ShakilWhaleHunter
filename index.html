@@ -226,6 +226,7 @@ DATA = داده ناکافی یا کهنه است.<br>
 
 /* CONFIG */
 const WORKER_URL="https://shakil.m1358613m.workers.dev";
+const CONNECTION_STATE_KEY="SHAKIL_WORKER_CONNECTION_STATE_V1";
 const API_BASE="https://contract.mexc.com/api/v1/contract";
 const FEE_DEFAULT=.06;
 const REQUEST_TIMEOUT=40000;
@@ -373,6 +374,28 @@ function activeFamilies(){
 function setConnection(text,good=false){
  $("connection").textContent=text;
  $("connection").style.color=good?"var(--green)":"var(--yellow)";
+}
+function saveConnectionState(text,good){
+ try{
+  localStorage.setItem(CONNECTION_STATE_KEY,JSON.stringify({
+   text:String(text),good:!!good,checkedAt:Date.now()
+  }));
+ }catch(_){}
+}
+function restoreConnectionState(){
+ try{
+  const raw=localStorage.getItem(CONNECTION_STATE_KEY);
+  if(!raw)return;
+  const state=JSON.parse(raw);
+  if(!state||typeof state.text!=="string"||!Number.isFinite(Number(state.checkedAt)))return;
+  const checkedAt=new Date(Number(state.checkedAt));
+  if(Number.isNaN(checkedAt.getTime()))return;
+  const when=checkedAt.toLocaleString("fa-IR");
+  const prefix=state.good?"آخرین آزمایش موفق":"آخرین آزمایش ناموفق";
+  const message=prefix+" ("+when+") | "+state.text;
+  setConnection(message,!!state.good);
+  $("diagSummary").textContent=message;
+ }catch(_){}
 }
 function setScanStatus(text,good=false){
  $("scanStatus").textContent="وضعیت اسکن: "+text;
@@ -1059,12 +1082,16 @@ async function testConnection(){
   const ticker=await api(API_BASE+"/ticker",REQUEST_TIMEOUT);
   const arr=parseArray(ticker);
   if(!arr.length)throw new Error("Worker فعال است اما ticker خالی است.");
-  setConnection("Worker و بازار متصل هستند | ticker: "+arr.length,true);
+  const successMessage="Worker و بازار متصل هستند | ticker: "+arr.length;
+  setConnection(successMessage,true);
+  saveConnectionState(successMessage,true);
   $("diagSummary").textContent="Worker پاسخ‌گو است. داده بازار دریافت شد. تعداد ticker: "+arr.length;
   log("آزمایش اتصال موفق بود.");
  }catch(e){
   const msg=e.name==="AbortError"?"TIMEOUT: پاسخ Health دریافت نشد.":e.message;
-  setConnection("خطای آزمایش اتصال: "+msg,false);
+  const failureMessage="خطای آزمایش اتصال: "+msg;
+  setConnection(failureMessage,false);
+  saveConnectionState(failureMessage,false);
   $("diagSummary").textContent="آزمایش اتصال ناموفق: "+msg;
   log("آزمایش اتصال ناموفق: "+msg);
  }finally{
@@ -1293,6 +1320,8 @@ window.addEventListener("resize",()=>{
 $("autoBtn").disabled=true;
 $("autoBtn").textContent="اسکن خودکار غیرفعال است";
 log("SHAKIL WHALE HUNTER BALANCED EDITION آماده است؛ اسکن فقط دستی است.");
+// Restore the last user-triggered connection test without making a network request.
+restoreConnectionState();
 // No Worker/network checks on page load: preserve Cloudflare quota.
 </script>
 </body>
