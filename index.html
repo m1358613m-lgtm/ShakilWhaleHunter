@@ -893,6 +893,19 @@ async function scanMarket(){
    if(x&&x.error){errors++;log("خطای داده: "+x.error);return false}
    return !!x;
   });
+  // Fail closed: an incomplete market scan must never expose or persist a signal.
+  if(errors>0||results.length!==market.length){
+   const incompleteCount=Math.max(errors,market.length-results.length);
+   results=results.map(r=>({
+    ...r,
+    status:"WAIT",
+    direction:"WAIT",
+    reason:"SCAN INCOMPLETE: به علت خطای داده در اسکن، هیچ سیگنالی مجاز نیست.",
+    confirm:{...(r.confirm||{}),ok:false,reason:"صدور سیگنال به علت ناقص بودن اسکن متوقف شد."},
+    levels:{entry:null,sl:null,tp1:null,tp2:null,tp3:null}
+   }));
+   log("محافظ اسکن ناقص فعال شد: "+incompleteCount+" نماد خطادار/ناقص؛ تمام سیگنال‌ها مسدود شدند.");
+  }
   results.sort((a,b)=>{
    const rank=x=>x.status==="LONG"||x.status==="SHORT"?3:x.familyCount>=2?2:1;
    return rank(b)-rank(a)||b.strength-a.strength;
@@ -908,7 +921,7 @@ async function scanMarket(){
   log("پایان اسکن؛ تحلیل موفق "+results.length+"، خطا "+errors+"، سیگنال "+results.filter(x=>x.status!=="WAIT").length);
   updateSymbolSelect();
   // Save only confirmed signals from this completed scan; failed scans never reuse stale results.
-  if(historySessionToken)await saveConfirmedSignals(results);
+  if(errors===0&&results.length===market.length&&historySessionToken)await saveConfirmedSignals(results);
  }catch(e){
   $("scanProgress").textContent="خطا در اسکن: "+e.message;
   setScanStatus("خطا: "+e.message,false);
