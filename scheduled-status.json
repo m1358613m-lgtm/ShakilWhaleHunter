@@ -1,12 +1,12 @@
 {
-  "runStartedAt": "2027-01-02T17:01:24.578Z",
-  "scannedAt": "2027-01-02T17:01:24.578Z",
+  "runStartedAt": "2027-01-02T17:06:27.532Z",
+  "scannedAt": "2027-01-02T17:06:27.532Z",
   "triggerType": "automatic",
   "scheduleMode": "automatic",
   "triggerSource": "cloudflare_scheduler",
   "eventName": "workflow_dispatch",
-  "runId": "53328682358",
-  "runNumber": "2734",
+  "runId": "53329304689",
+  "runNumber": "2735",
   "runAttempt": "1",
   "schemaVersion": 3,
   "requestedSymbols": 20,
@@ -30,9 +30,9 @@
   "connectionDiagnostic": {
     "connection": "خطای آزمایش اتصال: HTTP 403 | <HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;contract&#46;mexc&#46;com&#47;api&#47;v1&#47;contract&#47;ticker\" on this server.<P> Reference&#32;&#35;1",
     "summary": "آزمایش اتصال ناموفق: HTTP 403 | <HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;contract&#46;mexc&#46;com&#47;api&#47;v1&#47;contract&#47;ticker\" on this server.<P> Reference&#32;&#35;1",
-    "scanStatus": "وضعیت اسکن: گزارش زمان‌بندی‌شده | پایان موفق | 20 تحلیل | 0 خطای داده | 0 محدودیت نرخ | 0 تحلیل‌نشده",
+    "scanStatus": "وضعیت اسکن: گزارش زمان‌بندی‌شده | گزارش زمان‌بندی‌شده | پایان موفق | 20 تحلیل | 0 خطای داده | 0 محدودیت نرخ | 0 تحلیل‌نشده",
     "scanProgress": "آماده اسکن",
-    "logTail": "[۱۷:۰۱:۲۵] آزمایش اتصال ناموفق: HTTP 403 | <HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;contract&#46;mexc&#46;com&#47;api&#47;v1&#47;contract&#47;ticker\" on this server.<P> Reference&#32;&#35;1\n[۱۷:۰۱:۲۵] گزارش زمان‌بندی‌شده دریافت شد: 20 ردیف؛ 0 خطا.\n[۱۷:۰۱:۲۵] SHAKIL PARDAZAN BALANCED EDITION آماده است؛ اجرای زمان‌بندی‌شده از طریق Cloudflare Scheduler انجام می‌شود و اجرای دستی نیز در دسترس است."
+    "logTail": "[۱۷:۰۶:۲۹] آزمایش اتصال ناموفق: HTTP 403 | <HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;contract&#46;mexc&#46;com&#47;api&#47;v1&#47;contract&#47;ticker\" on this server.<P> Reference&#32;&#35;1\n[۱۷:۰۶:۲۹] گزارش زمان‌بندی‌شده دریافت شد: 0 ردیف؛ 1 خطا.\n[۱۷:۰۶:۲۹] SHAKIL PARDAZAN BALANCED EDITION آماده است؛ اجرای زمان‌بندی‌شده از طریق Cloudflare Scheduler انجام می‌شود و اجرای دستی نیز در دسترس است."
   },
   "browserDiagnostics": {
     "pageErrors": [],
@@ -47,6 +47,6 @@
   "shadowCandidates": [],
   "shadow6BarBreakoutCount": 0,
   "shadow6BarWouldPassCount": 0,
-  "scanStatus": "وضعیت اسکن: گزارش زمان‌بندی‌شده | پایان موفق | 20 تحلیل | 0 خطای داده | 0 محدودیت نرخ | 0 تحلیل‌نشده",
+  "scanStatus": "وضعیت اسکن: گزارش زمان‌بندی‌شده | گزارش زمان‌بندی‌شده | پایان موفق | 20 تحلیل | 0 خطای داده | 0 محدودیت نرخ | 0 تحلیل‌نشده",
   "scanProgress": "آماده اسکن"
 }
